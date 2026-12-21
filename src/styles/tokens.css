@@ -1,0 +1,22 @@
+:root {
+  --navy-deep: #07131e;
+  --teal: #16404d;
+  --teal-bright: #2e7d8c;
+  --gold: #e8c47c;
+  --gold-soft: rgba(232, 196, 124, 0.16);
+  --paper: #f7f6f2;
+  --ink: #132830;
+  --ink-muted: #566870;
+  --on-dark: #f4f6f7;
+  --on-dark-muted: rgba(244, 246, 247, 0.78);
+  --border-dark: rgba(255, 255, 255, 0.14);
+  --border-light: rgba(19, 40, 48, 0.16);
+
+  --f-serif: 'Cormorant Garamond', Georgia, serif;
+  --f-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --f-mono: 'IBM Plex Mono', Consolas, monospace;
+
+  /* Reading text in the explorer grows on projector-size screens. */
+  --read: clamp(13.5px, 0.84vw, 17px);
+  --gutter: clamp(20px, 2.6vw, 48px);
+}

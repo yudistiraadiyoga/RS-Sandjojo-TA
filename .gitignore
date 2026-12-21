@@ -1,0 +1,21 @@
+# Dependensi dan hasil build
+node_modules/
+dist/
+
+# Variabel lingkungan dan rahasia
+.env*
+!.env.example
+
+# Alat lokal
+.vercel/
+.claude/settings.local.json
+__pycache__/
+*.pyc
+*.log
+
+# Sistem operasi dan editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

@@ -1,0 +1,70 @@
+/** Memeriksa data, aset, dan nama node model 3D. Jalankan dengan `npm run check`. */
+
+import { existsSync, readFileSync } from 'node:fs';
+import * as config from '../src/config/projectConfig.js';
+import { concept } from '../src/data/editorial.js';
+import { FLOORS } from '../src/data/index.js';
+import { SECTION_SHAPES } from '../src/data/sectionShapes.js';
+
+const FLOOR_FIELDS = ['id', 'meshName', 'building', 'code', 'shortLabel', 'title', 'elevation', 'area', 'zone', 'planImage', 'summary', 'description'];
+const INST_FIELDS = ['id', 'num', 'name', 'area', 'category', 'color', 'suggestedFile', 'description', 'circulation', 'academicRole'];
+
+const problems = [];
+const expect = (ok, message) => ok || problems.push(message);
+const inPublic = (path) => existsSync(new URL(`../public${path}`, import.meta.url));
+
+function checkUnique(ids, what) {
+  ids.filter((id, i) => ids.indexOf(id) !== i).forEach((id) => problems.push(`${what} "${id}" dipakai lebih dari sekali`));
+}
+
+/** Nama node tingkat atas dari potongan JSON di awal berkas .glb. */
+function readNodeNames(path) {
+  const file = readFileSync(new URL(`../public${path}`, import.meta.url));
+  const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+  return new Set(gltf.scenes[gltf.scene ?? 0].nodes.map((i) => gltf.nodes[i].name));
+}
+
+const buildingIds = config.buildings.map((b) => b.id);
+const presetIds = config.cameraPresets.map((p) => p.id);
+const floorIds = FLOORS.map((f) => f.id);
+const installations = FLOORS.flatMap((f) => f.installations);
+const instIds = installations.map((i) => i.id);
+
+checkUnique(floorIds, 'Id lantai');
+checkUnique(instIds, 'Id instalasi');
+
+for (const f of FLOORS) {
+  FLOOR_FIELDS.forEach((key) => expect(f[key], `Lantai ${f.id}: "${key}" kosong`));
+  expect(buildingIds.includes(f.building), `Lantai ${f.id}: gedung "${f.building}" tidak ada di projectConfig.js`);
+  expect(/^[+\-−]?\d+,\d+ m$/.test(f.elevation), `Lantai ${f.id}: elevasi "${f.elevation}" harus seperti "+7,00 m"`);
+  expect(inPublic(f.planImage), `Lantai ${f.id}: berkas public${f.planImage} tidak ditemukan`);
+}
+for (const i of installations) {
+  INST_FIELDS.forEach((key) => expect(i[key], `Instalasi ${i.id}: "${key}" kosong`));
+  expect(i.specs?.length, `Instalasi ${i.id}: "specs" kosong`);
+  expect(SECTION_SHAPES[i.id] || i.section, `Instalasi ${i.id}: tidak punya kontur maupun kotak section`);
+  expect(!i.renderImage || inPublic(i.renderImage), `Instalasi ${i.id}: berkas public${i.renderImage} tidak ditemukan`);
+}
+
+Object.keys(SECTION_SHAPES).forEach((id) => expect(instIds.includes(id), `sectionShapes.js: "${id}" tidak ada di data lantai`));
+config.buildings.forEach((b) => expect(presetIds.includes(b.camera), `Gedung ${b.id}: preset kamera "${b.camera}" tidak ada`));
+[...config.floorStack.bridgeFloors, concept.feature.floor, ...concept.topics.map((t) => t.floor)].forEach((id) =>
+  expect(floorIds.includes(id), `Lantai "${id}" dirujuk, tetapi tidak ada di data`)
+);
+
+if (inPublic(config.model.url)) {
+  const nodes = readNodeNames(config.model.url);
+  [...FLOORS.map((f) => f.meshName), ...config.model.undergroundNodes, config.model.siteNode].forEach((name) =>
+    expect(nodes.has(name), `Model 3D: node "${name}" tidak ditemukan`)
+  );
+} else {
+  problems.push(`Model public${config.model.url} tidak ditemukan`);
+}
+
+if (problems.length) {
+  console.error(`Ditemukan ${problems.length} masalah:\n- ${problems.join('\n- ')}`);
+  process.exitCode = 1;
+} else {
+  const renders = installations.filter((i) => i.renderImage).length;
+  console.log(`Data lengkap: ${FLOORS.length} lantai, ${installations.length} instalasi, ${renders} render terpasang.`);
+}

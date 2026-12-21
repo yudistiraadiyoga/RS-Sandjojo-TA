@@ -1,1 +1,107 @@
-# RS-Sandjojo-TA
+# Website presentasi RS Pendidikan Sandjojo Soegijapranata
+
+Website presentasi tugas akhir Putri Pramesti Ferari (61200528), Arsitektur UKDW. Isinya model 3D yang bisa dijelajahi per lantai, denah CAD, dan penjelasan 56 instalasi rumah sakit.
+
+Dibangun dengan Vite, JavaScript biasa, dan Three.js.
+
+## Menjalankan
+
+Perlu [Node.js](https://nodejs.org) versi 20 atau lebih baru.
+
+```bash
+npm install      # sekali saja
+npm run dev      # membuka http://localhost:5173
+```
+
+Di Windows, klik dua kali `start-latihan.bat` setelah `npm install`.
+
+| Perintah | Kegunaan |
+| --- | --- |
+| `npm run dev` | Server lokal, halaman diperbarui saat berkas disimpan |
+| `npm run check` | Memeriksa data, gambar, dan nama node model 3D |
+| `npm run build` | Membuat versi siap unggah di `dist/` |
+| `npm run preview` | Melihat hasil `dist/` di http://localhost:4173 |
+
+Font dimuat dari Google Fonts. Tanpa internet, halaman tetap berjalan dengan font bawaan komputer.
+
+## Struktur folder
+
+```
+public/
+  models/   model 3D (.glb)
+  denah/    lembar denah CAD (.png)
+  renders/  hasil render instalasi
+scripts/
+  checkData.js        pemeriksaan untuk npm run check
+src/
+  config/
+    projectConfig.js  judul, penulis, path model, kamera, gedung, skala denah
+  data/
+    hospitalFloors.js lantai dan instalasi rumah sakit
+    parkingFloors.js  dek dan instalasi parkir
+    sectionShapes.js  kontur ruang di atas denah
+    editorial.js      teks halaman di bawah model 3D
+    index.js          penggabung data dan fungsi pencarian lantai
+  components/         satu berkas untuk satu bagian tampilan
+  styles/             main.css mengimpor berkas lainnya
+  utils/dom.js        fungsi bantu tampilan
+  main.js             menghubungkan data dengan komponen
+```
+
+## Mengganti model 3D
+
+1. Di SketchUp, beri nama grup tiap lantai persis seperti ini:
+   - Rumah sakit: `Hospital_B1`, `Hospital_SB`, `Hospital_GF`, `Hospital_L1` sampai `Hospital_L7`, `Hospital_RF`
+   - Parkir: `Parking_SB`, `Parking_GF`, `Parking_L1` sampai `Parking_L4`
+   - Tapak dan jalan: `Site_Context`
+2. Pakai satuan meter, lalu ekspor sebagai `.glb`. Usahakan di bawah 15 MB. Jangan memakai kompresi Draco, karena pembacanya belum dipasang.
+3. Timpa `public/models/RS_Sandjojo_Sample.glb`, atau simpan dengan nama lain dan ubah `model.url` di `projectConfig.js`.
+4. Jalankan `npm run check`. Perintah ini menyebut nama lantai yang tidak ditemukan di model.
+5. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
+
+## Mengganti denah
+
+1. Simpan lembar sebagai PNG berukuran 2770 × 1742 piksel ke `public/denah/`, misalnya `denah_GF.png`.
+2. Bila nama berkasnya baru, ubah `planImage` pada lantai terkait.
+3. Bila batas ruang bergeser, ubah koordinatnya di `sectionShapes.js`. Satuannya piksel pada lembar denah, sehingga posisi kursor di aplikasi gambar bisa langsung dipakai.
+
+Bila semua lembar memakai ukuran atau skala lain, ubah `drawing.sheet` dan `drawing.pxPerMetre` di `projectConfig.js`.
+
+## Memasukkan render Google Flow
+
+1. Simpan gambar JPG atau WebP ke `public/renders/`. Nama berkas yang disarankan tertulis di slot render yang kosong. Lebar 1600 sampai 2000 piksel sudah cukup.
+2. Pada instalasi terkait di `hospitalFloors.js` atau `parkingFloors.js`, ganti `renderImage: null` menjadi:
+
+   ```js
+   renderImage: '/renders/render_gf_ugd.jpg',
+   ```
+
+3. Jalankan `npm run check`.
+
+## Menyunting teks
+
+- Judul, penulis, dan pembimbing: `src/config/projectConfig.js`
+- Lantai dan instalasi: `src/data/hospitalFloors.js` dan `src/data/parkingFloors.js`
+- Halaman konsep dan susunan lantai: `src/data/editorial.js`
+
+Jangan mengubah nilai `id` dan `meshName`, karena keduanya menghubungkan teks dengan denah dan model.
+
+## Menerbitkan ke Vercel
+
+Lewat GitHub: unggah folder ini ke sebuah repositori, pilih **Add New Project** di Vercel, lalu impor repositori tersebut. Vercel mengenali Vite dengan sendirinya (perintah `npm run build`, folder hasil `dist`).
+
+Lewat terminal:
+
+```bash
+npx vercel          # pratinjau
+npx vercel --prod   # alamat utama
+```
+
+## Memakai untuk proyek lain
+
+1. Ganti isi `src/config/projectConfig.js`.
+2. Ganti data di `src/data/`. Setiap lantai harus memakai `building` yang terdaftar di `buildings`.
+3. Ganti aset di `public/`.
+4. Jalankan `npm run check` sampai tidak ada masalah tersisa.
+
+Diagram susunan lantai dirancang untuk dua blok yang berdampingan. Proyek dengan jumlah blok lain perlu menyesuaikan `src/components/floorStack.js`.
