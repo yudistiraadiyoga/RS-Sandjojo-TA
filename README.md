@@ -86,6 +86,24 @@ Bila semua lembar memakai ukuran atau skala lain, ubah `drawing.sheet` dan `draw
 
 Jangan mengubah nilai `id` dan `meshName`, karena keduanya menghubungkan teks dengan denah dan model.
 
+## Menerbitkan ke VPS (Nginx)
+
+Di VPS Ubuntu atau Debian, jalankan perintah ini sebagai `root`. Perintah yang sama dipakai untuk memasang pertama kali dan memperbarui setelah ada commit baru di `main`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/yudistiraadiyoga/RS-Sandjojo-TA/main/deploy/deploy.sh -o /root/deploy-sandjojo.sh && bash /root/deploy-sandjojo.sh
+```
+
+Situs dilayani di `http://IP_VPS:8080`. Bila tidak bisa dibuka, pastikan TCP 8080 diizinkan di firewall penyedia VPS.
+
+Saat domain sudah siap dan mengarah ke VPS:
+
+1. Di `deploy/nginx.conf`, ganti kedua baris `listen` menjadi `listen 80;` dan `listen [::]:80;`, lalu isi `server_name` dengan nama domain.
+2. Commit, push, lalu jalankan lagi perintah di atas.
+3. Pasang HTTPS: `apt install -y certbot python3-certbot-nginx && certbot --nginx -d nama-domain.com`
+
+Setelah Certbot dipasang, skrip tidak lagi menimpa konfigurasi Nginx. Perubahan `deploy/nginx.conf` sesudahnya perlu disalin manual.
+
 ## Menerbitkan ke Vercel
 
 Lewat GitHub: unggah folder ini ke sebuah repositori, pilih **Add New Project** di Vercel, lalu impor repositori tersebut. Vercel mengenali Vite dengan sendirinya (perintah `npm run build`, folder hasil `dist`).
