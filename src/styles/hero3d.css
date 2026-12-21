@@ -63,6 +63,7 @@
   inset: 0;
   pointer-events: none;
   background:
+    linear-gradient(180deg, rgba(5, 13, 21, 0.62) 0%, rgba(5, 13, 21, 0) 18%),
     linear-gradient(90deg, rgba(5, 13, 21, 0.72) 0%, rgba(5, 13, 21, 0) 36%),
     linear-gradient(0deg, rgba(5, 13, 21, 0.6) 0%, rgba(5, 13, 21, 0) 30%);
 }

@@ -1,6 +1,7 @@
 /** Connects the data and configuration to the components, which only talk through callbacks. */
 
 import { buildings, cameraPresets, floorStack, model } from './config/projectConfig.js';
+import * as siteContext from './config/siteContext.js';
 import { concept, stackSection } from './data/editorial.js';
 import { FLOORS, getFloorById, getFloorByMeshName, getFloorsByBuilding } from './data/index.js';
 import { createCameraBar } from './components/cameraBar.js';
@@ -35,6 +36,8 @@ const explorer = createFloorExplorer({
 const scene = new BuildingScene3D(byId('scene3d'), {
   modelUrl: model.url,
   siteNode: model.siteNode,
+  site: siteContext,
+  gardenMaterial: model.gardenMaterial,
   undergroundNodes: model.undergroundNodes,
   presets: cameraPresets,
   getFloor: getFloorByMeshName,

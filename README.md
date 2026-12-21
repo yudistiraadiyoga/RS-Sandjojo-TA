@@ -36,6 +36,7 @@ scripts/
 src/
   config/
     projectConfig.js  judul, penulis, path model, kamera, gedung, skala denah
+    siteContext.js    jalan, taman, Gedung FK, dan massa sekitar pada tampilan 3D
   data/
     hospitalFloors.js lantai dan instalasi rumah sakit
     parkingFloors.js  dek dan instalasi parkir
@@ -43,6 +44,7 @@ src/
     editorial.js      teks halaman di bawah model 3D
     index.js          penggabung data dan fungsi pencarian lantai
   components/         satu berkas untuk satu bagian tampilan
+  three/              material, tekstur, langit, vegetasi, dan bangunan konteks 3D
   styles/             main.css mengimpor berkas lainnya
   utils/dom.js        fungsi bantu tampilan
   main.js             menghubungkan data dengan komponen
@@ -56,6 +58,7 @@ src/
    - Tapak dan jalan: `Site_Context`
 2. Pakai satuan meter, lalu ekspor sebagai `.glb`. Usahakan di bawah 15 MB. Jangan memakai kompresi Draco, karena pembacanya belum dipasang.
 3. Timpa `public/models/RS_Sandjojo_Sample.glb`, atau simpan dengan nama lain dan ubah `model.url` di `projectConfig.js`.
+   Material yang bernama `mat_glass_warm`, `mat_slab`, dan seterusnya otomatis diganti dengan versi PBR dari `src/three/materials.js`. Material dengan nama lain tampil sesuai isi berkas. Isi bawaan `Site_Context` disembunyikan dan diganti tapak dari `siteContext.js`.
 4. Jalankan `npm run check`. Perintah ini menyebut nama lantai yang tidak ditemukan di model.
 5. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
 
