@@ -9,6 +9,7 @@ main() {
     local src=/opt/rs-sandjojo
     local web=/var/www/rs-sandjojo
     local site=/etc/nginx/sites-available/rs-sandjojo
+    local domain_site=/etc/nginx/sites-available/rs-sandjojo-domain
     local port=8080
 
     [ "$(id -u)" -eq 0 ] || { echo "Jalankan sebagai root." >&2; exit 1; }
@@ -46,11 +47,15 @@ main() {
     mv "$web.new" "$web"
     rm -rf "$web.old"
 
-    # Konfigurasi yang sudah diubah Certbot (HTTPS) tidak ditimpa.
-    if [ ! -f "$site" ] || ! grep -q "managed by Certbot" "$site"; then
-        cp "$src/deploy/nginx.conf" "$site"
-    fi
+    install -D -m 644 "$src/deploy/snippet.conf" /etc/nginx/snippets/rs-sandjojo.conf
+    cp "$src/deploy/nginx.conf" "$site"
     ln -sfn "$site" /etc/nginx/sites-enabled/rs-sandjojo
+
+    # Konfigurasi domain yang sudah diubah Certbot (HTTPS) tidak ditimpa.
+    if [ ! -f "$domain_site" ] || ! grep -q "managed by Certbot" "$domain_site"; then
+        cp "$src/deploy/nginx-domain.conf" "$domain_site"
+    fi
+    ln -sfn "$domain_site" /etc/nginx/sites-enabled/rs-sandjojo-domain
 
     nginx -t
     systemctl enable -q nginx
@@ -58,6 +63,8 @@ main() {
 
     if command -v ufw >/dev/null && ufw status | grep -q "^Status: active"; then
         ufw allow "$port/tcp"
+        ufw allow 80/tcp
+        ufw allow 443/tcp
     fi
 
     local path

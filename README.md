@@ -96,13 +96,19 @@ curl -fsSL https://raw.githubusercontent.com/yudistiraadiyoga/RS-Sandjojo-TA/mai
 
 Situs dilayani di `http://IP_VPS:8080`. Bila tidak bisa dibuka, pastikan TCP 8080 diizinkan di firewall penyedia VPS.
 
-Saat domain sudah siap dan mengarah ke VPS:
+### Domain dan HTTPS
 
-1. Di `deploy/nginx.conf`, ganti kedua baris `listen` menjadi `listen 80;` dan `listen [::]:80;`, lalu isi `server_name` dengan nama domain.
-2. Commit, push, lalu jalankan lagi perintah di atas.
-3. Pasang HTTPS: `apt install -y certbot python3-certbot-nginx && certbot --nginx -d nama-domain.com`
+Situs juga disiapkan untuk `rsa-sandjojo.my.id` dan `www.rsa-sandjojo.my.id`.
 
-Setelah Certbot dipasang, skrip tidak lagi menimpa konfigurasi Nginx. Perubahan `deploy/nginx.conf` sesudahnya perlu disalin manual.
+1. Di panel domain, buat dua A record menuju `49.128.190.56`: nama `@` dan nama `www`. Hapus A atau AAAA record lain pada kedua nama itu.
+2. Pastikan TCP 80 dan 443 dari internet diteruskan ke VPS (firewall atau NAT penyedia).
+3. Jalankan perintah deploy di atas, lalu setelah DNS menyebar, pasang HTTPS sekali saja:
+
+```bash
+bash /opt/rs-sandjojo/deploy/ssl.sh
+```
+
+Certbot memperpanjang sertifikat secara otomatis. Setelah HTTPS terpasang, skrip deploy tidak menimpa `/etc/nginx/sites-available/rs-sandjojo-domain`. Pengaturan cache dan gzip di `deploy/snippet.conf` tetap ikut diperbarui.
 
 ## Menerbitkan ke Vercel
 
