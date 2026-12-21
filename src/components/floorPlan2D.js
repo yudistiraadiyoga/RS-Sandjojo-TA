@@ -179,9 +179,17 @@ export function renderFloorPlan2D(container, floor, { activeInstId, onHoverInst,
   });
   resizeObserver.observe(viewport);
 
+  let smoothTimer = null;
+  function animateViewChange() {
+    sheetEl.classList.add('is-animating');
+    clearTimeout(smoothTimer);
+    smoothTimer = setTimeout(() => sheetEl.classList.remove('is-animating'), 340);
+  }
+
   container.querySelectorAll('[data-zoom]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const action = btn.getAttribute('data-zoom');
+      animateViewChange();
       if (action === 'reset') resetView();
       else zoomAt(action === 'in' ? 1.25 : 0.8);
     });
@@ -291,6 +299,7 @@ export function renderFloorPlan2D(container, floor, { activeInstId, onHoverInst,
   });
 
   disposeView = () => {
+    clearTimeout(smoothTimer);
     listeners.abort();
     resizeObserver.disconnect();
   };

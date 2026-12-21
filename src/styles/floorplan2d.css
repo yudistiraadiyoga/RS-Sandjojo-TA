@@ -6,13 +6,17 @@
   background: radial-gradient(circle at 38% 50%, #102030 0%, #07121d 100%);
   opacity: 0;
   visibility: hidden;
-  transform: scale(0.97);
-  transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.35s;
+  transform: translateY(14px) scale(0.985);
+  transition:
+    opacity 0.38s var(--ease-arch),
+    transform 0.44s var(--ease-arch),
+    visibility 0.38s;
+  will-change: opacity, transform;
 }
 .plan-overlay.open {
   opacity: 1;
   visibility: visible;
-  transform: scale(1);
+  transform: none;
 }
 
 .plan-shell {
@@ -199,6 +203,9 @@
   left: 0;
   transform-origin: 0 0;
 }
+.cad-sheet.is-animating {
+  transition: width 0.32s var(--ease-arch), transform 0.32s var(--ease-arch);
+}
 
 .cad-img { filter: url(#cadPaper); user-select: none; }
 .cad-sheet .cad-img { display: block; width: 100%; height: auto; }
@@ -216,7 +223,7 @@
   fill: var(--plate, #fcfbf7);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.28s var(--ease-arch);
 }
 .has-hover .cad-veil { opacity: 0.72; }
 
@@ -231,7 +238,11 @@
   pointer-events: all;
   cursor: pointer;
   outline: none;
-  transition: fill-opacity 0.24s ease, stroke-opacity 0.24s ease, stroke 0.24s ease;
+  transition:
+    fill-opacity 0.28s var(--ease-arch),
+    stroke-opacity 0.28s var(--ease-arch),
+    stroke 0.28s var(--ease-arch),
+    stroke-width 0.28s var(--ease-arch);
 }
 .blueprint-mode .section-zone { stroke: color-mix(in srgb, var(--sec-color) 45%, #f2f0e6); }
 .has-hover .section-zone { stroke-opacity: 0.2; }
@@ -407,12 +418,12 @@
   padding: 8px 8px;
   text-align: left;
   color: #f4f6f7;
-  transition: background 0.18s, padding-left 0.18s;
+  transition: background-color 0.22s var(--ease-arch), transform 0.22s var(--ease-arch);
 }
 .ps-inst-row:hover,
 .ps-inst-row.active {
   background: rgba(232, 196, 124, 0.12);
-  padding-left: 14px;
+  transform: translateX(6px);
 }
 
 .ps-inst-num {

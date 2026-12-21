@@ -3,14 +3,16 @@
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(4, 11, 18, 0.9);
+  background: rgba(4, 11, 18, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 28px;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.28s ease, visibility 0.28s;
+  transition: opacity 0.3s var(--ease-arch), visibility 0.3s;
 }
 .inst-modal.open {
   opacity: 1;
@@ -30,6 +32,13 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65);
   padding: 28px;
+  transform: translateY(16px) scale(0.982);
+  opacity: 0;
+  transition: transform 0.38s var(--ease-arch), opacity 0.3s var(--ease-arch);
+}
+.inst-modal.open .inst-dialog {
+  transform: none;
+  opacity: 1;
 }
 
 .guide-dialog {
@@ -294,7 +303,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .inst-modal { transition: none !important; }
+  .inst-modal, .inst-dialog { transition: none !important; }
 }
 
 @media (max-height: 820px) and (min-width: 981px) {

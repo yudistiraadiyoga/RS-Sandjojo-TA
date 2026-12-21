@@ -76,9 +76,14 @@ export class BuildingScene3D {
     this.needsRender = true;
     this.fading = false;
 
+    this.camStartPos = new THREE.Vector3();
+    this.camStartTarget = new THREE.Vector3();
     this.camTargetGoal = new THREE.Vector3();
     this.camPosGoal = new THREE.Vector3();
+    this.camAnimElapsed = 0;
+    this.camAnimDuration = 0.95;
     this.isAnimatingCam = false;
+    this.shadowDirty = false;
     this.userMoved = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.lastTime = 0;
@@ -361,7 +366,7 @@ export class BuildingScene3D {
       floor.meshes.forEach((mesh) => {
         const { base } = mesh.userData;
         const mat = mesh.material;
-        const ghost = floor.opacity < 1;
+        const ghost = floor.opacity < 0.995;
         mat.color.copy(base.color).lerp(SHADE, floor.dim).lerp(GOLD, floor.glow * 0.75);
         mat.emissive.copy(base.emissive).lerp(GOLD, floor.glow);
         mat.emissiveIntensity = base.emissiveIntensity * (1 - floor.dim) ** 2 * (1 - floor.glow) + 0.3 * floor.glow;
@@ -371,9 +376,10 @@ export class BuildingScene3D {
         mat.transparent = base.transparent || ghost;
         // Ghosted leaves only smear the view of the basement.
         mesh.visible = !base.alphaTest || floor.opacity > 0.3;
-        if (mesh.castShadow === ghost) {
-          mesh.castShadow = !ghost;
-          this.renderer.shadowMap.needsUpdate = true;
+        const shouldCast = !ghost;
+        if (mesh.castShadow !== shouldCast) {
+          mesh.castShadow = shouldCast;
+          this.shadowDirty = true;
         }
       });
     });
@@ -382,9 +388,13 @@ export class BuildingScene3D {
     this.siteOpacity = ease(before, xray ? SITE_GHOST_OPACITY : 1);
     if (this.siteOpacity !== before) {
       this.environment?.setOpacity(this.siteOpacity);
-      this.renderer.shadowMap.needsUpdate = true;
     }
     this.fading = !settled;
+    // Redraw the 4K shadow map once after the fade settles instead of on every frame.
+    if (settled && this.shadowDirty) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = false;
+    }
   }
 
   setCameraPreset(id) {
@@ -394,6 +404,11 @@ export class BuildingScene3D {
       this.xrayActive = this.preset.xray;
       this._startFade();
     }
+    this.camStartPos.copy(this.camera.position);
+    this.camStartTarget.copy(this.controls.target);
+    const travel = this.camStartPos.distanceTo(this.camPosGoal);
+    this.camAnimDuration = Math.min(1.25, Math.max(0.65, travel / 210));
+    this.camAnimElapsed = 0;
     this.isAnimatingCam = true;
     this.userMoved = false;
     this.needsRender = true;
@@ -433,14 +448,23 @@ export class BuildingScene3D {
     if (this.paused) return;
 
     if (this.isAnimatingCam) {
-      const k = reducedMotion.matches ? 1 : 1 - Math.exp(-4.5 * dt);
-      this.camera.position.lerp(this.camPosGoal, k);
-      this.controls.target.lerp(this.camTargetGoal, k);
-      if (this.camera.position.distanceTo(this.camPosGoal) < 0.1) this.isAnimatingCam = false;
+      if (reducedMotion.matches) {
+        this.camera.position.copy(this.camPosGoal);
+        this.controls.target.copy(this.camTargetGoal);
+        this.isAnimatingCam = false;
+      } else {
+        this.camAnimElapsed = Math.min(this.camAnimElapsed + dt, this.camAnimDuration);
+        const t = this.camAnimElapsed / this.camAnimDuration;
+        // Smooth cubic ease-in-out so presets accelerate gently and settle without a pop.
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+        this.camera.position.lerpVectors(this.camStartPos, this.camPosGoal, eased);
+        this.controls.target.lerpVectors(this.camStartTarget, this.camTargetGoal, eased);
+        if (t >= 1) this.isAnimatingCam = false;
+      }
       this.needsRender = true;
     }
     if (this.fading) {
-      this._stepFade(reducedMotion.matches ? 1 : 1 - Math.exp(-12 * dt));
+      this._stepFade(reducedMotion.matches ? 1 : 1 - Math.exp(-9 * dt));
       this.needsRender = true;
     }
 

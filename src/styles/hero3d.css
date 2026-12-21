@@ -150,9 +150,12 @@
   z-index: 12;
   width: min(620px, 36vw);
   pointer-events: none;
-  transition: opacity 0.22s ease;
+  transition: opacity 0.3s var(--ease-arch), transform 0.34s var(--ease-arch);
 }
-.hero-copy.yielded { opacity: 0; }
+.hero-copy.yielded {
+  opacity: 0;
+  transform: translateY(8px);
+}
 
 .hero-title {
   margin: 0;
@@ -174,8 +177,14 @@
   color: var(--on-dark-muted);
 }
 
-.hover-card { opacity: 0; }
-.hover-card.visible { opacity: 1; }
+.hover-card {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.hover-card.visible {
+  opacity: 1;
+  transform: none;
+}
 .hover-card p { margin: 0; }
 
 .hc-code-row {

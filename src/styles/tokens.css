@@ -19,4 +19,8 @@
   /* Reading text in the explorer grows on projector-size screens. */
   --read: clamp(13.5px, 0.84vw, 17px);
   --gutter: clamp(20px, 2.6vw, 48px);
+
+  /* Shared architectural motion curves (measured, never bouncy). */
+  --ease-arch: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
 }
