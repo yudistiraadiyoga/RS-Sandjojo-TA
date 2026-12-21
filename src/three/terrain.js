@@ -1,7 +1,7 @@
 /** Rolling land beyond the flat site, with the low houses and tree cover of Mijen. */
 
 import * as THREE from 'three';
-import { projectUVs } from './materials.js';
+import { finish } from './materials.js';
 import { seeded } from './textures.js';
 
 const CENTRE_Z = 60;
@@ -14,8 +14,9 @@ function heightAt(x, z) {
   return -0.12 + away * (9 + roll * 9 + climb * 34);
 }
 
-export function createTerrain(material) {
-  const geo = new THREE.PlaneGeometry(3000, 3000, 110, 110).rotateX(-Math.PI / 2);
+/** Geometry of the land, coloured per vertex. */
+export function terrainGeometry() {
+  const geo = new THREE.PlaneGeometry(3000, 3000, 80, 80).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
@@ -25,17 +26,15 @@ export function createTerrain(material) {
     const z = pos.getZ(i);
     pos.setY(i, heightAt(x, z));
     const t = (Math.sin(x * 0.019) * Math.sin(z * 0.023 + 2) * 0.5 + 0.5) * 2.99;
-    c.copy(tones[Math.floor(t)]).lerp(tones[Math.floor(t) + 1], t % 1).toArray(colors, i * 3);
+    c.copy(tones[Math.floor(t)]).lerp(tones[Math.floor(t) + 1], t % 1).multiplyScalar(1.6).toArray(colors, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(projectUVs(geo), material);
-  mesh.receiveShadow = true;
-  return { mesh, heightAt };
+  return finish(geo, 'terrain');
 }
 
 /** Houses as one box and one hip roof, repeated, plus places for the trees between them. */
-export function neighbours(material, heightOf, seed) {
+export function neighbours({ house, plain }, seed) {
   const rand = seeded(seed);
   const occupied = (x, z) =>
     (x > -236 && x < 92 && z > -82 && z < 238) || // campus and its streets
@@ -49,7 +48,7 @@ export function neighbours(material, heightOf, seed) {
       const r = near + rand() ** power * reach;
       const x = Math.cos(a) * r;
       const z = CENTRE_Z + Math.sin(a) * r;
-      if (!occupied(x, z)) out.push([x, z, heightOf(x, z)]);
+      if (!occupied(x, z)) out.push([x, z, heightAt(x, z)]);
     }
     return out;
   };
@@ -65,8 +64,8 @@ export function neighbours(material, heightOf, seed) {
   const wall = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).toNonIndexed().rotateY(Math.PI / 4).translate(0, 0.5, 0);
   roof.computeVertexNormals();
-  const walls = new THREE.InstancedMesh(wall, material.house, homes.length);
-  const roofs = new THREE.InstancedMesh(roof, material.roof, homes.length);
+  const walls = new THREE.InstancedMesh(wall, house, homes.length);
+  const roofs = new THREE.InstancedMesh(roof, plain, homes.length);
   const o = new THREE.Object3D();
   const c = new THREE.Color();
   homes.forEach(({ x, y, z, turn, w, d, h, tone }, i) => {

@@ -4,7 +4,8 @@
  * pada 61200528_GAMBAR KERJA.pdf. Kotak ditulis [x0, z0, x1, z1].
  *
  * Yang tidak ada ukurannya di gambar dan hanya indikatif: massa Innovative Program Center,
- * tinggi blok kampus barat, rumah sekitar, letak pohon tambahan, lampu, dan mobil.
+ * tinggi blok kampus barat, rumah sekitar, letak pohon tambahan, lampu, mobil, figur manusia,
+ * papan nama, serta letak dan ukuran alat di atap.
  */
 
 export const roads = {
@@ -88,3 +89,27 @@ export const masses = {
   'Innovative Program Center': [[4, 118, 58, 142, 18], [4, 142, 24, 196, 13], [36, 158, 58, 206, 22]],
   'Kampus barat': [[-78, 30, -34, 62, 14], [-198, 26, -150, 58, 13], [-196, 118, -146, 158, 15], [-128, 146, -92, 200, 17], [-72, 134, -32, 200, 12]],
 };
+
+/** Alat pada lembar Roof Floor: heat pump, dua pressure tank 3.000 L, pompa, dan pipa HWS di Blok Barat. */
+export const rooftop = {
+  y: 36.92,
+  heatPumps: [[-52, -15.2], [-48.6, -15.2], [-45.2, -15.2], [-41.8, -15.2]],
+  tanks: [[-37.4, -15.4], [-34.6, -15.4]],
+  pumps: [[-31.6, -16.2], [-31.6, -14.4]],
+  pipes: [[-53, -12.9, -29], [-53, -12.5, -29]],
+  // Exhaust fan di atas shaft Blok Timur.
+  fans: [[2, -6], [8, -6], [14, -6], [30, 1.6], [36, 1.6]],
+  masts: [[-55, -17.6], [43, -9.6]],
+};
+
+export const signs = [
+  { text: 'LOBI', background: '#17252b', at: [53.75, 6.02, -36.63], turn: Math.PI, width: 5.2 },
+  { text: 'UGD', background: '#a11d12', at: [63.13, 5.62, 13], turn: Math.PI / 2, width: 5.2 },
+];
+
+/** Figur skala [x, z]. */
+export const people = [
+  [47.5, -34.6], [49.2, -33.9], [55.6, -33.8], [56.4, -34.4], [36, -34.2], [31.2, -34.6], [12.6, -34.4], [62.2, 3], [61.4, 23.6],
+  [3.6, 15], [4.4, 15.6], [3.7, 24.4], [3.9, 30.2], [16.4, 9], [16, 27.6], [17.2, 28.4], [-11, 38.4], [-14.6, 39.6], [44.2, -45.6], [42.8, -50],
+  [-20, -45.4], [-24, -33.8], [20.4, -45.5], [21.3, -45.3], [69.6, 8], [69.4, 39.4], [30, 57.6], [34, 58.6], [27.4, 63.4],
+];

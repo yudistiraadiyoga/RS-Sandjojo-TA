@@ -1,11 +1,14 @@
-import { byId, focusWhenVisible, setLayerOpen, setPressed } from '../utils/dom.js';
+import { byId, crossFade, focusWhenVisible, reveal, setLayerOpen, setPressed, transitionsDone } from '../utils/dom.js';
 import { renderRenderPlaceholder, renderSectionFloorPlan } from './floorPlan2D.js';
 
 /** Detail of one Instalasi: plan section beside its render, then the explanation. */
 export function createInstalasiModal({ onToggle }) {
   const modal = byId('instModal');
+  const dialog = modal.querySelector('.inst-dialog');
   const visualStack = byId('imVisualStack');
+  const sectionFrame = byId('imSectionFrame');
   const renderFrame = byId('imRenderFrame');
+  const content = modal.querySelector('.im-content');
   const btnClose = byId('btnCloseInst');
   const viewTabs = [...modal.querySelectorAll('[data-im-view]')];
 
@@ -16,6 +19,9 @@ export function createInstalasiModal({ onToggle }) {
   const isOpen = () => modal.classList.contains('open');
 
   function open(nextFloor, nextInst) {
+    const wasOpen = isOpen();
+    // Texts differ in length; the dialog may grow but never shrinks while stepping through them.
+    content.style.minHeight = wasOpen ? `${content.offsetHeight}px` : '';
     floor = nextFloor;
     inst = nextInst;
 
@@ -28,25 +34,30 @@ export function createInstalasiModal({ onToggle }) {
     byId('imAcad').textContent = inst.academicRole;
     byId('imSpecs').innerHTML = inst.specs.map((s) => `<li>${s}</li>`).join('');
 
-    renderSectionFloorPlan(byId('imSectionFrame'), floor, inst);
     byId('imPlanTag').textContent = `Potongan denah ${floor.code}, elevasi ${floor.elevation}`;
-    showRender();
+    if (wasOpen) {
+      showImages();
+      reveal(content.querySelectorAll('.im-title, .im-meta-row, .im-desc, .im-info-blocks p, .im-specs'));
+      return;
+    }
     setView('split');
-
-    if (isOpen()) return;
     opener = document.activeElement;
     setLayerOpen(modal, true);
+    showImages(transitionsDone(dialog));
     focusWhenVisible(btnClose);
     onToggle(true);
   }
 
-  function showRender() {
-    if (inst.renderImage) {
-      renderFrame.innerHTML = `<img src="${inst.renderImage}" alt="Render ${inst.name}" class="im-render-img" />`;
-    } else {
-      renderRenderPlaceholder(renderFrame, inst);
-    }
-    byId('imMediaTag').textContent = inst.renderImage ? 'Contoh render, bukan hasil akhir' : '';
+  function showImages(entrance) {
+    crossFade(sectionFrame, (layer) => renderSectionFloorPlan(layer, floor, inst), { sources: [floor.planImage], entrance });
+    const { name, renderImage } = inst;
+    const build = renderImage
+      ? (layer) => {
+          layer.innerHTML = `<img src="${renderImage}" alt="Render ${name}" class="im-render-img" />`;
+        }
+      : (layer) => renderRenderPlaceholder(layer, inst);
+    crossFade(renderFrame, build, { sources: renderImage ? [renderImage] : [], entrance });
+    byId('imMediaTag').textContent = renderImage ? 'Contoh render, bukan hasil akhir' : '';
   }
 
   function setView(view) {
@@ -65,7 +76,12 @@ export function createInstalasiModal({ onToggle }) {
     open(floor, list[(list.indexOf(inst) + delta + list.length) % list.length]);
   }
 
-  viewTabs.forEach((tab) => tab.addEventListener('click', () => setView(tab.dataset.imView)));
+  viewTabs.forEach((tab) =>
+    tab.addEventListener('click', () => {
+      setView(tab.dataset.imView);
+      reveal([visualStack]);
+    })
+  );
   btnClose.addEventListener('click', close);
   modal.addEventListener('click', (e) => {
     if (e.target === modal) close();

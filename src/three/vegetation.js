@@ -2,6 +2,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { finish } from './materials.js';
+import { weld } from './shapes.js';
 import { seeded } from './textures.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -42,7 +44,7 @@ function crownGeometry({ clumps, cards, card, seed }) {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return geo;
+  return weld(geo);
 }
 
 function trunkGeometry() {
@@ -91,17 +93,25 @@ function palmGeometry() {
   return geo;
 }
 
-const BROAD = [[0, 0.74, 0, 0.3, 0.2], [0.24, 0.66, 0.08, 0.23, 0.15], [-0.22, 0.68, 0.12, 0.24, 0.16], [0.02, 0.65, -0.25, 0.23, 0.15], [-0.08, 0.84, -0.04, 0.2, 0.13]];
+const ROUND = [[0, 0.74, 0, 0.3, 0.2], [0.24, 0.66, 0.08, 0.23, 0.15], [-0.22, 0.68, 0.12, 0.24, 0.16], [0.02, 0.65, -0.25, 0.23, 0.15], [-0.08, 0.84, -0.04, 0.2, 0.13]];
+// Rain tree: a wide, flat umbrella of many small clumps.
+const UMBRELLA = [[0, 0.8, 0, 0.3, 0.11], [0.36, 0.73, 0.1, 0.24, 0.1], [-0.33, 0.75, 0.17, 0.25, 0.1], [0.1, 0.74, -0.37, 0.24, 0.1], [-0.2, 0.71, -0.27, 0.2, 0.09], [0.2, 0.71, 0.35, 0.21, 0.09]];
+// Ketapang kencana: open tiers around a straight trunk.
+const TIERED = [[0, 0.5, 0, 0.29, 0.06], [0.04, 0.64, 0.02, 0.24, 0.06], [-0.03, 0.77, -0.02, 0.18, 0.06], [0, 0.89, 0, 0.11, 0.06]];
 
 let shared;
 function geometries() {
   shared ??= {
-    broad: crownGeometry({ clumps: BROAD, cards: 22, card: 0.1, seed: 5 }),
-    far: crownGeometry({ clumps: BROAD.slice(0, 4), cards: 7, card: 0.17, seed: 7 }),
-    shrub: crownGeometry({ clumps: [[0, 0.4, 0, 0.42, 0.4], [0.28, 0.3, 0.12, 0.3, 0.3]], cards: 14, card: 0.2, seed: 9 }),
-    trunk: trunkGeometry(),
+    broad: [
+      crownGeometry({ clumps: ROUND, cards: 20, card: 0.105, seed: 5 }),
+      crownGeometry({ clumps: UMBRELLA, cards: 17, card: 0.1, seed: 6 }),
+      crownGeometry({ clumps: TIERED, cards: 22, card: 0.082, seed: 8 }),
+    ],
+    far: crownGeometry({ clumps: ROUND.slice(0, 4), cards: 5, card: 0.2, seed: 7 }),
+    shrub: crownGeometry({ clumps: [[0, 0.4, 0, 0.42, 0.4], [0.28, 0.3, 0.12, 0.3, 0.3]], cards: 11, card: 0.22, seed: 9 }),
+    trunk: finish(trunkGeometry(), 'bark'),
     palm: palmGeometry(),
-    palmTrunk: new THREE.CylinderGeometry(0.014, 0.024, 0.94, 6).translate(0, 0.47, 0),
+    palmTrunk: finish(new THREE.CylinderGeometry(0.014, 0.024, 0.94, 6).translate(0, 0.47, 0), 'bark'),
   };
   return shared;
 }
@@ -128,34 +138,66 @@ export function scatter(geometry, material, items, { cast = true } = {}) {
   return mesh;
 }
 
-const GREENS = [0x5f7a34, 0x6c8439, 0x4f6d33, 0x7a8a3f, 0x5a7540];
+// Leaf colours from deep mango green to the yellow of young leaves.
+const GREENS = [0x55732f, 0x6b8638, 0x446430, 0x7d8f3f, 0x4f6d3c, 0x8b9440, 0x3d5a2e, 0x9c9440];
 
 /** Fills in size, turn and leaf colour for a list of [x, z, y] places. */
 export function vary(places, { h, spread = 0.25, w = 1, seed }) {
   const rand = seeded(seed);
+  const tint = new THREE.Color();
   return places.map(([x, z, y = 0]) => ({
     x, y, z,
     h: h * (1 - spread / 2 + rand() * spread),
-    w: w * (0.88 + rand() * 0.24),
+    w: w * (0.86 + rand() * 0.28),
     turn: rand() * Math.PI * 2,
-    color: GREENS[Math.floor(rand() * GREENS.length)],
+    color: tint.set(GREENS[Math.floor(rand() ** 1.2 * GREENS.length)]).offsetHSL((rand() - 0.5) * 0.025, 0, (rand() - 0.5) * 0.07).getHex(),
+    kind: rand(),
   }));
 }
 
 const bare = (items) => items.map(({ color, ...rest }) => rest);
 
-export function broadTrees(items, { leaf, bark }) {
+/** Mostly round and umbrella crowns, with a few tiered ones between them. */
+const crownOf = ({ kind }) => (kind < 0.45 ? 0 : kind < 0.8 ? 1 : 2);
+
+export function broadTrees(items, { leaf, surface }) {
   const g = geometries();
-  return [scatter(g.broad, leaf, items), scatter(g.trunk, bark, bare(items))];
+  const groups = g.broad.map((_, i) => items.filter((it) => crownOf(it) === i));
+  return [
+    ...groups.map((list, i) => list.length && scatter(g.broad[i], leaf, list)).filter(Boolean),
+    scatter(g.trunk, surface, bare(items)),
+  ];
 }
 
 export function farTrees(items, { leaf }) {
   return [scatter(geometries().far, leaf, items, { cast: false })];
 }
 
-export function palms(items, { palm, bark }) {
+export function palms(items, { palm, surface }) {
   const g = geometries();
-  return [scatter(g.palm, palm, bare(items)), scatter(g.palmTrunk, bark, bare(items))];
+  return [scatter(g.palm, palm, bare(items)), scatter(g.palmTrunk, surface, bare(items))];
 }
 
 export const shrubs = (items, { leaf }) => scatter(geometries().shrub, leaf, items);
+
+/** The same plants as plain geometries for a roof garden, which is merged into the building. */
+export function plantGeometries({ trees, shrubs: low }) {
+  const g = geometries();
+  const matrix = new THREE.Matrix4();
+  const turn = new THREE.Quaternion();
+  const tint = new THREE.Color();
+  const place = (geometry, { x, y, z, h, w, turn: angle, color }) => {
+    const out = geometry.clone();
+    matrix.compose(new THREE.Vector3(x, y, z), turn.setFromAxisAngle(UP, angle), new THREE.Vector3(h * w, h, h * w));
+    out.applyMatrix4(matrix);
+    if (color === undefined) return out;
+    const c = out.attributes.color;
+    tint.set(color);
+    for (let i = 0; i < c.count; i += 1) c.setXYZ(i, c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b);
+    return out;
+  };
+  return {
+    leaves: [...low.map((it) => place(g.shrub, it)), ...trees.map((it) => place(g.broad[crownOf(it)], it))],
+    trunks: bare(trees).map((it) => place(g.trunk, it)),
+  };
+}

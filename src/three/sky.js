@@ -28,6 +28,8 @@ varying vec3 vDir;
 void main() {
   vDir = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  // On the far plane: drawn last, the sky only shades the pixels nothing else covers.
+  gl_Position.z = gl_Position.w * 0.999999;
 }`;
 
 const fragmentShader = /* glsl */ `
@@ -53,6 +55,8 @@ void main() {
   vec2 flatDir = normalize( d.xz + 1e-5 );
   float toSun = dot( flatDir, normalize( uSun.xz ) ) * 0.5 + 0.5;
 
+  if ( h < -0.17 ) { gl_FragColor = vec4( 0.010, 0.022, 0.036, 0.0 ); return; }
+
   vec3 zenith = vec3( 0.014, 0.042, 0.110 );
   vec3 middle = vec3( 0.085, 0.160, 0.275 );
   vec3 low = mix( vec3( 0.400, 0.255, 0.165 ), vec3( 0.950, 0.440, 0.150 ), pow( toSun, 1.6 ) );
@@ -77,9 +81,8 @@ void main() {
   col = mix( col, vec3( 0.010, 0.022, 0.036 ), smoothstep( 0.0, -0.16, h ) );
   col += ( hash( gl_FragCoord.xy ) - 0.5 ) * 0.006;
 
-  gl_FragColor = vec4( max( col, 0.0 ), 1.0 );
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  // Alpha holds a floor number in the compositor; the sky belongs to none.
+  gl_FragColor = vec4( max( col, 0.0 ), 0.0 );
 }`;
 
 export function createSky(radius) {
@@ -94,7 +97,7 @@ export function createSky(radius) {
       fog: false,
     })
   );
-  sky.renderOrder = -1;
+  sky.renderOrder = 10;
   sky.frustumCulled = false;
   return sky;
 }

@@ -197,14 +197,24 @@
 .cad-viewport.dragging,
 .cad-viewport.dragging .section-zone { cursor: grabbing; }
 
+.cad-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  /* FADE_MS in floorPlan2D.js */
+  transition: opacity 0.28s ease-out;
+  will-change: opacity;
+}
+.cad-layer:not(.is-ready) { visibility: hidden; }
+.cad-layer.is-in { opacity: 1; }
+.cad-layer[inert] { pointer-events: none; }
+
 .cad-sheet {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
-}
-.cad-sheet.is-animating {
-  transition: width 0.32s var(--ease-arch), transform 0.32s var(--ease-arch);
+  will-change: transform;
 }
 
 .cad-img { filter: url(#cadPaper); user-select: none; }
@@ -267,7 +277,8 @@
 
 .sec-num {
   position: absolute;
-  transform: translate(-50%, -50%);
+  top: 0;
+  left: 0;
   padding: 3px 5px;
   border-radius: 2px;
   background: var(--plate-ink);

@@ -58,7 +58,7 @@ src/
    - Tapak dan jalan: `Site_Context`
 2. Pakai satuan meter, lalu ekspor sebagai `.glb`. Usahakan di bawah 15 MB. Jangan memakai kompresi Draco, karena pembacanya belum dipasang.
 3. Timpa `public/models/RS_Sandjojo_Sample.glb`, atau simpan dengan nama lain dan ubah `model.url` di `projectConfig.js`.
-   Material yang bernama `mat_glass_warm`, `mat_slab`, dan seterusnya otomatis diganti dengan versi PBR dari `src/three/materials.js`. Material dengan nama lain tampil sesuai isi berkas. Isi bawaan `Site_Context` disembunyikan dan diganti tapak dari `siteContext.js`.
+   Material yang bernama `mat_glass_warm`, `mat_slab`, dan seterusnya otomatis diganti dengan resep dari `src/three/materials.js`, lalu `src/three/facade.js` menambahkan kusen, sirip tipis, railing, kanopi, rangka jembatan, dan isi dek parkir di sekelilingnya. Detail tambahan itu indikatif dan tidak ada di berkas `.glb`. Material dengan nama lain tampil sesuai isi berkas. Isi bawaan `Site_Context` disembunyikan dan diganti tapak dari `siteContext.js`.
 4. Jalankan `npm run check`. Perintah ini menyebut nama lantai yang tidak ditemukan di model.
 5. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
 

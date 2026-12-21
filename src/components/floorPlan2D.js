@@ -5,6 +5,7 @@
 
 import { drawing } from '../config/projectConfig.js';
 import { SECTION_SHAPES } from '../data/sectionShapes.js';
+import { painted, prefersReducedMotion } from '../utils/dom.js';
 
 const SHEET = drawing.sheet;
 
@@ -12,10 +13,12 @@ const SHEET_PATH = `M0 0H${SHEET.w}V${SHEET.h}H0Z`;
 const MAX_ZOOM = 5;
 const MIN_ZOOM = 0.5;
 const DRAG_THRESHOLD = 5;
+// Same length as the opacity transition of .cad-layer.
+const FADE_MS = 280;
+const SETTLE_MS = 90;
 
 // Kept across floors and shared with the modal, so the presenter picks a mode once.
 let blueprintMode = false;
-let disposeView = null;
 
 function getRings(inst) {
   if (SECTION_SHAPES[inst.id]) return SECTION_SHAPES[inst.id];
@@ -50,146 +53,180 @@ function cornerPath({ x, y, w, h }, gap, len) {
   );
 }
 
-export function renderFloorPlan2D(container, floor, { activeInstId, onHoverInst, onSelectInst }) {
-  disposeView?.();
-  const listeners = new AbortController();
-  const { signal } = listeners;
-
-  const shapes = floor.installations.map((inst) => {
-    const rings = getRings(inst);
-    return { inst, path: toPath(rings), bounds: getBounds(rings) };
-  });
-
-  container.innerHTML = `
-    <div class="cad-toolbar">
-      <div class="cad-tool-group" role="group" aria-label="Mode warna denah">
-        <button type="button" class="cad-btn" data-mode="paper">Kertas CAD</button>
-        <button type="button" class="cad-btn" data-mode="blueprint">Blueprint</button>
-      </div>
-      <div class="cad-tool-group" role="group" aria-label="Zoom denah">
-        <button type="button" class="cad-btn cad-btn-icon" data-zoom="out" aria-label="Perkecil denah"><svg class="icon" aria-hidden="true"><use href="#i-minus" /></svg></button>
-        <span class="cad-zoom-val" id="cadZoomVal">100%</span>
-        <button type="button" class="cad-btn cad-btn-icon" data-zoom="in" aria-label="Perbesar denah"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg></button>
-        <button type="button" class="cad-btn" data-zoom="reset">Reset</button>
-      </div>
+const SHELL = `
+  <div class="cad-toolbar">
+    <div class="cad-tool-group" role="group" aria-label="Mode warna denah">
+      <button type="button" class="cad-btn" data-mode="paper">Kertas CAD</button>
+      <button type="button" class="cad-btn" data-mode="blueprint">Blueprint</button>
     </div>
-
-    <div class="cad-plate" id="cadPlate">
-      <div class="cad-viewport" id="cadViewport">
-        <div class="cad-sheet" id="cadSheet">
-          <img src="${floor.planImage}" alt="Denah 2D ${floor.title}" class="cad-img" width="${SHEET.w}" height="${SHEET.h}" draggable="false" />
-          <svg class="cad-sections" id="cadSections" viewBox="0 0 ${SHEET.w} ${SHEET.h}">
-            <path class="cad-veil" d="" fill-rule="evenodd" />
-            ${shapes
-              .map(
-                ({ inst, path }) => `
-              <path
-                class="section-zone"
-                d="${path}"
-                fill-rule="evenodd"
-                style="--sec-color:${inst.color};"
-                data-inst="${inst.id}"
-                role="button"
-                tabindex="0"
-                aria-label="Buka detail ${inst.name}" />`
-              )
-              .join('')}
-            <path class="cad-corners" d="" />
-          </svg>
-          ${floor.installations
-            .map(
-              (inst) =>
-                `<span class="sec-num" data-inst="${inst.id}" style="left:${inst.hx}%; top:${inst.hy}%;">${inst.num}</span>`
-            )
-            .join('')}
-        </div>
-      </div>
-      <div class="cad-caption">
-        <div class="cap-text" id="cadCaption"></div>
-        <div class="cap-scale" id="cadScale"><span class="cap-scale-bar"></span><span class="cap-scale-val"></span></div>
-      </div>
+    <div class="cad-tool-group" role="group" aria-label="Zoom denah">
+      <button type="button" class="cad-btn cad-btn-icon" data-zoom="out" aria-label="Perkecil denah"><svg class="icon" aria-hidden="true"><use href="#i-minus" /></svg></button>
+      <span class="cad-zoom-val" id="cadZoomVal">100%</span>
+      <button type="button" class="cad-btn cad-btn-icon" data-zoom="in" aria-label="Perbesar denah"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg></button>
+      <button type="button" class="cad-btn" data-zoom="reset">Reset</button>
     </div>
-  `;
+  </div>
 
+  <div class="cad-plate" id="cadPlate">
+    <div class="cad-viewport" id="cadViewport"></div>
+    <div class="cad-caption">
+      <div class="cap-text" id="cadCaption"></div>
+      <div class="cap-scale" id="cadScale"><span class="cap-scale-bar"></span><span class="cap-scale-val"></span></div>
+    </div>
+  </div>
+`;
+
+const layerMarkup = (floor, shapes) => `
+  <div class="cad-sheet">
+    <img src="${floor.planImage}" alt="Denah 2D ${floor.title}" class="cad-img" width="${SHEET.w}" height="${SHEET.h}" draggable="false" />
+    <svg class="cad-sections" viewBox="0 0 ${SHEET.w} ${SHEET.h}">
+      <path class="cad-veil" d="" fill-rule="evenodd" />
+      ${shapes
+        .map(
+          ({ inst, path }) => `
+        <path
+          class="section-zone"
+          d="${path}"
+          fill-rule="evenodd"
+          style="--sec-color:${inst.color};"
+          data-inst="${inst.id}"
+          role="button"
+          tabindex="0"
+          aria-label="Buka detail ${inst.name}" />`
+        )
+        .join('')}
+      <path class="cad-corners" d="" />
+    </svg>
+  </div>
+  ${shapes.map(({ inst }) => `<span class="sec-num" data-inst="${inst.id}">${inst.num}</span>`).join('')}
+`;
+
+/** Bounding box of the building on the sheet, which the view is framed on. */
+function frameOf(shapes) {
+  const all = shapes.map((s) => s.bounds);
+  const x = Math.min(...all.map((b) => b.x));
+  const y = Math.min(...all.map((b) => b.y));
+  return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
+}
+
+/**
+ * The viewer stays in place while floors come and go: every floor is a layer of its own that fades
+ * in over the last one once its sheet is decoded. Zooming scales the finished layer, and the sheet
+ * is only laid out again, for crisp CAD lines, when the movement has stopped.
+ */
+export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
+  container.innerHTML = SHELL;
   const plate = container.querySelector('#cadPlate');
   const viewport = container.querySelector('#cadViewport');
-  const sheetEl = container.querySelector('#cadSheet');
   const zoomValEl = container.querySelector('#cadZoomVal');
-  const veilEl = container.querySelector('.cad-veil');
-  const cornersEl = container.querySelector('.cad-corners');
   const captionEl = container.querySelector('#cadCaption');
   const scaleBarEl = container.querySelector('.cap-scale-bar');
   const scaleValEl = container.querySelector('.cap-scale-val');
+  const modeBtns = container.querySelectorAll('[data-mode]');
 
-  // --- View: `fit` frames the building, `zoom` is relative to it
-  const all = shapes.map((s) => s.bounds);
-  const x0 = Math.min(...all.map((b) => b.x));
-  const y0 = Math.min(...all.map((b) => b.y));
-  const frame = {
-    x: x0,
-    y: y0,
-    w: Math.max(...all.map((b) => b.x + b.w)) - x0,
-    h: Math.max(...all.map((b) => b.y + b.h)) - y0,
-  };
-  let fit = 1;
-  let zoom = 1;
-  let panX = 0;
-  let panY = 0;
-  let touched = false;
+  let layer = null; // the newest floor: it takes all input, even while its sheet is still decoding
+  let shown = null; // the floor on the plate
+  let suppressClick = false;
+  const sheets = new Map(); // keeps neighbouring sheets in memory
 
-  function applyView() {
-    // Resizing the sheet (rather than CSS scale) keeps CAD lines crisp at every zoom.
-    sheetEl.style.width = `${SHEET.w * fit * zoom}px`;
-    sheetEl.style.transform = `translate(${panX}px, ${panY}px)`;
-    zoomValEl.textContent = `${Math.round(zoom * 100)}%`;
-    const pxPerM = drawing.pxPerMetre * fit * zoom;
+  // --- View: `fit` frames the building, `now.k` and `goal.k` are pixels per sheet unit
+  let frameId = 0;
+  let lastTime = 0;
+  let settleTimer = null;
+
+  function place() {
+    const { now, sheetEl, width, nums } = layer;
+    sheetEl.style.transform = `translate(${now.x}px, ${now.y}px) scale(${(SHEET.w * now.k) / width})`;
+    // Numbers keep their size, so they travel on their own instead of with the sheet.
+    nums.forEach(({ el, x, y }) => {
+      el.style.transform = `translate(${now.x + x * now.k}px, ${now.y + y * now.k}px) translate(-50%, -50%)`;
+    });
+  }
+
+  /** Lays the sheet out at its real size, which redraws the CAD lines sharp. */
+  function sharpen() {
+    clearTimeout(settleTimer);
+    layer.width = SHEET.w * layer.now.k;
+    layer.sheetEl.style.width = `${layer.width}px`;
+    place();
+  }
+
+  function tick(time) {
+    const { now, goal } = layer;
+    const share = 1 - Math.exp(-Math.min(time - lastTime, 40) / 62);
+    lastTime = time;
+    // One share for all three numbers keeps the point under the cursor in place.
+    ['k', 'x', 'y'].forEach((key) => {
+      now[key] += (goal[key] - now[key]) * share;
+    });
+    const left = Math.max(Math.abs(goal.x - now.x), Math.abs(goal.y - now.y), Math.abs(goal.k - now.k) * SHEET.w);
+    if (left < 0.4) {
+      Object.assign(now, goal);
+      frameId = 0;
+      place();
+      settleTimer = setTimeout(sharpen, SETTLE_MS);
+      return;
+    }
+    place();
+    frameId = requestAnimationFrame(tick);
+  }
+
+  function stopMoving() {
+    cancelAnimationFrame(frameId);
+    clearTimeout(settleTimer);
+    frameId = 0;
+  }
+
+  function moveTo(goal, { smooth = true } = {}) {
+    Object.assign(layer.goal, goal);
+    showScale();
+    clearTimeout(settleTimer);
+    if (!smooth || prefersReducedMotion()) {
+      stopMoving();
+      Object.assign(layer.now, layer.goal);
+      sharpen();
+    } else if (!frameId) {
+      lastTime = performance.now();
+      frameId = requestAnimationFrame(tick);
+    }
+  }
+
+  function showScale() {
+    const { goal, fit } = layer;
+    zoomValEl.textContent = `${Math.round((goal.k / fit) * 100)}%`;
+    const pxPerM = drawing.pxPerMetre * goal.k;
     const metres = [1, 2, 5, 10, 20, 50].find((m) => m * pxPerM >= 56) || 50;
     scaleBarEl.style.width = `${metres * pxPerM}px`;
     scaleValEl.textContent = `${metres} m`;
   }
 
-  function resetView() {
+  function resetView(options) {
     const w = viewport.clientWidth;
     const h = viewport.clientHeight;
     if (!w || !h) return;
-    fit = Math.min(w / (frame.w * 1.16), h / (frame.h * 1.14));
-    zoom = 1;
-    panX = w / 2 - (frame.x + frame.w / 2) * fit;
-    panY = h / 2 - (frame.y + frame.h / 2) * fit;
-    touched = false;
-    applyView();
+    const { frame } = layer;
+    layer.fit = Math.min(w / (frame.w * 1.16), h / (frame.h * 1.14));
+    layer.touched = false;
+    moveTo(
+      { k: layer.fit, x: w / 2 - (frame.x + frame.w / 2) * layer.fit, y: h / 2 - (frame.y + frame.h / 2) * layer.fit },
+      options
+    );
   }
 
   function zoomAt(factor, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
-    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
-    panX = px - ((px - panX) * next) / zoom;
-    panY = py - ((py - panY) * next) / zoom;
-    zoom = next;
-    touched = true;
-    applyView();
+    const { goal, fit } = layer;
+    const k = Math.min(MAX_ZOOM * fit, Math.max(MIN_ZOOM * fit, goal.k * factor));
+    layer.touched = true;
+    moveTo({ k, x: px - ((px - goal.x) * k) / goal.k, y: py - ((py - goal.y) * k) / goal.k });
   }
 
-  container.querySelector('.cad-img').addEventListener('error', () => {
-    captionEl.innerHTML = `<span class="cap-name">Gambar denah tidak ditemukan</span>
-      <span class="cap-meta">Periksa public${floor.planImage}</span>`;
-  });
-
-  const resizeObserver = new ResizeObserver(() => {
-    if (!touched) resetView();
-  });
-  resizeObserver.observe(viewport);
-
-  let smoothTimer = null;
-  function animateViewChange() {
-    sheetEl.classList.add('is-animating');
-    clearTimeout(smoothTimer);
-    smoothTimer = setTimeout(() => sheetEl.classList.remove('is-animating'), 340);
-  }
+  new ResizeObserver(() => {
+    if (layer && !layer.touched) resetView({ smooth: false });
+  }).observe(viewport);
 
   container.querySelectorAll('[data-zoom]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const action = btn.getAttribute('data-zoom');
-      animateViewChange();
       if (action === 'reset') resetView();
       else zoomAt(action === 'in' ? 1.25 : 0.8);
     });
@@ -206,7 +243,6 @@ export function renderFloorPlan2D(container, floor, { activeInstId, onHoverInst,
   );
 
   // --- Paper / blueprint
-  const modeBtns = container.querySelectorAll('[data-mode]');
   function applyMode() {
     plate.classList.toggle('blueprint-mode', blueprintMode);
     modeBtns.forEach((b) => {
@@ -224,90 +260,168 @@ export function renderFloorPlan2D(container, floor, { activeInstId, onHoverInst,
 
   // --- Drag to pan. Zones cover most of the plan, so a drag may start on one.
   let drag = null;
-  let suppressClick = false;
   viewport.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     suppressClick = false;
-    drag = { x: e.clientX, y: e.clientY, panX, panY, moved: false };
+    drag = { x: e.clientX, y: e.clientY, moved: false };
   });
-  window.addEventListener(
-    'pointermove',
-    (e) => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      drag.moved = true;
-      touched = true;
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      drag = { ...drag, moved: true, viewX: layer.now.x, viewY: layer.now.y };
+      stopMoving();
+      layer.touched = true;
       viewport.classList.add('dragging');
-      panX = drag.panX + dx;
-      panY = drag.panY + dy;
-      applyView();
-    },
-    { signal }
-  );
+    }
+    const { now, goal } = layer;
+    now.x = goal.x = drag.viewX + dx;
+    now.y = goal.y = drag.viewY + dy;
+    goal.k = now.k;
+    place();
+  });
   const endDrag = () => {
     if (!drag) return;
     suppressClick = drag.moved;
+    if (drag.moved) {
+      showScale();
+      sharpen();
+    }
     drag = null;
     viewport.classList.remove('dragging');
   };
-  window.addEventListener('pointerup', endDrag, { signal });
-  window.addEventListener('pointercancel', endDrag, { signal });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 
   // --- Highlight
   function setActive(id) {
+    if (!layer) return;
+    const { el, floor, shapes, veilEl, cornersEl } = layer;
     const active = shapes.find((s) => s.inst.id === id);
-    plate.classList.toggle('has-hover', Boolean(active));
-    container.querySelectorAll('[data-inst]').forEach((el) => {
-      el.classList.toggle('active', el.getAttribute('data-inst') === id);
+    el.classList.toggle('has-hover', Boolean(active));
+    el.querySelectorAll('[data-inst]').forEach((node) => {
+      node.classList.toggle('active', node.getAttribute('data-inst') === id);
     });
     if (active) {
       veilEl.setAttribute('d', SHEET_PATH + active.path);
       cornersEl.setAttribute('d', cornerPath(active.bounds, 14, 34));
-      captionEl.innerHTML = `
-        <span class="cap-num">${active.inst.num}</span>
+    }
+    if (layer.failed) return;
+    captionEl.innerHTML = active
+      ? `<span class="cap-num">${active.inst.num}</span>
         <span class="cap-name">${active.inst.name}</span>
-        <span class="cap-meta">Klik untuk denah dan render</span>`;
-    } else {
-      captionEl.innerHTML = `
-        <span class="cap-num">${floor.code}</span>
+        <span class="cap-meta">Klik untuk denah dan render</span>`
+      : `<span class="cap-num">${floor.code}</span>
         <span class="cap-name">Denah ${floor.shortLabel}</span>
         <span class="cap-meta">Arahkan kursor ke area instalasi</span>`;
-    }
   }
 
-  container.querySelectorAll('.section-zone').forEach((el) => {
-    const inst = floor.installations.find((x) => x.id === el.getAttribute('data-inst'));
-    el.addEventListener('mouseenter', () => onHoverInst?.(inst));
-    el.addEventListener('mouseleave', () => onHoverInst?.(null));
-    el.addEventListener('focus', () => {
-      if (el.matches(':focus-visible')) onHoverInst?.(inst);
+  function bindZones({ el, shapes }) {
+    el.querySelectorAll('.section-zone').forEach((zone) => {
+      const { inst } = shapes.find((s) => s.inst.id === zone.getAttribute('data-inst'));
+      zone.addEventListener('mouseenter', () => onHoverInst(inst));
+      zone.addEventListener('mouseleave', () => onHoverInst(null));
+      zone.addEventListener('focus', () => {
+        if (zone.matches(':focus-visible')) onHoverInst(inst);
+      });
+      zone.addEventListener('blur', () => {
+        // A mouse press moves focus between zones; only clear a highlight this zone owns.
+        if (zone.classList.contains('active') && !el.inert) onHoverInst(null);
+      });
+      zone.addEventListener('click', () => {
+        if (!suppressClick) onSelectInst(inst);
+      });
+      zone.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onSelectInst(inst);
+      });
     });
-    el.addEventListener('blur', () => {
-      // A mouse press moves focus between zones; only clear a highlight this zone owns.
-      if (el.classList.contains('active')) onHoverInst?.(null);
-    });
-    el.addEventListener('click', () => {
-      if (!suppressClick) onSelectInst?.(inst);
-    });
-    el.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      onSelectInst?.(inst);
-    });
-  });
+  }
 
-  disposeView = () => {
-    clearTimeout(smoothTimer);
-    listeners.abort();
-    resizeObserver.disconnect();
-  };
+  function createLayer(floor) {
+    const shapes = floor.installations.map((inst) => {
+      const rings = getRings(inst);
+      return { inst, path: toPath(rings), bounds: getBounds(rings) };
+    });
+    const el = document.createElement('div');
+    el.className = 'cad-layer';
+    el.innerHTML = layerMarkup(floor, shapes);
+    const numEls = [...el.querySelectorAll('.sec-num')];
+    return {
+      el, floor, shapes,
+      sheetEl: el.querySelector('.cad-sheet'),
+      veilEl: el.querySelector('.cad-veil'),
+      cornersEl: el.querySelector('.cad-corners'),
+      nums: shapes.map(({ inst }, i) => ({ el: numEls[i], x: (inst.hx / 100) * SHEET.w, y: (inst.hy / 100) * SHEET.h })),
+      frame: frameOf(shapes),
+      fit: 1, width: SHEET.w, touched: false, failed: false,
+      now: { k: 1, x: 0, y: 0 },
+      goal: { k: 1, x: 0, y: 0 },
+    };
+  }
+
+  function dismiss(old) {
+    old.el.classList.remove('is-in');
+    setTimeout(() => old.el.remove(), FADE_MS + 40);
+  }
+
+  /** @param {Promise} [entrance] ends when the plate has come into view; the sheet waits for it */
+  async function show(floor, { entrance } = {}) {
+    stopMoving();
+    if (layer) layer.el.inert = true;
+    if (layer && layer !== shown) layer.el.remove();
+    drag = null;
+    const next = createLayer(floor);
+    layer = next;
+    viewport.append(next.el);
+    bindZones(next);
+    resetView({ smooth: false });
+    setActive(null);
+    if (entrance) {
+      shown?.el.remove();
+      shown = null;
+    }
+
+    const img = next.el.querySelector('.cad-img');
+    try {
+      await img.decode();
+    } catch {
+      next.failed = true;
+    }
+    await entrance;
+    if (layer !== next) return;
+    if (next.failed) {
+      captionEl.innerHTML = `<span class="cap-name">Gambar denah tidak ditemukan</span>
+        <span class="cap-meta">Periksa public${floor.planImage}</span>`;
+    }
+    // Painting a sheet takes several frames, so that is over before the fade begins.
+    next.el.classList.add('is-ready');
+    await painted();
+    if (layer !== next) return;
+    next.el.classList.add('is-in');
+    if (shown) dismiss(shown);
+    shown = next;
+  }
 
   applyMode();
-  resetView();
-  setActive(activeInstId);
-  return { setActive };
+
+  return {
+    show,
+    setActive,
+    /** Decodes the sheets that are one step away and lets go of the others. */
+    keepReady(sources) {
+      [...sheets.keys()].filter((src) => !sources.includes(src)).forEach((src) => sheets.delete(src));
+      sources.filter((src) => !sheets.has(src)).forEach((src) => {
+        const img = new Image();
+        img.src = src;
+        img.decode().catch(() => {});
+        sheets.set(src, img);
+      });
+    },
+  };
 }
 
 /**

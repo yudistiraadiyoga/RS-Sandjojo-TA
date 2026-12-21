@@ -2,6 +2,9 @@
 
 import * as THREE from 'three';
 
+/** Spacing in metres of the lamps in the parking decks, along x and z. */
+export const LAMP_GRID = [5.8, 6.2];
+
 /** Repeatable random numbers: the scene looks the same on every load. */
 export function seeded(seed) {
   let s = seed >>> 0;
@@ -90,11 +93,57 @@ function grid(ctx, size, nx, ny, style, width = 1) {
   ctx.stroke();
 }
 
-export const concreteTexture = () => surface({ seed: 11, cells: 6, mid: 0.93, range: 0.11, metres: [12, 12] });
+/** Fair-faced concrete and render: soft staining, rain streaks and a joint every 4 m. */
+export const concreteTexture = () =>
+  surface({
+    size: 512, seed: 11, cells: 6, mid: 0.94, range: 0.09, metres: [8, 8],
+    draw(ctx, size) {
+      const rand = seeded(13);
+      for (let i = 0; i < 90; i += 1) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const len = 20 + rand() * 90;
+        const g = ctx.createLinearGradient(0, y, 0, y + len);
+        g.addColorStop(0, 'rgba(70,62,52,0.09)');
+        g.addColorStop(1, 'rgba(70,62,52,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, 1 + rand() * 4, len);
+      }
+      ctx.fillStyle = 'rgba(40,36,32,0.34)';
+      [0, size / 2].forEach((x) => ctx.fillRect(x, 0, 2, size));
+    },
+  });
 
-export const roughnessTexture = () => surface({ seed: 23, cells: 6, mid: 0.8, range: 0.5, metres: [7, 7], color: false });
-
-export const asphaltTexture = () => surface({ size: 512, seed: 31, cells: 12, octaves: 6, mid: 0.84, range: 0.3, metres: [16, 16] });
+/** Asphalt with aggregate, patched repairs and fine cracks. */
+export const asphaltTexture = () =>
+  surface({
+    size: 512, seed: 31, cells: 10, octaves: 6, mid: 0.8, range: 0.24, metres: [12, 12],
+    draw(ctx, size) {
+      const rand = seeded(37);
+      for (let i = 0; i < 6; i += 1) {
+        ctx.fillStyle = `rgba(20,20,22,${0.08 + rand() * 0.12})`;
+        ctx.fillRect(rand() * size, rand() * size, 40 + rand() * 110, 30 + rand() * 60);
+      }
+      for (let i = 0; i < 9000; i += 1) {
+        ctx.fillStyle = rand() > 0.55 ? `rgba(255,250,240,${rand() * 0.3})` : `rgba(0,0,0,${rand() * 0.34})`;
+        ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 1.4, 1 + rand() * 1.4);
+      }
+      ctx.strokeStyle = 'rgba(12,12,13,0.4)';
+      for (let i = 0; i < 9; i += 1) {
+        let x = rand() * size;
+        let y = rand() * size;
+        ctx.lineWidth = 0.8 + rand();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let k = 0; k < 14; k += 1) {
+          x += (rand() - 0.5) * 34;
+          y += rand() * 22;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    },
+  });
 
 export const pavingTexture = () =>
   surface({
@@ -133,79 +182,128 @@ export function timberTexture() {
   return toTexture(canvas, { metres: [1.6, 6] });
 }
 
-/** Rows of ceiling lamps for the open parking decks. */
-export function lampRowTexture() {
-  const [canvas, ctx] = canvasOf(128, 128);
-  ctx.fillStyle = '#1d1a16';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(58, 14, 12, 100);
-  return toTexture(canvas, { metres: [4, 4] });
+/** Terrace boards of 14 cm. */
+export const deckTexture = () =>
+  surface({
+    seed: 61, cells: 6, mid: 0.84, range: 0.2, metres: [2.24, 2.24],
+    draw(ctx, size) {
+      const rand = seeded(63);
+      const board = size / 16;
+      for (let i = 0; i < 16; i += 1) {
+        ctx.fillStyle = `rgba(${rand() > 0.5 ? '255,235,205' : '30,16,6'},${rand() * 0.2})`;
+        ctx.fillRect(0, i * board, size, board);
+        ctx.fillStyle = 'rgba(10,6,3,0.7)';
+        ctx.fillRect(0, i * board, size, 2);
+      }
+    },
+  });
+
+/** Horizontal metal louvres for plant screens and equipment. */
+export function louvreTexture() {
+  const [canvas, ctx] = canvasOf(64, 128);
+  for (let i = 0; i < 8; i += 1) {
+    const g = ctx.createLinearGradient(0, i * 16, 0, i * 16 + 16);
+    g.addColorStop(0, '#f4f4f4');
+    g.addColorStop(0.6, '#9a9a9a');
+    g.addColorStop(0.75, '#2c2c2c');
+    g.addColorStop(1, '#3a3a3a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, i * 16, 64, 16);
+  }
+  return toTexture(canvas, { metres: [2, 1.6] });
 }
 
-const BAYS = 16;
+/** Two fluorescent battens per bay on the ceiling of the parking decks, with their light around them. */
+export function lampRowTexture() {
+  const [canvas, ctx] = canvasOf(256, 256);
+  ctx.fillStyle = '#2a251e';
+  ctx.fillRect(0, 0, 256, 256);
+  [64, 192].forEach((x) => {
+    const g = ctx.createRadialGradient(x, 128, 0, x, 128, 86);
+    g.addColorStop(0, 'rgba(255,226,180,0.55)');
+    g.addColorStop(1, 'rgba(255,226,180,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 64, 0, 128, 256);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x - 5, 82, 10, 92);
+  });
+  return toTexture(canvas, { metres: [8, 5] });
+}
+
+/** Floor of a parking deck: worn concrete with a pool of light below every batten. */
+export const lampPoolTexture = () =>
+  surface({
+    seed: 87, cells: 8, mid: 0.36, range: 0.1, metres: LAMP_GRID,
+    draw(ctx, size) {
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size * 0.62);
+      g.addColorStop(0, 'rgba(255,214,160,0.75)');
+      g.addColorStop(1, 'rgba(255,190,120,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    },
+  });
+
+const LAYER_SIZE = 512;
 
 /**
- * One storey of glazing, 16 bays wide: `map` holds the pane and frame colours, `light` the lit rooms.
- * Here v runs from 0 at the floor to 1 at the ceiling and u repeats every 24 m.
+ * Stacks textures into one array texture, so surfaces with different finishes fit in one draw call.
+ * A missing entry becomes plain white. `repeat` holds one over the tile size, in metres.
  */
-export function windowTextures(seed = 71) {
-  const w = 2048;
-  const h = 256;
-  const bay = w / BAYS;
-  const [mapCanvas, map] = canvasOf(w, h);
-  const [lightCanvas, light] = canvasOf(w, h);
-  const rand = seeded(seed);
+export function textureLayers(textures) {
+  const bytes = LAYER_SIZE * LAYER_SIZE * 4;
+  const data = new Uint8Array(bytes * textures.length).fill(255);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = LAYER_SIZE;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // Array textures are not flipped on upload, canvases are.
+  ctx.setTransform(1, 0, 0, -1, 0, LAYER_SIZE);
+  textures.forEach((tex, i) => {
+    if (!tex) return;
+    ctx.drawImage(tex.image, 0, 0, LAYER_SIZE, LAYER_SIZE);
+    data.set(ctx.getImageData(0, 0, LAYER_SIZE, LAYER_SIZE).data, i * bytes);
+  });
+  const texture = new THREE.DataArrayTexture(data, LAYER_SIZE, LAYER_SIZE, textures.length);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return { texture, repeat: textures.map((tex) => (tex ? tex.repeat.clone() : new THREE.Vector2(1, 1))) };
+}
 
-  map.fillStyle = '#ffffff';
-  map.fillRect(0, 0, w, h);
-  light.fillStyle = '#000';
-  light.fillRect(0, 0, w, h);
+/** Lit windows for the neighbouring houses: black except for two or three openings. */
+export function houseTexture() {
+  const [canvas, ctx] = canvasOf(128, 64);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 128, 64);
+  [[16, 24, 18, 18, 0.9], [54, 18, 14, 38, 0.35], [92, 24, 18, 18, 0.6]].forEach(([x, y, w, h, v]) => {
+    ctx.fillStyle = `rgb(${255 * v},${226 * v},${180 * v})`;
+    ctx.fillRect(x, y, w, h);
+  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
-  let room = 1;
-  for (let i = 0; i < BAYS; i += 1) {
-    const x = i * bay;
-    // Rooms are two bays wide, and neighbours differ in brightness.
-    if (i % 2 === 0) room = [0.95, 0.72, 0.5, 0.85, 0.16, 0.62][Math.floor(rand() * 6)];
-    const glow = light.createLinearGradient(0, 0, 0, h);
-    glow.addColorStop(0, `rgba(255,232,196,${room})`);
-    glow.addColorStop(0.4, `rgba(255,212,156,${room * 0.7})`);
-    glow.addColorStop(1, `rgba(224,160,98,${room * 0.36})`);
-    light.fillStyle = glow;
-    light.fillRect(x, 0, bay, h);
-
-    if (rand() > 0.35) {
-      light.fillStyle = `rgba(255,246,226,${Math.min(1, room + 0.1)})`;
-      light.fillRect(x + bay * 0.2, 20, bay * 0.6, 7);
-    }
-    if (rand() > 0.55) {
-      // A drawn curtain covers part of the pane.
-      light.fillStyle = 'rgba(92,60,34,0.62)';
-      light.fillRect(x + (rand() > 0.5 ? 0 : bay * 0.6), 0, bay * 0.4, h);
-    }
-    // Furniture and people read as low dark shapes against the room.
-    light.fillStyle = 'rgba(38,22,12,0.55)';
-    for (let k = 0; k < 3; k += 1) {
-      const bh = 26 + rand() * 56;
-      light.fillRect(x + rand() * bay * 0.8, h - bh, 9 + rand() * 26, bh);
-    }
-  }
-
-  const frame = (ctx, style) => {
-    ctx.fillStyle = style;
-    for (let i = 0; i < BAYS; i += 1) ctx.fillRect(i * bay - 4, 0, 8, h);
-    ctx.fillRect(w - 4, 0, 4, h);
-    ctx.fillRect(0, 0, w, 9);
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillRect(0, h * 0.3, w, 5);
-  };
-  frame(map, '#4a4a4c');
-  frame(light, '#000');
-
-  return {
-    map: toTexture(mapCanvas, { metres: [24, 1] }),
-    light: toTexture(lightCanvas, { metres: [24, 1] }),
-  };
+/**
+ * Map of the site seen from above, painted with `draw`. Red is contact shade, green lamplight.
+ * `box` is [x0, z0, x1, z1] in metres and becomes the drawing area of the canvas.
+ */
+export function groundMap(box, size, draw) {
+  const [x0, z0, x1, z1] = box;
+  const [canvas, ctx] = canvasOf(size, size);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, size, size);
+  // Shade and light share the canvas, one colour channel each.
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.setTransform(size / (x1 - x0), 0, 0, size / (z1 - z0), (-x0 * size) / (x1 - x0), (-z0 * size) / (z1 - z0));
+  draw(ctx, size / (x1 - x0));
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
 }
 
 /** A cluster of leaves with clean colour under the transparent texels, so mipmaps get no dark fringe. */
@@ -213,16 +311,16 @@ export function leafTexture() {
   const size = 256;
   const [, ctx] = canvasOf(size, size);
   const rand = seeded(83);
-  for (let i = 0; i < 230; i += 1) {
+  for (let i = 0; i < 420; i += 1) {
     const a = rand() * Math.PI * 2;
-    const r = Math.sqrt(rand()) * size * 0.41;
+    const r = Math.sqrt(rand()) * size * 0.43;
     const shade = 0.62 + rand() * 0.38;
     ctx.save();
     ctx.translate(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r);
     ctx.rotate(rand() * Math.PI);
     ctx.fillStyle = `rgb(${Math.round(222 * shade)},${Math.round(240 * shade)},${Math.round(178 * shade)})`;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 13 + rand() * 7, 5 + rand() * 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 9 + rand() * 7, 3.4 + rand() * 2.4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -239,16 +337,18 @@ export function leafTexture() {
   return tex;
 }
 
-/** Soft round falloff for light pools on the ground. */
-export function poolTexture() {
-  const [canvas, ctx] = canvasOf(128, 128);
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0.42)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
+/** Illuminated sign: light letters on a dark or coloured panel. */
+export function signTexture(text, background) {
+  const [canvas, ctx] = canvasOf(512, 96);
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, 512, 96);
+  ctx.fillStyle = '#fff4e0';
+  ctx.font = '600 58px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 51);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }

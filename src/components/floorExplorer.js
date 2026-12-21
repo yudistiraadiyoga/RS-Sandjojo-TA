@@ -1,28 +1,35 @@
 import { buildings } from '../config/projectConfig.js';
 import { getFloorsByBuilding } from '../data/index.js';
-import { byId, focusWhenVisible, onPoint, setLayerOpen } from '../utils/dom.js';
-import { renderFloorPlan2D } from './floorPlan2D.js';
+import { byId, focusWhenVisible, onPoint, reveal, setLayerOpen, transitionsDone } from '../utils/dom.js';
+import { createPlanViewer } from './floorPlan2D.js';
 
-/** Full-screen floor view: the CAD plan on the left, the Instalasi list on the right. */
+/**
+ * Full-screen floor view: the CAD plan on the left, the Instalasi list on the right.
+ * `onToggle` also runs once more when the entrance has ended and the page below is fully covered.
+ */
 export function createFloorExplorer({ onToggle, onSelectInst }) {
   const overlay = byId('planOverlay');
-  const canvas = byId('planCanvas');
   const list = byId('psInstList');
   const btnUp = byId('btnNextFloor');
   const btnDown = byId('btnPrevFloor');
   const btnClose = byId('btnClosePlan');
+  const changing = ['poBuilding', 'poCode', 'poElev', 'psZoneBadge', 'psTitle', 'psArea', 'psInstCount', 'psDesc', 'psInstList'].map(byId);
+  const planView = createPlanViewer(byId('planCanvas'), {
+    onHoverInst: (inst) => point(inst?.id ?? null),
+    onSelectInst: (inst) => onSelectInst(floor, inst),
+  });
 
   let floor = null;
   let pointedId = null;
-  let planView = null;
+  let covering = false;
   let opener = null;
 
   const isOpen = () => overlay.classList.contains('open');
 
-  function open(next) {
+  function open(target) {
     const wasOpen = isOpen();
     if (!wasOpen) opener = document.activeElement;
-    floor = next;
+    floor = target;
     pointedId = null;
 
     byId('poBuilding').textContent = buildings.find((b) => b.id === floor.building).name;
@@ -35,24 +42,30 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
     byId('psDesc').textContent = floor.description;
     renderList();
 
-    // The plan measures its container, so the layer has to be laid out first.
-    setLayerOpen(overlay, true);
-    planView = renderFloorPlan2D(canvas, floor, {
-      activeInstId: null,
-      onHoverInst: (inst) => point(inst?.id ?? null),
-      onSelectInst: (inst) => onSelectInst(floor, inst),
-    });
-
-    btnUp.disabled = !neighbour(-1);
-    btnDown.disabled = !neighbour(1);
-    document.body.style.overflow = 'hidden';
-    if (!wasOpen) {
-      focusWhenVisible(btnClose);
-      onToggle(true);
+    const next = [neighbour(-1), neighbour(1)];
+    btnUp.disabled = !next[0];
+    btnDown.disabled = !next[1];
+    planView.keepReady(next.filter(Boolean).map((f) => f.planImage));
+    if (wasOpen) {
+      planView.show(floor);
+      reveal(changing);
+      return;
     }
+    document.body.style.overflow = 'hidden';
+    setLayerOpen(overlay, true);
+    focusWhenVisible(btnClose);
+    onToggle(true);
+    const entrance = transitionsDone(overlay);
+    planView.show(floor, { entrance });
+    entrance.then(() => {
+      if (!isOpen()) return;
+      covering = true;
+      onToggle(true);
+    });
   }
 
   function close() {
+    covering = false;
     setLayerOpen(overlay, false);
     document.body.style.overflow = '';
     onToggle(false);
@@ -83,7 +96,7 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
   function point(id) {
     pointedId = id;
     [...list.children].forEach((row) => row.classList.toggle('active', row.dataset.instRow === id));
-    planView?.setActive(id);
+    planView.setActive(id);
   }
 
   // Floors are listed from the top down.
@@ -106,6 +119,7 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
     open,
     close,
     isOpen,
+    isCovering: () => covering,
     /** Keeps keyboard focus out of the explorer while the modal covers it. */
     setInert(on) {
       overlay.inert = on;

@@ -27,8 +27,6 @@ export const labels = {
 export const model = {
   url: '/models/RS_Sandjojo_Sample.glb',
   siteNode: 'Site_Context',
-  // Material bak tanam pada model; semak ditanam otomatis di atasnya.
-  gardenMaterial: 'mat_garden',
   // Lantai yang tetap padat pada mode X-ray.
   undergroundNodes: ['Hospital_B1', 'Hospital_SB', 'Parking_SB'],
 };

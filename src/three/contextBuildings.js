@@ -1,6 +1,7 @@
 /** Context buildings as matte white massing: Gedung FK with its bridge, and plain campus blocks. */
 
 import * as THREE from 'three';
+import { bridgeFrame } from './facade.js';
 import { projectUVs } from './materials.js';
 import { block, grow, series } from './shapes.js';
 
@@ -48,6 +49,9 @@ export function facultyParts({ storeys, podiums, tower, roof, columns, bridge })
     solid,
     glazing,
     bridgeSlabs: [block(grow(bridge.box, 0.15), deck - 0.1, 0.5), block(grow(bridge.box, 0.15), head - 0.35, 0.4)],
+    bridgeFrame: bridgeFrame(new THREE.Box3(
+      new THREE.Vector3(bridge.box[0], deck + 0.4, bridge.box[1]), new THREE.Vector3(bridge.box[2], head - 0.35, bridge.box[3])
+    )),
     bridgeGlass: [glass(bridge.box, deck + 0.4, head - deck - 0.75)],
   };
 }

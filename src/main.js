@@ -37,7 +37,6 @@ const scene = new BuildingScene3D(byId('scene3d'), {
   modelUrl: model.url,
   siteNode: model.siteNode,
   site: siteContext,
-  gardenMaterial: model.gardenMaterial,
   undergroundNodes: model.undergroundNodes,
   presets: cameraPresets,
   getFloor: getFloorByMeshName,
@@ -80,10 +79,10 @@ async function preloadPlans() {
   }
 }
 
-// Stop drawing the 3D scene while the plan covers it or the page is scrolled past it.
+// Stop drawing the 3D scene once the plan has fully covered it or the page is scrolled past it.
 let heroVisible = true;
 function syncScenePause() {
-  scene.setPaused(!heroVisible || explorer.isOpen());
+  scene.setPaused(!heroVisible || explorer.isCovering());
 }
 new IntersectionObserver(([entry]) => {
   heroVisible = entry.isIntersecting;

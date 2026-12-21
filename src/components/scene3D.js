@@ -1,6 +1,7 @@
 /**
  * 3D landing scene: loads the .glb model, highlights one floor at a time, ghosts the floors
- * above ground in X-ray mode, and reports hover and click through callbacks.
+ * above ground in X-ray mode, and reports hover and click through callbacks. The scene is drawn
+ * again only when the camera or a ghost moves; a highlight is tinted over the finished picture.
  * It knows nothing about the project: model, node names, site layout and cameras come from the options.
  * Materials, sky, planting and site geometry live in src/three.
  */
@@ -8,32 +9,30 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { createEnvironment, plantGarden } from '../three/environment.js';
-import { createMaterials } from '../three/materials.js';
+import { PICK_LAYER, createBuilding } from '../three/building.js';
+import { Compositor } from '../three/compositor.js';
+import { createEnvironment } from '../three/environment.js';
+import { MAX_FLOORS, createMaterials } from '../three/materials.js';
 import { SUN_DIRECTION, createEnvironmentMap, createSky } from '../three/sky.js';
 
-const GOLD = new THREE.Color(0xe8b04c);
-const SHADE = new THREE.Color(0x1c2833);
 const GHOST_OPACITY = 0.035;
 const SITE_GHOST_OPACITY = 0.1;
-const DIM = 0.78;
+const DIM = 0.86;
 // Presets are composed for 16:10 and wider; narrower canvases pull the camera back.
 const BASE_ASPECT = 1.6;
 const WIDE_LAYOUT = 980;
 
-const HAZE = 0x756b66;
-const FOG_DENSITY = 0.00135;
-// While the camera moves, a slow GPU steps down this list of resolution scales. The view at rest is
-// always drawn once more at full quality.
-const MOTION_SCALES = [1, 0.8, 0.65, 0.5];
-const SLOW_FRAME = 1 / 30;
-const SAMPLE_FRAMES = 12;
-// Camera travel per frame, in metres, below which the view counts as at rest.
-const STILL = 0.2;
+const HAZE = 0x75665f;
+const FOG_DENSITY = 0.0013;
+
+// Milliseconds a moving frame may take, which leaves room for the browser at 60 frames a second.
+const FRAME_BUDGET = 13;
+const SLOW_FRAME = 1 / 42;
+const SAMPLE_FRAMES = 30;
+// Seconds without movement before the view is redrawn in full quality.
+const SETTLE = 0.09;
+// Seconds the pointer may be off the building before the highlight lets go.
+const HOVER_GRACE = 0.09;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -44,19 +43,17 @@ export class BuildingScene3D {
    * @param {string} options.modelUrl
    * @param {string} options.siteNode node that holds the ground and roads
    * @param {object} options.site layout of the surroundings, see src/config/siteContext.js
-   * @param {string} options.gardenMaterial material name of the planters that get shrubs
    * @param {string[]} options.undergroundNodes floors that stay solid in X-ray mode
    * @param {{id: string, pos: number[], target: number[], xray: boolean}[]} options.presets first one is the default
    * @param {(nodeName: string) => object|null} options.getFloor
    */
   constructor(canvas, options) {
-    const { modelUrl, siteNode, site, gardenMaterial, undergroundNodes, presets, getFloor } = options;
+    const { modelUrl, siteNode, site, undergroundNodes, presets, getFloor } = options;
     const { onHoverFloor, onSelectFloor, onLoaded, onError } = options;
     this.canvas = canvas;
     this.modelUrl = modelUrl;
     this.siteNode = siteNode;
     this.siteLayout = site;
-    this.gardenMaterial = gardenMaterial;
     this.underground = new Set(undergroundNodes);
     this.presets = new Map(presets.map((p) => [p.id, p]));
     this.getFloor = getFloor;
@@ -65,7 +62,7 @@ export class BuildingScene3D {
     this.onLoaded = onLoaded;
     this.onError = onError;
 
-    this.floors = new Map(); // meshName -> { meshes, targets, outline, opacity, dim, glow }
+    this.floors = new Map(); // meshName -> { targets, index, opacity, dim, glow }
     this.siteOpacity = 1;
 
     this.hoveredMesh = null;
@@ -73,21 +70,22 @@ export class BuildingScene3D {
     this.xrayActive = false;
     this.preset = presets[0];
     this.paused = false;
-    this.needsRender = true;
+    this.ready = false;
+    this.sceneDirty = true; // the scene itself has to be drawn again
+    this.composeDirty = true; // only the picture on the canvas has to be put together again
     this.fading = false;
-
-    this.camStartPos = new THREE.Vector3();
-    this.camStartTarget = new THREE.Vector3();
-    this.camTargetGoal = new THREE.Vector3();
-    this.camPosGoal = new THREE.Vector3();
-    this.camAnimElapsed = 0;
-    this.camAnimDuration = 0.95;
-    this.isAnimatingCam = false;
     this.shadowDirty = false;
+
+    this.camPosGoal = new THREE.Vector3();
+    this.camTargetGoal = new THREE.Vector3();
+    this.tween = null;
     this.userMoved = false;
     this.pointerDownPos = { x: 0, y: 0 };
+    this.pointerEvent = null;
+    this.offFor = 0;
     this.lastTime = 0;
-    this.motionLevel = 0;
+    this.restFor = 0;
+    this.resting = false;
     this.slow = { frames: 0, time: 0 };
 
     this._initScene();
@@ -101,10 +99,12 @@ export class BuildingScene3D {
   _initScene() {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      // Edges are smoothed in the compositor's own buffers.
+      antialias: false,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.autoClear = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
@@ -118,50 +118,32 @@ export class BuildingScene3D {
     this.camera = new THREE.PerspectiveCamera(30, 1, 5, 2600);
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.1;
+    this.controls.dampingFactor = 0.12;
     this.controls.minDistance = 48;
     this.controls.maxDistance = 1100;
     this.controls.minPolarAngle = 0.14;
     this.controls.maxPolarAngle = Math.PI * 0.54;
     this.controls.addEventListener('start', () => {
-      this.isAnimatingCam = false;
+      this.tween = null;
       this.userMoved = true;
-    });
-    this.controls.addEventListener('change', () => {
-      this.needsRender = true;
     });
 
     this.sky = createSky(2200);
     this.scene.add(this.sky);
-    this.scene.environment = createEnvironmentMap(this.renderer);
-    this.scene.environmentIntensity = 0.85;
-
-    // Multisampled half-float buffer: keeps edges clean and lets only lamps and lit panes pass 1.0.
-    this.composer = new EffectComposer(
-      this.renderer,
-      new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
-    );
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.45, 1);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
-    this.scale = 1;
-    this.lastCamPos = new THREE.Vector3();
+    this.reflections = createEnvironmentMap(this.renderer);
 
     this.raycaster = new THREE.Raycaster();
+    this.raycaster.layers.set(PICK_LAYER);
     this.pointer = new THREE.Vector2();
-
-    this._resize();
-    this._aimAtPreset();
-    this.camera.position.copy(this.camPosGoal);
-    this.controls.target.copy(this.camTargetGoal);
+    this.lastPos = new THREE.Vector3();
+    this.lastTurn = new THREE.Quaternion();
   }
 
   _initLights() {
-    // The sky reflection map carries most of the ambient light; this only lifts the undersides.
-    this.scene.add(new THREE.HemisphereLight(0x8fa8cc, 0x4a3a2c, 0.35));
+    // Blue skylight from above, a little warm light bouncing off the ground.
+    this.scene.add(new THREE.HemisphereLight(0x9fb3d4, 0x7a5a40, 1.15));
 
-    const sun = new THREE.DirectionalLight(0xffb676, 4.2);
+    const sun = new THREE.DirectionalLight(0xffa862, 4.6);
     sun.target.position.set(4, 0, 10);
     sun.position.copy(SUN_DIRECTION).multiplyScalar(240).add(sun.target.position);
     sun.castShadow = true;
@@ -178,23 +160,19 @@ export class BuildingScene3D {
     this.scene.add(sun, sun.target);
 
     // Cool skylight on the faces turned away from the sun.
-    const fill = new THREE.DirectionalLight(0x7f9fd0, 0.75);
+    const fill = new THREE.DirectionalLight(0x86a6de, 1.15);
     fill.position.set(90, 60, -10);
     this.scene.add(fill);
   }
 
   _loadModel() {
-    this.materials = createMaterials();
+    this.materials = createMaterials(this.reflections);
     new GLTFLoader().load(
       this.modelUrl,
-      (gltf) => {
-        this.scene.add(gltf.scene);
-        gltf.scene.children.forEach((node) => {
-          if (node.name === this.siteNode) this._addSite(node);
-          else if (this.getFloor(node.name)) this._addFloor(node);
-        });
-        this.renderer.shadowMap.needsUpdate = true;
-        this.needsRender = true;
+      async (gltf) => {
+        this._build(gltf.scene);
+        await this._prepare();
+        this.ready = true;
         this.onLoaded?.();
       },
       undefined,
@@ -205,12 +183,72 @@ export class BuildingScene3D {
     );
   }
 
+  _build(model) {
+    this.scene.add(model);
+    model.updateMatrixWorld(true);
+    model.children.forEach((node) => {
+      if (this.getFloor(node.name)) this._addFloor(node);
+    });
+    this.building = createBuilding([...this.floors.values()].map((f) => f.targets), this.materials);
+    this.scene.add(this.building.group);
+    const site = model.getObjectByName(this.siteNode);
+    if (site) this._addSite(site);
+    // Nothing moves but the camera, so no matrix has to be worked out again per frame.
+    this.scene.traverse((o) => {
+      o.updateMatrix();
+      if (o !== this.sky) o.matrixAutoUpdate = false;
+    });
+    this.scene.updateMatrixWorld(true);
+    this.scene.matrixWorldAutoUpdate = false;
+  }
+
+  /** Compiles and times everything while the loading screen still covers the canvas. */
+  async _prepare() {
+    const { renderer, scene, camera } = this;
+    this.compositor = new Compositor(renderer, scene, camera, MAX_FLOORS + 1);
+    this._resize();
+    this._aimAtPreset();
+    this._jumpToGoal();
+    // The browser compiles shaders side by side this way, instead of one after the other.
+    renderer.setRenderTarget(this.compositor.motion);
+    const compile = (o) => renderer.compileAsync(o, camera, scene);
+    const jobs = [compile(this.sky), compile(this.building.group)];
+    if (this.environment) {
+      // The site needs its see-through shaders as well, or the first X-ray would stall.
+      [SITE_GHOST_OPACITY, 1].forEach((opacity) => {
+        this.environment.setOpacity(opacity);
+        jobs.push(compile(this.environment.group));
+      });
+    }
+    await Promise.all(jobs);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.building.showGhosts(true);
+    this.compositor.highlighting = true;
+    this._drawMotion();
+    this.building.showGhosts(false);
+    this.compositor.calibrate(FRAME_BUDGET);
+    this.compositor.highlighting = false;
+    this.compositor.compose(0);
+    this.sceneDirty = false;
+    this.resting = true;
+    this.lastPos.copy(this.camera.position);
+    this.lastTurn.copy(this.camera.quaternion);
+  }
+
+  _drawMotion() {
+    this.sky.position.copy(this.camera.position);
+    this.sky.updateMatrixWorld(true);
+    this.compositor.drawMotion();
+  }
+
   /** The placeholder ground of the .glb gives way to the detailed site, under the same node. */
   _addSite(node) {
     node.traverse((obj) => {
       if (obj.isMesh) obj.layers.disableAll();
     });
-    this.environment = createEnvironment(this.siteLayout, this.materials);
+    // Whatever stands on or in the ground leaves its contact shade there.
+    const standing = [...this.floors].filter(([name]) => this.underground.has(name)).flatMap(([, f]) => f.targets);
+    this.environment = createEnvironment(this.siteLayout, this.materials, standing);
     node.add(this.environment.group);
   }
 
@@ -219,62 +257,27 @@ export class BuildingScene3D {
     node.traverse((obj) => {
       if (obj.isMesh) targets.push(obj);
     });
-    const plants = targets
-      .filter((mesh) => mesh.material.name === this.gardenMaterial)
-      .map((mesh, i) => plantGarden(mesh, this.materials.leaf(), 200 + this.floors.size * 10 + i));
-
-    const outline = new THREE.Group();
-    outline.visible = false;
-    const lineMat = new THREE.LineBasicMaterial({ color: 0xfff1cc });
-
     targets.forEach((mesh) => {
       mesh.userData.floorMeshName = node.name;
-      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), lineMat);
-      lines.position.copy(mesh.position);
-      lines.quaternion.copy(mesh.quaternion);
-      lines.scale.copy(mesh.scale);
-      outline.add(lines);
-      this.materials.dress(mesh);
     });
-
-    const meshes = [...targets, ...plants];
-    meshes.forEach((mesh) => {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      const mat = mesh.material;
-      mesh.userData.base = {
-        color: mat.color.clone(),
-        emissive: mat.emissive.clone(),
-        emissiveIntensity: mat.emissiveIntensity,
-        opacity: mat.opacity,
-        alphaTest: mat.alphaTest,
-        transparent: mat.transparent,
-        depthWrite: mat.depthWrite,
-      };
-    });
-
-    node.add(outline, ...plants);
-    this.floors.set(node.name, { meshes, targets, outline, opacity: 1, dim: 0, glow: 0 });
+    this.floors.set(node.name, { targets, index: this.floors.size, opacity: 1, dim: 0, glow: 0 });
   }
 
   _bindEvents() {
     window.addEventListener('resize', () => {
+      if (!this.ready) return;
       this._resize();
       this._aimAtPreset();
-      if (!this.isAnimatingCam && !this.userMoved) {
-        this.camera.position.copy(this.camPosGoal);
-        this.controls.target.copy(this.camTargetGoal);
-      }
+      if (!this.tween && !this.userMoved) this._jumpToGoal();
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (e.buttons || this.externalHover) return;
-      const hit = this._floorAt(e);
-      this.canvas.style.cursor = hit ? 'pointer' : 'grab';
-      this._setHovered(hit);
+      // A mouse can report several moves per frame; the frame loop looks at the last one only.
+      if (!e.buttons && !this.externalHover) this.pointerEvent = { clientX: e.clientX, clientY: e.clientY };
     });
 
     this.canvas.addEventListener('pointerleave', () => {
+      this.pointerEvent = null;
       if (!this.externalHover) this._setHovered(null);
     });
 
@@ -299,8 +302,8 @@ export class BuildingScene3D {
     else this.camera.setViewOffset(w, h, 0, 0, w, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
-    this.composer.setSize(w, h);
-    this.needsRender = true;
+    this.compositor.setSize(this.canvas.width, this.canvas.height);
+    this.sceneDirty = true;
   }
 
   _aimAtPreset() {
@@ -309,6 +312,13 @@ export class BuildingScene3D {
     this.camTargetGoal.set(...p.target);
     this.camPosGoal.set(...p.pos).sub(this.camTargetGoal).multiplyScalar(pullBack).add(this.camTargetGoal);
     this.scene.fog.density = FOG_DENSITY / pullBack;
+  }
+
+  _jumpToGoal() {
+    this.camera.position.copy(this.camPosGoal);
+    this.controls.target.copy(this.camTargetGoal);
+    this.camera.lookAt(this.camTargetGoal);
+    this.camera.updateMatrixWorld();
   }
 
   _floorAt(e) {
@@ -333,155 +343,187 @@ export class BuildingScene3D {
   }
 
   _setHovered(meshName) {
+    this.offFor = 0;
     if (this.hoveredMesh === meshName) return;
     this.hoveredMesh = meshName;
-    this.floors.forEach((floor, name) => {
-      floor.outline.visible = name === meshName;
-    });
-    this._startFade();
+    this.fading = true;
     this.onHoverFloor?.(meshName ? this.getFloor(meshName) : null);
   }
 
-  _startFade() {
-    this.fading = true;
-    this.needsRender = true;
+  /** Looks up the floor under the pointer, at most once per frame. */
+  _trackPointer(dt) {
+    if (this.pointerEvent && !this.tween) {
+      const hit = this._floorAt(this.pointerEvent);
+      this.pointerEvent = null;
+      this.canvas.style.cursor = hit ? 'pointer' : 'grab';
+      // Narrow gaps between two floors must not switch the highlight off and on again.
+      if (hit) this._setHovered(hit);
+      else if (this.hoveredMesh && !this.offFor) this.offFor = 1e-6;
+    }
+    if (!this.offFor || this.externalHover) return;
+    this.offFor += dt;
+    if (this.offFor > HOVER_GRACE) this._setHovered(null);
   }
 
   /** Eases every floor toward its highlight, dim and ghost state. */
-  _stepFade(k) {
+  _stepFade(dt) {
+    const quick = reducedMotion.matches ? 1 : 1 - Math.exp(-13 * dt);
+    const slow = reducedMotion.matches ? 1 : 1 - Math.exp(-7.5 * dt);
     const hovered = this.hoveredMesh;
     const xray = this.xrayActive || this.underground.has(hovered);
     let settled = true;
-    const ease = (from, to) => {
-      if (Math.abs(to - from) < 0.01) return to;
+    const ease = (from, to, k) => {
+      if (Math.abs(to - from) < 0.008) return to;
       settled = false;
       return from + (to - from) * k;
     };
 
+    let lit = false;
     this.floors.forEach((floor, name) => {
       const active = name === hovered;
-      floor.opacity = ease(floor.opacity, xray && !active && !this.underground.has(name) ? GHOST_OPACITY : 1);
-      floor.dim = ease(floor.dim, hovered && !active ? DIM : 0);
-      floor.glow = ease(floor.glow, active ? 1 : 0);
-      floor.meshes.forEach((mesh) => {
-        const { base } = mesh.userData;
-        const mat = mesh.material;
-        const ghost = floor.opacity < 0.995;
-        mat.color.copy(base.color).lerp(SHADE, floor.dim).lerp(GOLD, floor.glow * 0.75);
-        mat.emissive.copy(base.emissive).lerp(GOLD, floor.glow);
-        mat.emissiveIntensity = base.emissiveIntensity * (1 - floor.dim) ** 2 * (1 - floor.glow) + 0.3 * floor.glow;
-        mat.opacity = base.opacity * floor.opacity;
-        mat.alphaTest = base.alphaTest * floor.opacity;
-        mat.depthWrite = base.depthWrite && !ghost;
-        mat.transparent = base.transparent || ghost;
-        // Ghosted leaves only smear the view of the basement.
-        mesh.visible = !base.alphaTest || floor.opacity > 0.3;
-        const shouldCast = !ghost;
-        if (mesh.castShadow !== shouldCast) {
-          mesh.castShadow = shouldCast;
-          this.shadowDirty = true;
-        }
-      });
+      floor.dim = ease(floor.dim, hovered && !active ? DIM : 0, quick);
+      floor.glow = ease(floor.glow, active ? 1 : 0, quick);
+      const before = floor.opacity;
+      floor.opacity = ease(before, xray && !active && !this.underground.has(name) ? GHOST_OPACITY : 1, slow);
+      if (floor.opacity !== before) {
+        this.building.setOpacity(floor.index, floor.opacity);
+        this.shadowDirty = true;
+        this.sceneDirty = true;
+      }
+      this.compositor.states[floor.index + 1].set(floor.dim, floor.glow, 0);
+      lit ||= floor.dim + floor.glow > 0;
     });
+    this.compositor.highlighting = lit;
+    this.composeDirty = true;
 
     const before = this.siteOpacity;
-    this.siteOpacity = ease(before, xray ? SITE_GHOST_OPACITY : 1);
+    this.siteOpacity = ease(before, xray ? SITE_GHOST_OPACITY : 1, slow);
     if (this.siteOpacity !== before) {
       this.environment?.setOpacity(this.siteOpacity);
+      this.shadowDirty = true;
+      this.sceneDirty = true;
     }
     this.fading = !settled;
-    // Redraw the 4K shadow map once after the fade settles instead of on every frame.
-    if (settled && this.shadowDirty) {
-      this.renderer.shadowMap.needsUpdate = true;
-      this.shadowDirty = false;
-    }
   }
 
   setCameraPreset(id) {
     this.preset = this.presets.get(id) ?? this.preset;
+    if (!this.ready) return;
     this._aimAtPreset();
     if (this.xrayActive !== this.preset.xray) {
       this.xrayActive = this.preset.xray;
-      this._startFade();
+      this.fading = true;
     }
-    this.camStartPos.copy(this.camera.position);
-    this.camStartTarget.copy(this.controls.target);
-    const travel = this.camStartPos.distanceTo(this.camPosGoal);
-    this.camAnimDuration = Math.min(1.25, Math.max(0.65, travel / 210));
-    this.camAnimElapsed = 0;
-    this.isAnimatingCam = true;
+    this._startTween();
     this.userMoved = false;
-    this.needsRender = true;
+  }
+
+  /**
+   * Travels on an arc around the building instead of a straight line, which would cut across it or
+   * spin when it passes overhead. A running move hands its speed over, so changing your mind midway
+   * does not jerk.
+   */
+  _startTween() {
+    const spherical = new THREE.Spherical();
+    const read = (pos, target) => {
+      spherical.setFromVector3(this.offset.subVectors(pos, target));
+      return [target.x, target.y, target.z, Math.log(spherical.radius), spherical.phi, spherical.theta];
+    };
+    this.offset ??= new THREE.Vector3();
+    const from = read(this.camera.position, this.controls.target);
+    const to = read(this.camPosGoal, this.camTargetGoal);
+    // The short way round.
+    to[5] = from[5] + Math.atan2(Math.sin(to[5] - from[5]), Math.cos(to[5] - from[5]));
+    const turn = Math.hypot(to[5] - from[5], to[4] - from[4]) + Math.abs(to[3] - from[3]);
+    const speed = this.tween?.speed ?? from.map(() => 0);
+    this.tween = { from, to, speed, start: speed.slice(), time: 0, duration: THREE.MathUtils.clamp(0.75 + turn * 0.36, 0.8, 1.7) };
+    // Leftover inertia of a drag would fight the move.
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = true;
+  }
+
+  _stepTween(dt) {
+    const { tween } = this;
+    if (reducedMotion.matches) tween.time = tween.duration;
+    tween.time = Math.min(tween.time + dt, tween.duration);
+    const t = tween.time / tween.duration;
+    // Quintic ease with zero speed and acceleration at the end, plus the speed carried over.
+    const done = t * t * t * (t * (6 * t - 15) + 10);
+    const carry = (t - 6 * t ** 3 + 8 * t ** 4 - 3 * t ** 5) * tween.duration;
+    const rate = (30 * t * t * (1 - t) ** 2) / tween.duration;
+    const carryRate = 1 - 18 * t * t + 32 * t ** 3 - 15 * t ** 4;
+    const v = tween.from.map((a, i) => a + (tween.to[i] - a) * done + tween.start[i] * carry);
+    tween.speed = tween.from.map((a, i) => (tween.to[i] - a) * rate + tween.start[i] * carryRate);
+    this.controls.target.set(v[0], v[1], v[2]);
+    this.camera.position.setFromSphericalCoords(Math.exp(v[3]), v[4], v[5]).add(this.controls.target);
+    this.camera.lookAt(this.controls.target);
+    if (t >= 1) this.tween = null;
   }
 
   /** Stops drawing while an overlay covers the canvas or the hero is scrolled away. */
   setPaused(paused) {
     this.paused = paused;
-    if (!paused) this.needsRender = true;
+    if (!paused) this.composeDirty = true;
   }
 
-  /** Lowers the resolution used in motion when the last frames were too slow. */
-  _watchSpeed(dt) {
+  /** Steps the motion resolution down when frames stay slow, for example on battery power. */
+  _watchSpeed(elapsed) {
     const { slow } = this;
+    // A single long frame is a stall elsewhere and says nothing about the GPU.
+    if (elapsed > 0.15) return;
     slow.frames += 1;
-    slow.time += dt;
+    slow.time += elapsed;
     if (slow.frames < SAMPLE_FRAMES) return;
-    const average = slow.time / slow.frames;
+    if (slow.time / slow.frames > SLOW_FRAME) this.compositor.stepDown();
     slow.frames = 0;
     slow.time = 0;
-    if (average > SLOW_FRAME) this.motionLevel = Math.min(this.motionLevel + 1, MOTION_SCALES.length - 1);
   }
 
-  _setScale(scale) {
-    if (this.scale === scale) return;
-    this.scale = scale;
-    const ratio = Math.min(window.devicePixelRatio, 2) * scale;
-    this.bloom.enabled = scale === 1;
-    this.renderer.setPixelRatio(ratio);
-    this.composer.setPixelRatio(ratio);
+  _cameraMoved() {
+    const { camera, lastPos, lastTurn } = this;
+    // The tail of the damping is too small to see and would only delay the sharp picture.
+    const near = this.controls.target.distanceTo(camera.position) * 0.00012;
+    if (camera.position.distanceTo(lastPos) < near && 1 - Math.abs(camera.quaternion.dot(lastTurn)) < 1e-8) return false;
+    lastPos.copy(camera.position);
+    lastTurn.copy(camera.quaternion);
+    return true;
   }
 
   _animate(time) {
     const elapsed = (time - this.lastTime) / 1000;
-    const dt = Math.min(elapsed, 0.1);
+    // After a stall the movement continues where it was instead of jumping ahead.
+    const dt = Math.min(elapsed, 1 / 30);
     this.lastTime = time;
-    if (this.paused) return;
+    if (this.paused || !this.ready) return;
 
-    if (this.isAnimatingCam) {
-      if (reducedMotion.matches) {
-        this.camera.position.copy(this.camPosGoal);
-        this.controls.target.copy(this.camTargetGoal);
-        this.isAnimatingCam = false;
-      } else {
-        this.camAnimElapsed = Math.min(this.camAnimElapsed + dt, this.camAnimDuration);
-        const t = this.camAnimElapsed / this.camAnimDuration;
-        // Smooth cubic ease-in-out so presets accelerate gently and settle without a pop.
-        const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-        this.camera.position.lerpVectors(this.camStartPos, this.camPosGoal, eased);
-        this.controls.target.lerpVectors(this.camStartTarget, this.camTargetGoal, eased);
-        if (t >= 1) this.isAnimatingCam = false;
+    this._trackPointer(dt);
+    if (this.tween) this._stepTween(dt);
+    else this.controls.update();
+    if (this.fading) this._stepFade(dt);
+
+    const { compositor } = this;
+    if (this._cameraMoved() || this.sceneDirty) {
+      if (!this.resting) this._watchSpeed(elapsed);
+      this.sceneDirty = false;
+      this.resting = false;
+      this.restFor = 0;
+      this._drawMotion();
+      this.composeDirty = true;
+    } else if (!this.resting) {
+      this.restFor += dt;
+      if (this.restFor >= SETTLE) {
+        this.resting = true;
+        if (this.shadowDirty) {
+          this.renderer.shadowMap.needsUpdate = true;
+          this.shadowDirty = false;
+        }
+        compositor.drawStill({ fade: !reducedMotion.matches });
+        this.composeDirty = true;
       }
-      this.needsRender = true;
     }
-    if (this.fading) {
-      this._stepFade(reducedMotion.matches ? 1 : 1 - Math.exp(-9 * dt));
-      this.needsRender = true;
-    }
-
-    this.controls.update();
-    const cameraMoved = this.camera.position.distanceTo(this.lastCamPos) > STILL;
-    this.lastCamPos.copy(this.camera.position);
-    if (!this.needsRender) {
-      this.wasMoving = false;
-      // The view came to rest on a reduced frame: draw it once more in full.
-      if (this.scale === 1) return;
-    }
-    this.needsRender = false;
-    // A single long frame is a stall, such as a shader compiling, and says nothing about the GPU.
-    if (cameraMoved && this.wasMoving && elapsed < 0.4) this._watchSpeed(elapsed);
-    this.wasMoving = cameraMoved;
-    this._setScale(cameraMoved ? MOTION_SCALES[this.motionLevel] : 1);
-    this.sky.position.copy(this.camera.position);
-    this.composer.render(dt);
+    if (!this.composeDirty && !compositor.blending) return;
+    this.composeDirty = false;
+    compositor.compose(dt);
   }
 }
