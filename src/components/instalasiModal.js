@@ -1,8 +1,11 @@
 import { byId, crossFade, focusWhenVisible, reveal, setLayerOpen, setPressed, transitionsDone } from '../utils/dom.js';
 import { renderRenderPlaceholder, renderSectionFloorPlan } from './floorPlan2D.js';
 
-/** Detail of one Instalasi: plan section beside its render, then the explanation. */
-export function createInstalasiModal({ onToggle }) {
+/**
+ * Detail of one Instalasi: plan section beside its render, then the explanation.
+ * `onLeave` names the Instalasi that was on show when the detail closed.
+ */
+export function createInstalasiModal({ onToggle, onLeave }) {
   const modal = byId('instModal');
   const dialog = modal.querySelector('.inst-dialog');
   const visualStack = byId('imVisualStack');
@@ -68,6 +71,7 @@ export function createInstalasiModal({ onToggle }) {
   function close() {
     setLayerOpen(modal, false);
     onToggle(false);
+    onLeave(inst);
     opener?.focus?.({ preventScroll: true });
   }
 

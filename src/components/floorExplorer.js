@@ -5,9 +5,16 @@ import { createPlanViewer } from './floorPlan2D.js';
 
 /**
  * Full-screen floor view: the CAD plan on the left, the Instalasi list on the right.
- * `onToggle` also runs once more when the entrance has ended and the page below is fully covered.
+ *
+ * @param {object} on
+ * @param {(floor: object) => Promise<void>} on.onEnter starts the flight to a floor; the plan fades in
+ *   once it resolves
+ * @param {() => void} on.onCovered the plan has fully covered the page
+ * @param {(floor: object, state: { covered: boolean }) => void} on.onLeave `covered` tells whether
+ *   the plan hid the page completely before it closed
+ * @param {(floor: object, inst: object) => void} on.onSelectInst runs when the plan has zoomed in on it
  */
-export function createFloorExplorer({ onToggle, onSelectInst }) {
+export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst }) {
   const overlay = byId('planOverlay');
   const list = byId('psInstList');
   const btnUp = byId('btnNextFloor');
@@ -16,19 +23,24 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
   const changing = ['poBuilding', 'poCode', 'poElev', 'psZoneBadge', 'psTitle', 'psArea', 'psInstCount', 'psDesc', 'psInstList'].map(byId);
   const planView = createPlanViewer(byId('planCanvas'), {
     onHoverInst: (inst) => point(inst?.id ?? null),
-    onSelectInst: (inst) => onSelectInst(floor, inst),
+    onSelectInst: enterInst,
   });
 
   let floor = null;
   let pointedId = null;
-  let covering = false;
+  let phase = 'closed'; // then 'entering' while the camera flies in, 'open' and 'covering'
+  let visit = 0; // tells a later visit from one that was cut short
+  let zoomingTo = null; // the Instalasi the plan is moving in on, before its detail opens
   let opener = null;
+  let warming = null;
 
-  const isOpen = () => overlay.classList.contains('open');
+  const isOpen = () => phase !== 'closed';
 
-  function open(target) {
+  async function open(target) {
+    if (phase === 'entering') return;
     const wasOpen = isOpen();
     if (!wasOpen) opener = document.activeElement;
+    zoomingTo = null;
     floor = target;
     pointedId = null;
 
@@ -52,24 +64,54 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
       return;
     }
     document.body.style.overflow = 'hidden';
+    phase = 'entering';
+    // Lets the browser paint the plan during the flight, so it is there when it has to fade in.
+    overlay.classList.add('is-arriving');
+    visit += 1;
+    const current = visit;
+    planView.show(floor, { fresh: true });
+    await onEnter(floor);
+    if (visit !== current || !isOpen()) return;
+    overlay.classList.remove('is-arriving');
+    phase = 'open';
     setLayerOpen(overlay, true);
     focusWhenVisible(btnClose);
-    onToggle(true);
-    const entrance = transitionsDone(overlay);
-    planView.show(floor, { entrance });
-    entrance.then(() => {
-      if (!isOpen()) return;
-      covering = true;
-      onToggle(true);
-    });
+    await transitionsDone(overlay);
+    if (visit !== current || !isOpen()) return;
+    phase = 'covering';
+    onCovered();
   }
 
   function close() {
-    covering = false;
-    setLayerOpen(overlay, false);
+    if (zoomingTo) {
+      leaveInst(zoomingTo);
+      return;
+    }
+    const covered = phase === 'covering';
+    phase = 'closed';
+    visit += 1;
     document.body.style.overflow = '';
-    onToggle(false);
+    overlay.classList.remove('is-arriving');
+    onLeave(floor, { covered });
+    setLayerOpen(overlay, false);
     opener?.focus?.({ preventScroll: true });
+  }
+
+  async function enterInst(inst) {
+    if (zoomingTo) return;
+    zoomingTo = inst;
+    point(inst.id);
+    await planView.enter(inst);
+    if (zoomingTo !== inst) return;
+    zoomingTo = null;
+    onSelectInst(floor, inst);
+  }
+
+  /** Moves the plan back to where it was before the visitor entered an Instalasi. */
+  function leaveInst(inst) {
+    zoomingTo = null;
+    planView.leave(inst);
+    point(null);
   }
 
   function renderList() {
@@ -89,7 +131,7 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
         if (on) point(inst.id);
         else if (pointedId === inst.id) point(null);
       });
-      row.addEventListener('click', () => onSelectInst(floor, inst));
+      row.addEventListener('click', () => enterInst(inst));
     });
   }
 
@@ -113,19 +155,25 @@ export function createFloorExplorer({ onToggle, onSelectInst }) {
   btnClose.addEventListener('click', close);
   btnUp.addEventListener('click', () => step(-1));
   btnDown.addEventListener('click', () => step(1));
-  byId('btnOpenFirstInst').addEventListener('click', () => onSelectInst(floor, floor.installations[0]));
+  byId('btnOpenFirstInst').addEventListener('click', () => enterInst(floor.installations[0]));
 
   return {
     open,
     close,
     isOpen,
-    isCovering: () => covering,
+    leaveInst,
+    /** Decodes the sheet of a floor the visitor points at, which is the one likely to open next. */
+    warm(target) {
+      clearTimeout(warming);
+      if (target && !isOpen()) warming = setTimeout(() => planView.keepReady([target.planImage]), 90);
+    },
+    isCovering: () => phase === 'covering',
     /** Keeps keyboard focus out of the explorer while the modal covers it. */
     setInert(on) {
       overlay.inert = on;
     },
     onKey(e) {
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      if (phase === 'entering' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       e.preventDefault();
       step(e.key === 'ArrowUp' ? -1 : 1);
     },

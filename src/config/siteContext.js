@@ -107,9 +107,105 @@ export const signs = [
   { text: 'UGD', background: '#a11d12', at: [63.13, 5.62, 13], turn: Math.PI / 2, width: 5.2 },
 ];
 
-/** Figur skala [x, z]. */
+/** Orang yang berdiri di [x, z], di luar jalur kendaraan dan jalur jalan kaki. */
 export const people = [
-  [47.5, -34.6], [49.2, -33.9], [55.6, -33.8], [56.4, -34.4], [36, -34.2], [31.2, -34.6], [12.6, -34.4], [62.2, 3], [61.4, 23.6],
-  [3.6, 15], [4.4, 15.6], [3.7, 24.4], [3.9, 30.2], [16.4, 9], [16, 27.6], [17.2, 28.4], [-11, 38.4], [-14.6, 39.6], [44.2, -45.6], [42.8, -50],
-  [-20, -45.4], [-24, -33.8], [20.4, -45.5], [21.3, -45.3], [69.6, 8], [69.4, 39.4], [30, 57.6], [34, 58.6], [27.4, 63.4],
+  [47.5, -34.6], [49.2, -33.9], [55.6, -33.8], [56.4, -34.4], [36, -34.2], [31.2, -34.6], [12.6, -34.4], [62.2, 3],
+  [3.3, 15], [3.2, 24.4], [3.2, 25.2], [18, 9], [-14.6, 39.6], [-20, -45.4], [-24, -33.8], [30, 57.6], [34, 58.6], [27.4, 63.4],
+];
+
+/**
+ * Lalu lintas. Arah dan jalur mengikuti tapak: lajur kiri, masuk dari jalur lambat ke drop-off lobi,
+ * dan ambulans dari Jl. Perkebunan ke kanopi UGD. Jumlah dan jadwalnya hanya indikatif.
+ * Seluruh jadwal berulang tiap `period` detik; `speed` dalam meter per detik.
+ */
+export const traffic = {
+  period: 120,
+  routes: {
+    'Subeno ke barat daya': { path: [[430, -67.6], [-430, -67.6]], speed: 11 },
+    'Subeno ke timur laut': { path: [[-430, -72.8], [430, -72.8]], speed: 11.4 },
+    'Subeno ke barat daya, motor': { path: [[430, -66.1], [-430, -66.1]], speed: 12.6 },
+    'Subeno ke timur laut, motor': { path: [[-430, -74.2], [430, -74.2]], speed: 13 },
+    'Perkebunan ke Subeno': { path: [[73.7, 330], [73.7, -67.6], [-430, -67.6]], speed: 10, corner: 5.5, radius: 8 },
+    'Subeno ke Perkebunan': { path: [[-430, -72.8], [82.8, -72.8], [82.8, 330]], speed: 10.4, corner: 5.5, radius: 8 },
+    // Mengitari Blok Timur lewat University Access Road dan Boulevard Kawasan.
+    'University Access Road': {
+      path: [[40, -50], [-11, -50], [-11, 90], [73.7, 90], [73.7, -50]], speed: 8.6, corner: 4.6, radius: 7, loop: true, period: 60,
+    },
+    'Drop-off lobi': {
+      path: [[430, -67.6], [80, -67.6], [70, -50], [51.5, -50], [51.5, -38.4], [-4, -38.4], [-4, -50], [-35.5, -50], [-35.5, -67.6], [-430, -67.6]],
+      speed: 11, corner: 4.4, radius: 6, stops: [{ at: [47, -38.4], wait: 6 }],
+    },
+    'Halaman parkir': {
+      path: [[430, -67.6], [80, -67.6], [70, -50], [-50.5, -50], [-50.5, -37.6], [-23, -37.6], [-23, -50], [-35.5, -50.6], [-35.5, -67.6], [-430, -67.6]],
+      speed: 11, corner: 4.4, radius: 5,
+    },
+    'Ambulans ke UGD': {
+      path: [[73.7, 330], [73.7, 29.6], [60, 29.6], [60, -34.6], [73.7, -34.6], [73.7, -67.6], [-430, -67.6]],
+      speed: 12, corner: 4.6, radius: 6, stops: [{ at: [60, 13], wait: 12 }],
+    },
+  },
+  /** [jenis, rute, detik mulai]. Diatur agar tidak ada kendaraan yang bertumpuk di persimpangan. */
+  trips: [
+    ['ambulans', 'Ambulans ke UGD', 0],
+    ['mobil', 'Drop-off lobi', 14.8],
+    ['mobil', 'Drop-off lobi', 54.8],
+    ['mobil', 'Drop-off lobi', 94.8],
+    ['mobil', 'Halaman parkir', 44.4],
+    ['mobil', 'Halaman parkir', 104.4],
+    ['motor', 'Halaman parkir', 13.2],
+    ['mobil', 'University Access Road', 30.6],
+    ['mobil', 'University Access Road', 48.1],
+    ['mobil', 'University Access Road', 10.6],
+    ['motor', 'University Access Road', 58],
+    ['motor', 'University Access Road', 27],
+    ['mobil', 'Perkebunan ke Subeno', 89.3],
+    ['mobil', 'Perkebunan ke Subeno', 8.8],
+    ['mobil', 'Perkebunan ke Subeno', 49.3],
+    ['motor', 'Perkebunan ke Subeno', 35.9],
+    ['motor', 'Perkebunan ke Subeno', 95.4],
+    ['mobil', 'Subeno ke Perkebunan', 118.4],
+    ['mobil', 'Subeno ke Perkebunan', 38.4],
+    ['mobil', 'Subeno ke Perkebunan', 78.4],
+    ['motor', 'Subeno ke Perkebunan', 79.8],
+    ['motor', 'Subeno ke Perkebunan', 19.8],
+    ['mobil', 'Subeno ke barat daya', 88.8],
+    ['mobil', 'Subeno ke barat daya', 112.8],
+    ['mobil', 'Subeno ke barat daya', 12.8],
+    ['mobil', 'Subeno ke barat daya', 40.8],
+    ['mobil', 'Subeno ke barat daya', 64.8],
+    ['mobil', 'Subeno ke timur laut', 77.9],
+    ['mobil', 'Subeno ke timur laut', 101.4],
+    ['mobil', 'Subeno ke timur laut', 4.4],
+    ['mobil', 'Subeno ke timur laut', 19.4],
+    ['mobil', 'Subeno ke timur laut', 44.4],
+    ['mobil', 'Subeno ke timur laut', 61.4],
+    ['motor', 'Subeno ke barat daya, motor', 3.06],
+    ['motor', 'Subeno ke barat daya, motor', 8.56],
+    ['motor', 'Subeno ke barat daya, motor', 33.06],
+    ['motor', 'Subeno ke barat daya, motor', 40.06],
+    ['motor', 'Subeno ke barat daya, motor', 82.56],
+    ['motor', 'Subeno ke timur laut, motor', 115.44],
+    ['motor', 'Subeno ke timur laut, motor', 18.94],
+    ['motor', 'Subeno ke timur laut, motor', 37.94],
+    ['motor', 'Subeno ke timur laut, motor', 71.44],
+    ['motor', 'Subeno ke timur laut, motor', 91.44],
+  ],
+};
+
+/** Orang yang berjalan bolak-balik di `path` pada ketinggian `y` meter. */
+export const walks = [
+  { name: 'Trotoar Jl. H. Subeno', y: 0.13, path: [[0.5, -45.4], [46.5, -45.4]], people: ['pengunjung', 'pengunjung', 'koas', 'pengunjung'] },
+  { name: 'Trotoar depan parkir', y: 0.13, path: [[-45, -45.4], [-27.5, -45.4]], people: ['pengunjung', 'pengunjung'] },
+  { name: 'Trotoar seberang', y: 0.13, path: [[-90, -76.2], [110, -76.2]], people: ['pengunjung', 'pengunjung', 'pengunjung', 'pengunjung'] },
+  { name: 'Trotoar Jl. Perkebunan', y: 0.13, path: [[68.95, -30], [68.95, 26]], people: ['pengunjung', 'koas', 'pengunjung'] },
+  { name: 'Trotoar FK', y: 0.13, path: [[68.95, 36], [68.95, 84]], people: ['koas', 'koas', 'pengunjung'] },
+  { name: 'Drop-off lobi', y: 0.17, path: [[10, -32.7], [48, -32.9], [51, -30.6]], people: ['pengunjung', 'pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Teras UGD', y: 0.17, path: [[57.9, 5], [57.9, 21]], people: ['medis', 'medis'] },
+  { name: 'Sisi University Access Road', y: 0.13, path: [[-8.4, -30], [-8.4, 34]], people: ['koas', 'pengunjung', 'koas'] },
+  { name: 'Garden Courtyard', y: 0.13, path: [[4.6, 2], [4.6, 23.4], [16.4, 23.5]], people: ['pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Selasar ke Gedung FK', y: 0.13, path: [[16.4, 4], [16.4, 43], [19.6, 47], [19.6, 57.5], [30, 60]], people: ['koas', 'koas', 'medis', 'koas'] },
+  { name: 'Roof Garden lantai 5 timur', y: 24.46, path: [[-5.5, -21.6], [43, -21.6]], people: ['pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Roof Garden lantai 5 barat', y: 24.46, path: [[-54.5, -21.6], [-23.5, -21.6]], people: ['pengunjung', 'pengunjung'] },
+  { name: 'Sky Garden lantai 6', y: 28.96, path: [[-4, -3.4], [33.5, -3.4]], people: ['pengunjung', 'medis'] },
+  { name: 'Taman lantai 2', y: 12.16, path: [[-5.5, 1.7], [17, 1.7]], people: ['medis', 'pengunjung'] },
 ];

@@ -7,14 +7,18 @@ export function createCameraBar(container, { presets, onSelect }) {
     .join('');
   const buttons = [...container.children];
 
+  const mark = (id) => buttons.forEach((b) => setPressed(b, b.dataset.cam === id));
+
   function select(id) {
-    buttons.forEach((b) => setPressed(b, b.dataset.cam === id));
+    mark(id);
     onSelect(id);
   }
 
-  buttons.forEach((b) => {
-    setPressed(b, b.dataset.cam === presets[0].id);
-    b.addEventListener('click', () => select(b.dataset.cam));
-  });
-  return { select };
+  mark(presets[0].id);
+  buttons.forEach((b) => b.addEventListener('click', () => select(b.dataset.cam)));
+  return {
+    select,
+    /** Shows a preset as active without moving the camera. */
+    mark,
+  };
 }

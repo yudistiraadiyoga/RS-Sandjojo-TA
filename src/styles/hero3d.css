@@ -252,6 +252,13 @@
   font-weight: 600;
 }
 
+/* While the camera flies into a floor only its caption stays, and nothing else can be pressed. */
+.floor-rail,
+.cam-bar { transition: opacity 0.28s ease-out; }
+.is-entered { pointer-events: none; }
+.is-entered .floor-rail,
+.is-entered .cam-bar { opacity: 0; }
+
 @media (max-width: 980px) {
   .hero-scrim {
     background: linear-gradient(180deg, rgba(5, 13, 21, 0.7) 0%, transparent 36%, transparent 66%, rgba(5, 13, 21, 0.8) 100%);

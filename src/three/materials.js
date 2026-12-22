@@ -81,8 +81,6 @@ const FINISHES = {
   bark: { color: 0x5f4c3b },
   lamp: { color: 0xffbd72, glow: 7 },
   softLamp: { color: 0xffb060, glow: 2.6 },
-  headlight: { color: 0xfff0d2, glow: 5 },
-  tailLight: { color: 0xff2a16, glow: 2.4 },
 };
 
 const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre', 'lamps', 'pools'];
@@ -177,8 +175,30 @@ const patchSurface = (layers) => (shader) => {
   shader.vertexShader = `attribute vec2 surface;\nuniform vec2 uRepeat[ ${LAYERS.length} ];\nvarying vec3 vLayer;\nvarying float vGlow;\n${shader.vertexShader}`;
   after(shader, 'vertexShader', 'begin_vertex', 'vLayer = vec3( uv * uRepeat[ int( surface.x + 0.5 ) ], surface.x );\nvGlow = surface.y;');
   shader.fragmentShader = `uniform sampler2DArray uLayers;\nvarying vec3 vLayer;\nvarying float vGlow;\n${shader.fragmentShader}`;
-  after(shader, 'fragmentShader', 'color_fragment', 'diffuseColor.rgb *= texture( uLayers, vec3( vLayer.xy, floor( vLayer.z + 0.5 ) ) ).rgb;');
-  after(shader, 'fragmentShader', 'emissivemap_fragment', 'totalEmissiveRadiance += diffuseColor.rgb * vGlow;');
+  after(shader, 'fragmentShader', 'color_fragment', 'vec3 grain = texture( uLayers, vec3( vLayer.xy, floor( vLayer.z + 0.5 ) ) ).rgb;\ndiffuseColor.rgb *= grain;');
+  // Grain, joints and sheen are only worked out for the picture at rest: the lightness of the
+  // texture is read as height, and smooth spots mirror the evening sky at a flat angle.
+  after(shader, 'fragmentShader', 'normal_fragment_maps', `
+  float sheen = 0.0;
+  if ( uFineShadow > 0.5 && vLayer.z > 0.5 ) {
+    float height = dot( grain, vec3( 0.333 ) );
+    vec3 px = dFdx( vViewPosition );
+    vec3 py = dFdy( vViewPosition );
+    vec3 rx = cross( py, normal );
+    vec3 ry = cross( normal, px );
+    float det = dot( px, rx ) * faceDirection;
+    // Heights fade out where a pixel covers more than the grain itself.
+    float relief = 0.05 * smoothstep( 0.30, 0.03, length( px ) + length( py ) );
+    vec3 slope = sign( det ) * ( dFdx( height ) * rx + dFdy( height ) * ry ) * relief;
+    normal = normalize( abs( det ) * normal + slope );
+    float facing = saturate( dot( normalize( vViewPosition ), normal ) );
+    if ( abs( vLayer.z - ${LAYERS.indexOf('grass')}.0 ) > 0.5 ) sheen = pow( 1.0 - facing, 4.0 ) * ( 0.35 + 0.65 * smoothstep( 0.35, 0.9, height ) );
+  }`);
+  after(shader, 'fragmentShader', 'emissivemap_fragment', `
+  totalEmissiveRadiance += diffuseColor.rgb * vGlow;
+  vec3 mirrored = ( vec4( reflect( - normalize( vViewPosition ), normal ), 0.0 ) * viewMatrix ).xyz;
+  vec3 above = mix( vec3( 0.30, 0.21, 0.17 ), vec3( 0.06, 0.10, 0.17 ), smoothstep( 0.0, 0.7, mirrored.y ) );
+  totalEmissiveRadiance += above * sheen * 0.55 * diffuseColor.a;`);
 };
 
 const worldVarying = (shader) => {
@@ -214,7 +234,7 @@ const patchGround = (ground) => (shader) => {
   vec3 paint = diffuseColor.rgb;
   diffuseColor.rgb *= 1.0 - 0.80 * baked.r;`);
   after(shader, 'fragmentShader', 'emissivemap_fragment', `
-  totalEmissiveRadiance += paint * vec3( 1.0, 0.56, 0.24 ) * baked.g * 2.6 * diffuseColor.a;`);
+  totalEmissiveRadiance += paint * vec3( 1.0, 0.56, 0.24 ) * baked.g * 4.2 * diffuseColor.a;`);
 };
 
 /**
@@ -343,7 +363,7 @@ export function createMaterials(reflections) {
     build(
       new THREE.MeshStandardMaterial({
         color, emissive: 0xffffff, emissiveIntensity, roughness: 0.08, metalness: 0,
-        envMap: reflections, envMapIntensity: 1.2,
+        envMap: reflections, envMapIntensity: 1.55,
       }),
       `glass-${name}`, patchGlass, ...patches
     );
@@ -378,7 +398,6 @@ export function createMaterials(reflections) {
       new THREE.MeshLambertMaterial({ color: 0xc9c0b4, emissive: 0xffb36a, emissiveIntensity: 1.5, emissiveMap: houseTexture() }),
       'plain', patchSite
     ),
-    plain: build(new THREE.MeshLambertMaterial(), 'plain', patchSite),
   };
 
   /** Lit lettering. */

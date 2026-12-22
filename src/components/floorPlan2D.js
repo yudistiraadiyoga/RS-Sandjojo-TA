@@ -16,6 +16,12 @@ const DRAG_THRESHOLD = 5;
 // Same length as the opacity transition of .cad-layer.
 const FADE_MS = 280;
 const SETTLE_MS = 90;
+// Moving in on an Instalasi: length, share after which its detail may open, and the frame around it.
+const ENTER_MS = 420;
+const LEAVE_MS = 460;
+const APPROACH = 0.62;
+const ROOM_MARGIN = 1.18;
+const MIN_ROOM_ZOOM = 1.5;
 
 // Kept across floors and shared with the modal, so the presenter picks a mode once.
 let blueprintMode = false;
@@ -133,6 +139,8 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
   let frameId = 0;
   let lastTime = 0;
   let settleTimer = null;
+  let glide = null; // a timed move, instead of the pull that follows wheel and buttons
+  let before = null; // the view to return to from an Instalasi
 
   function place() {
     const { now, sheetEl, width, nums } = layer;
@@ -152,6 +160,46 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
   }
 
   function tick(time) {
+    if (glide) stepGlide(time);
+    else follow(time);
+  }
+
+  function stepGlide(time) {
+    const { from, ms, start, onApproach, onEnd } = glide;
+    const { now, goal } = layer;
+    const t = Math.min(1, (time - start) / ms);
+    const share = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+    ['k', 'x', 'y'].forEach((key) => {
+      now[key] = from[key] + (goal[key] - from[key]) * share;
+    });
+    place();
+    if (t >= APPROACH) onApproach?.();
+    if (t < 1) {
+      frameId = requestAnimationFrame(tick);
+      return;
+    }
+    glide = null;
+    frameId = 0;
+    onEnd?.();
+  }
+
+  /** Moves to a view in a fixed time, evenly eased. */
+  function glideTo(goal, ms, { onApproach, onEnd } = {}) {
+    stopMoving();
+    Object.assign(layer.goal, goal);
+    showScale();
+    if (prefersReducedMotion()) {
+      Object.assign(layer.now, layer.goal);
+      place();
+      onApproach?.();
+      onEnd?.();
+      return;
+    }
+    glide = { from: { ...layer.now }, ms, start: performance.now(), onApproach, onEnd };
+    frameId = requestAnimationFrame(tick);
+  }
+
+  function follow(time) {
     const { now, goal } = layer;
     const share = 1 - Math.exp(-Math.min(time - lastTime, 40) / 62);
     lastTime = time;
@@ -175,9 +223,11 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     cancelAnimationFrame(frameId);
     clearTimeout(settleTimer);
     frameId = 0;
+    glide = null;
   }
 
   function moveTo(goal, { smooth = true } = {}) {
+    if (glide) stopMoving();
     Object.assign(layer.goal, goal);
     showScale();
     clearTimeout(settleTimer);
@@ -200,17 +250,53 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     scaleValEl.textContent = `${metres} m`;
   }
 
-  function resetView(options) {
-    const w = viewport.clientWidth;
-    const h = viewport.clientHeight;
-    if (!w || !h) return;
+  /** View at scale `k` with a box of the sheet in the middle of the plate. */
+  const centred = ({ x, y, w, h }, k) => ({
+    k, x: viewport.clientWidth / 2 - (x + w / 2) * k, y: viewport.clientHeight / 2 - (y + h / 2) * k,
+  });
+
+  function fitted() {
     const { frame } = layer;
-    layer.fit = Math.min(w / (frame.w * 1.16), h / (frame.h * 1.14));
+    layer.fit = Math.min(viewport.clientWidth / (frame.w * 1.16), viewport.clientHeight / (frame.h * 1.14));
+    return centred(frame, layer.fit);
+  }
+
+  function resetView(options) {
+    if (!viewport.clientWidth || !viewport.clientHeight) return;
     layer.touched = false;
-    moveTo(
-      { k: layer.fit, x: w / 2 - (frame.x + frame.w / 2) * layer.fit, y: h / 2 - (frame.y + frame.h / 2) * layer.fit },
-      options
-    );
+    moveTo(fitted(), options);
+  }
+
+  function roomView(inst) {
+    const { bounds } = layer.shapes.find((s) => s.inst.id === inst.id);
+    const k = Math.min(viewport.clientWidth / (bounds.w * ROOM_MARGIN), viewport.clientHeight / (bounds.h * ROOM_MARGIN));
+    return centred(bounds, Math.min(MAX_ZOOM * layer.fit, Math.max(MIN_ROOM_ZOOM * layer.fit, k)));
+  }
+
+  /** @returns {Promise<void>} resolves shortly before arrival, when the detail may start to fade in */
+  function enter(inst) {
+    drag = null;
+    before = { layer, touched: layer.touched, view: { ...layer.goal } };
+    layer.touched = true;
+    viewport.classList.add('is-gliding');
+    return new Promise((resolve) => {
+      glideTo(roomView(inst), ENTER_MS, { onApproach: resolve });
+    });
+  }
+
+  /** Goes back to the view before `enter`, starting at the Instalasi the visitor looked at last. */
+  function leave(inst) {
+    viewport.classList.remove('is-gliding');
+    if (before?.layer !== layer) return;
+    const { touched, view } = before;
+    before = null;
+    if (!glide) {
+      Object.assign(layer.now, roomView(inst));
+      place();
+    }
+    // The plate may have changed size meanwhile, so an untouched view is framed anew.
+    glideTo(touched ? view : fitted(), LEAVE_MS, { onEnd: sharpen });
+    layer.touched = touched;
   }
 
   function zoomAt(factor, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
@@ -368,9 +454,10 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     setTimeout(() => old.el.remove(), FADE_MS + 40);
   }
 
-  /** @param {Promise} [entrance] ends when the plate has come into view; the sheet waits for it */
-  async function show(floor, { entrance } = {}) {
+  /** @param {boolean} [fresh] the plate is coming into view, so no earlier floor may show on it */
+  async function show(floor, { fresh = false } = {}) {
     stopMoving();
+    viewport.classList.remove('is-gliding');
     if (layer) layer.el.inert = true;
     if (layer && layer !== shown) layer.el.remove();
     drag = null;
@@ -380,7 +467,7 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     bindZones(next);
     resetView({ smooth: false });
     setActive(null);
-    if (entrance) {
+    if (fresh) {
       shown?.el.remove();
       shown = null;
     }
@@ -391,7 +478,6 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     } catch {
       next.failed = true;
     }
-    await entrance;
     if (layer !== next) return;
     if (next.failed) {
       captionEl.innerHTML = `<span class="cap-name">Gambar denah tidak ditemukan</span>
@@ -411,6 +497,8 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
   return {
     show,
     setActive,
+    enter,
+    leave,
     /** Decodes the sheets that are one step away and lets go of the others. */
     keepReady(sources) {
       [...sheets.keys()].filter((src) => !sources.includes(src)).forEach((src) => sheets.delete(src));

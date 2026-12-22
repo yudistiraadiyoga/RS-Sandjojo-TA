@@ -2,6 +2,7 @@
  * 3D landing scene: loads the .glb model, highlights one floor at a time, ghosts the floors
  * above ground in X-ray mode, and reports hover and click through callbacks. The scene is drawn
  * again only when the camera or a ghost moves; a highlight is tinted over the finished picture.
+ * Traffic and people are drawn over it in every frame. Opening a floor flies the camera to it.
  * It knows nothing about the project: model, node names, site layout and cameras come from the options.
  * Materials, sky, planting and site geometry live in src/three.
  */
@@ -10,8 +11,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PICK_LAYER, createBuilding } from '../three/building.js';
+import { CameraTravel } from '../three/cameraTravel.js';
 import { Compositor } from '../three/compositor.js';
 import { createEnvironment } from '../three/environment.js';
+import { LIVE_LAYER, createLivingSite } from '../three/livingSite.js';
 import { MAX_FLOORS, createMaterials } from '../three/materials.js';
 import { SUN_DIRECTION, createEnvironmentMap, createSky } from '../three/sky.js';
 
@@ -27,12 +30,27 @@ const FOG_DENSITY = 0.0013;
 
 // Milliseconds a moving frame may take, which leaves room for the browser at 60 frames a second.
 const FRAME_BUDGET = 13;
-const SLOW_FRAME = 1 / 42;
+const SLOW_FRAME = 1 / 50;
 const SAMPLE_FRAMES = 30;
 // Seconds without movement before the view is redrawn in full quality.
 const SETTLE = 0.09;
+// Seconds between two passes that smooth the picture further once it is at rest.
+const REFINE_EVERY = 0.4;
 // Seconds the pointer may be off the building before the highlight lets go.
 const HOVER_GRACE = 0.09;
+
+// Seconds of the flight into a floor and back out, and the share of the way in at which the plan
+// may start to appear, so that it fades in while the camera is still moving.
+const ENTER_SECONDS = 0.56;
+const LEAVE_SECONDS = 0.72;
+const APPROACH = 0.66;
+// Metres between the camera and the facade it flew to, and the closest an orbit may come to a wall.
+const CLOSE_UP = 40;
+const CLOSE_UP_UNDERGROUND = 58;
+const CLEARANCE = 9;
+// The entered floor glows less, so its facade stays readable up close.
+const ENTERED_GLOW = 0.4;
+const VIEW_SHIFT = 0.12;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -49,7 +67,7 @@ export class BuildingScene3D {
    */
   constructor(canvas, options) {
     const { modelUrl, siteNode, site, undergroundNodes, presets, getFloor } = options;
-    const { onHoverFloor, onSelectFloor, onLoaded, onError } = options;
+    const { onHoverFloor, onSelectFloor, onPreset, onLoaded, onError } = options;
     this.canvas = canvas;
     this.modelUrl = modelUrl;
     this.siteNode = siteNode;
@@ -59,6 +77,7 @@ export class BuildingScene3D {
     this.getFloor = getFloor;
     this.onHoverFloor = onHoverFloor;
     this.onSelectFloor = onSelectFloor;
+    this.onPreset = onPreset;
     this.onLoaded = onLoaded;
     this.onError = onError;
 
@@ -68,6 +87,12 @@ export class BuildingScene3D {
     this.hoveredMesh = null;
     this.externalHover = false;
     this.xrayActive = false;
+    this.entered = null; // floor the camera has flown to, whose plan is on top
+    this.returnView = null;
+    this.onApproach = null;
+    // The pointer and the focus ring come to rest on a floor by themselves when the plan closes.
+    // Neither may light it up again before the visitor has moved.
+    this.muted = false;
     this.preset = presets[0];
     this.paused = false;
     this.ready = false;
@@ -76,9 +101,6 @@ export class BuildingScene3D {
     this.fading = false;
     this.shadowDirty = false;
 
-    this.camPosGoal = new THREE.Vector3();
-    this.camTargetGoal = new THREE.Vector3();
-    this.tween = null;
     this.userMoved = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.pointerEvent = null;
@@ -115,18 +137,19 @@ export class BuildingScene3D {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(HAZE, FOG_DENSITY);
 
-    this.camera = new THREE.PerspectiveCamera(30, 1, 5, 2600);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 1.5, 2600);
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
-    this.controls.minDistance = 48;
+    this.controls.minDistance = 30;
     this.controls.maxDistance = 1100;
     this.controls.minPolarAngle = 0.14;
     this.controls.maxPolarAngle = Math.PI * 0.54;
     this.controls.addEventListener('start', () => {
-      this.tween = null;
+      this.travel.stop();
       this.userMoved = true;
     });
+    this.travel = new CameraTravel(this.camera, this.controls, () => this._shiftPicture());
 
     this.sky = createSky(2200);
     this.scene.add(this.sky);
@@ -141,7 +164,7 @@ export class BuildingScene3D {
 
   _initLights() {
     // Blue skylight from above, a little warm light bouncing off the ground.
-    this.scene.add(new THREE.HemisphereLight(0x9fb3d4, 0x7a5a40, 1.15));
+    const sky = new THREE.HemisphereLight(0x9fb3d4, 0x7a5a40, 1.15);
 
     const sun = new THREE.DirectionalLight(0xffa862, 4.6);
     sun.target.position.set(4, 0, 10);
@@ -162,7 +185,8 @@ export class BuildingScene3D {
     // Cool skylight on the faces turned away from the sun.
     const fill = new THREE.DirectionalLight(0x86a6de, 1.15);
     fill.position.set(90, 60, -10);
-    this.scene.add(fill);
+    this.scene.add(sky, fill);
+    [sky, sun, fill].forEach((light) => light.layers.enable(LIVE_LAYER));
   }
 
   _loadModel() {
@@ -189,6 +213,9 @@ export class BuildingScene3D {
     model.children.forEach((node) => {
       if (this.getFloor(node.name)) this._addFloor(node);
     });
+    this.bounds = new THREE.Box3();
+    this.floors.forEach((f) => this.bounds.union(f.box));
+    this.bounds.expandByVector(new THREE.Vector3(CLEARANCE, CLEARANCE, CLEARANCE));
     this.building = createBuilding([...this.floors.values()].map((f) => f.targets), this.materials);
     this.scene.add(this.building.group);
     const site = model.getObjectByName(this.siteNode);
@@ -207,8 +234,7 @@ export class BuildingScene3D {
     const { renderer, scene, camera } = this;
     this.compositor = new Compositor(renderer, scene, camera, MAX_FLOORS + 1);
     this._resize();
-    this._aimAtPreset();
-    this._jumpToGoal();
+    this.travel.jump(this._presetView());
     // The browser compiles shaders side by side this way, instead of one after the other.
     renderer.setRenderTarget(this.compositor.motion);
     const compile = (o) => renderer.compileAsync(o, camera, scene);
@@ -226,13 +252,21 @@ export class BuildingScene3D {
     this.compositor.highlighting = true;
     this._drawMotion();
     this.building.showGhosts(false);
-    this.compositor.calibrate(FRAME_BUDGET);
+    this.compositor.calibrate(FRAME_BUDGET, () => this._present(0));
     this.compositor.highlighting = false;
-    this.compositor.compose(0);
+    this.living?.step(0);
+    this._present(0);
     this.sceneDirty = false;
     this.resting = true;
     this.lastPos.copy(this.camera.position);
     this.lastTurn.copy(this.camera.quaternion);
+  }
+
+  /** Puts the picture on the canvas, with whatever moves on top. */
+  _present(dt) {
+    const { compositor, living } = this;
+    living?.draw(this.renderer, this.scene, compositor.source.depthTexture, compositor.liveTarget, { quick: !this.resting });
+    compositor.compose(dt);
   }
 
   _drawMotion() {
@@ -250,6 +284,9 @@ export class BuildingScene3D {
     const standing = [...this.floors].filter(([name]) => this.underground.has(name)).flatMap(([, f]) => f.targets);
     this.environment = createEnvironment(this.siteLayout, this.materials, standing);
     node.add(this.environment.group);
+    this.living = createLivingSite(this.siteLayout, this.camera);
+    this._setSiteOpacity(1);
+    this.scene.add(this.living.group);
   }
 
   _addFloor(node) {
@@ -260,16 +297,29 @@ export class BuildingScene3D {
     targets.forEach((mesh) => {
       mesh.userData.floorMeshName = node.name;
     });
-    this.floors.set(node.name, { targets, index: this.floors.size, opacity: 1, dim: 0, glow: 0 });
+    const box = new THREE.Box3().setFromObject(node);
+    this.floors.set(node.name, { targets, box, index: this.floors.size, opacity: 1, dim: 0, glow: 0 });
   }
 
   _bindEvents() {
     window.addEventListener('resize', () => {
       if (!this.ready) return;
       this._resize();
-      this._aimAtPreset();
-      if (!this.tween && !this.userMoved) this._jumpToGoal();
+      if (this.userMoved) return;
+      if (this.entered) this.returnView = this._presetView();
+      else this.travel.jump(this._presetView());
     });
+
+    const unmute = () => {
+      this.muted = false;
+    };
+    window.addEventListener('keydown', unmute);
+    let last = '';
+    window.addEventListener('pointermove', (e) => {
+      const at = `${e.screenX},${e.screenY}`;
+      if (at !== last) unmute();
+      last = at;
+    }, { capture: true });
 
     this.canvas.addEventListener('pointermove', (e) => {
       // A mouse can report several moves per frame; the frame loop looks at the last one only.
@@ -296,29 +346,68 @@ export class BuildingScene3D {
   _resize() {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    this.size = { w, h };
     this.camera.aspect = w / h;
-    // Shift the picture so the building clears the rail and title on the left, or the title below.
-    if (w > WIDE_LAYOUT) this.camera.setViewOffset(w, h, -w * 0.12, 0, w, h);
-    else this.camera.setViewOffset(w, h, 0, 0, w, h);
-    this.camera.updateProjectionMatrix();
+    this._shiftPicture();
     this.renderer.setSize(w, h, false);
     this.compositor.setSize(this.canvas.width, this.canvas.height);
     this.sceneDirty = true;
   }
 
-  _aimAtPreset() {
-    const p = this.preset;
-    const pullBack = Math.max(1, BASE_ASPECT / this.camera.aspect) * (this.camera.aspect < 1 ? 1.08 : 1);
-    this.camTargetGoal.set(...p.target);
-    this.camPosGoal.set(...p.pos).sub(this.camTargetGoal).multiplyScalar(pullBack).add(this.camTargetGoal);
-    this.scene.fog.density = FOG_DENSITY / pullBack;
+  /** Moves the picture right, so the building clears the rail and title on the left. */
+  _shiftPicture() {
+    const { w, h } = this.size;
+    this.camera.setViewOffset(w, h, -w * (w > WIDE_LAYOUT ? this.travel.shift : 0), 0, w, h);
+    this.camera.updateProjectionMatrix();
   }
 
-  _jumpToGoal() {
-    this.camera.position.copy(this.camPosGoal);
-    this.controls.target.copy(this.camTargetGoal);
-    this.camera.lookAt(this.camTargetGoal);
-    this.camera.updateMatrixWorld();
+  _presetView() {
+    const { pos, target } = this.preset;
+    const pullBack = Math.max(1, BASE_ASPECT / this.camera.aspect) * (this.camera.aspect < 1 ? 1.08 : 1);
+    this.scene.fog.density = FOG_DENSITY / pullBack;
+    const t = new THREE.Vector3(...target);
+    return { pos: new THREE.Vector3(...pos).sub(t).multiplyScalar(pullBack).add(t), target: t, shift: VIEW_SHIFT };
+  }
+
+  /** Close view of a floor, on the side of the building that faces `from`. */
+  _closeUpOf(name, from) {
+    const { box, targets } = this.floors.get(name);
+    const under = this.underground.has(name);
+    const centre = box.getCenter(new THREE.Vector3());
+    const { raycaster } = this;
+    // Level with the floor, so the ray meets its facade and not the slab on top of it.
+    const start = new THREE.Vector3(from.x, centre.y, from.z);
+    raycaster.set(start, centre.clone().sub(start).normalize());
+    const [hit] = raycaster.intersectObjects(targets, false);
+    const target = hit?.point ?? centre;
+
+    const way = new THREE.Spherical().setFromVector3(new THREE.Vector3().subVectors(from, target));
+    way.phi = under ? 0.98 : THREE.MathUtils.clamp(way.phi, 1.05, 1.22);
+    way.radius = 1;
+    const out = new THREE.Vector3().setFromSpherical(way);
+    let reach = under ? CLOSE_UP_UNDERGROUND : CLOSE_UP;
+    if (!under) {
+      // Stay on this side of whatever else stands in the way, such as the other wing.
+      const others = [...this.floors.values()].flatMap((f) => (f.targets === targets ? [] : f.targets));
+      raycaster.set(target.clone().addScaledVector(out, 2), out);
+      const [wall] = raycaster.intersectObjects(others, false);
+      if (wall && wall.distance < reach + CLEARANCE) reach = Math.max(16, wall.distance - CLEARANCE);
+    }
+    return { pos: target.clone().addScaledVector(out, reach), target, shift: 0 };
+  }
+
+  /** Orbiting and zooming never take the camera into a wall, where the near plane would cut it open. */
+  _keepOutside() {
+    const { camera, bounds, controls } = this;
+    if (camera.position.y < 2) camera.position.y = 2;
+    if (!bounds.containsPoint(camera.position)) return;
+    const out = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+    const exits = ['x', 'y', 'z'].map((k) => {
+      if (Math.abs(out[k]) < 1e-5) return Infinity;
+      return ((out[k] > 0 ? bounds.max[k] : bounds.min[k]) - camera.position[k]) / out[k];
+    });
+    camera.position.addScaledVector(out, Math.min(...exits) + 0.01);
+    camera.lookAt(controls.target);
   }
 
   _floorAt(e) {
@@ -338,6 +427,7 @@ export class BuildingScene3D {
   }
 
   highlightFloorFromUI(meshName) {
+    if (this.entered || (meshName && this.muted)) return;
     this.externalHover = Boolean(meshName);
     this._setHovered(meshName);
   }
@@ -352,7 +442,7 @@ export class BuildingScene3D {
 
   /** Looks up the floor under the pointer, at most once per frame. */
   _trackPointer(dt) {
-    if (this.pointerEvent && !this.tween) {
+    if (this.pointerEvent && !this.travel.active && !this.entered) {
       const hit = this._floorAt(this.pointerEvent);
       this.pointerEvent = null;
       this.canvas.style.cursor = hit ? 'pointer' : 'grab';
@@ -365,15 +455,15 @@ export class BuildingScene3D {
     if (this.offFor > HOVER_GRACE) this._setHovered(null);
   }
 
-  /** Eases every floor toward its highlight, dim and ghost state. */
-  _stepFade(dt) {
-    const quick = reducedMotion.matches ? 1 : 1 - Math.exp(-13 * dt);
-    const slow = reducedMotion.matches ? 1 : 1 - Math.exp(-7.5 * dt);
+  /** Eases every floor toward its highlight, dim and ghost state, or puts it there at once. */
+  _stepFade(dt, { snap = reducedMotion.matches } = {}) {
+    const quick = snap ? 1 : 1 - Math.exp(-13 * dt);
+    const slow = snap ? 1 : 1 - Math.exp(-7.5 * dt);
     const hovered = this.hoveredMesh;
     const xray = this.xrayActive || this.underground.has(hovered);
     let settled = true;
     const ease = (from, to, k) => {
-      if (Math.abs(to - from) < 0.008) return to;
+      if (k === 1 || Math.abs(to - from) < 0.008) return to;
       settled = false;
       return from + (to - from) * k;
     };
@@ -382,7 +472,7 @@ export class BuildingScene3D {
     this.floors.forEach((floor, name) => {
       const active = name === hovered;
       floor.dim = ease(floor.dim, hovered && !active ? DIM : 0, quick);
-      floor.glow = ease(floor.glow, active ? 1 : 0, quick);
+      floor.glow = ease(floor.glow, active ? (this.entered ? ENTERED_GLOW : 1) : 0, quick);
       const before = floor.opacity;
       floor.opacity = ease(before, xray && !active && !this.underground.has(name) ? GHOST_OPACITY : 1, slow);
       if (floor.opacity !== before) {
@@ -399,66 +489,94 @@ export class BuildingScene3D {
     const before = this.siteOpacity;
     this.siteOpacity = ease(before, xray ? SITE_GHOST_OPACITY : 1, slow);
     if (this.siteOpacity !== before) {
-      this.environment?.setOpacity(this.siteOpacity);
+      this._setSiteOpacity(this.siteOpacity);
       this.shadowDirty = true;
       this.sceneDirty = true;
     }
     this.fading = !settled;
+    // The building throws its shadow again as soon as it is whole, not only when the view rests.
+    if (settled && !xray) this._refreshShadows();
+  }
+
+  _setSiteOpacity(value) {
+    this.environment?.setOpacity(value);
+    this.living?.setOpacity(value);
+  }
+
+  _refreshShadows() {
+    if (!this.shadowDirty) return;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.shadowDirty = false;
+    this.sceneDirty = true;
   }
 
   setCameraPreset(id) {
     this.preset = this.presets.get(id) ?? this.preset;
     if (!this.ready) return;
-    this._aimAtPreset();
-    if (this.xrayActive !== this.preset.xray) {
-      this.xrayActive = this.preset.xray;
-      this.fading = true;
-    }
-    this._startTween();
+    // A floor pointed at in the list must not keep the building see-through in the new view.
+    this.externalHover = false;
+    this._setHovered(null);
+    this.xrayActive = this.preset.xray;
+    this.fading = true;
     this.userMoved = false;
+    this.travel.go(this._presetView());
   }
 
   /**
-   * Travels on an arc around the building instead of a straight line, which would cut across it or
-   * spin when it passes overhead. A running move hands its speed over, so changing your mind midway
-   * does not jerk.
+   * Flies to a floor and keeps it lit.
+   * @returns {Promise<void>} resolves shortly before arrival, when the plan may start to fade in
    */
-  _startTween() {
-    const spherical = new THREE.Spherical();
-    const read = (pos, target) => {
-      spherical.setFromVector3(this.offset.subVectors(pos, target));
-      return [target.x, target.y, target.z, Math.log(spherical.radius), spherical.phi, spherical.theta];
-    };
-    this.offset ??= new THREE.Vector3();
-    const from = read(this.camera.position, this.controls.target);
-    const to = read(this.camPosGoal, this.camTargetGoal);
-    // The short way round.
-    to[5] = from[5] + Math.atan2(Math.sin(to[5] - from[5]), Math.cos(to[5] - from[5]));
-    const turn = Math.hypot(to[5] - from[5], to[4] - from[4]) + Math.abs(to[3] - from[3]);
-    const speed = this.tween?.speed ?? from.map(() => 0);
-    this.tween = { from, to, speed, start: speed.slice(), time: 0, duration: THREE.MathUtils.clamp(0.75 + turn * 0.36, 0.8, 1.7) };
-    // Leftover inertia of a drag would fight the move.
-    this.controls.enableDamping = false;
-    this.controls.update();
-    this.controls.enableDamping = true;
+  enterFloor(name) {
+    if (!this.ready || !this.floors.has(name)) return Promise.resolve();
+    // A move that is still under way counts as finished, so the way back leads to a proper view.
+    this.returnView = this.travel.active && !this.userMoved ? this._presetView() : this.travel.current();
+    this.entered = name;
+    this.controls.enabled = false;
+    this.pointerEvent = null;
+    this._setHovered(name);
+    this.fading = true;
+    this.travel.go(this._closeUpOf(name, this.returnView.pos), ENTER_SECONDS);
+    return new Promise((resolve) => {
+      this.onApproach = resolve;
+    });
   }
 
-  _stepTween(dt) {
-    const { tween } = this;
-    if (reducedMotion.matches) tween.time = tween.duration;
-    tween.time = Math.min(tween.time + dt, tween.duration);
-    const t = tween.time / tween.duration;
-    // Quintic ease with zero speed and acceleration at the end, plus the speed carried over.
-    const done = t * t * t * (t * (6 * t - 15) + 10);
-    const carry = (t - 6 * t ** 3 + 8 * t ** 4 - 3 * t ** 5) * tween.duration;
-    const rate = (30 * t * t * (1 - t) ** 2) / tween.duration;
-    const carryRate = 1 - 18 * t * t + 32 * t ** 3 - 15 * t ** 4;
-    const v = tween.from.map((a, i) => a + (tween.to[i] - a) * done + tween.start[i] * carry);
-    tween.speed = tween.from.map((a, i) => (tween.to[i] - a) * rate + tween.start[i] * carryRate);
-    this.controls.target.set(v[0], v[1], v[2]);
-    this.camera.position.setFromSphericalCoords(Math.exp(v[3]), v[4], v[5]).add(this.controls.target);
-    this.camera.lookAt(this.controls.target);
-    if (t >= 1) this.tween = null;
+  /**
+   * Flies back out to the view the visitor came from, with every storey solid again.
+   * @param {string} name floor whose plan was on top last
+   * @param {object} state
+   * @param {boolean} state.covered the canvas is hidden, so the scene may first jump to that floor
+   * @param {boolean} state.visible someone can see the way back
+   */
+  leaveFloor(name, { covered, visible }) {
+    if (!this.entered) return;
+    if (this.xrayActive) {
+      // Back in 3D the building is always whole; X-ray is one press away.
+      this.xrayActive = false;
+      [this.preset] = this.presets.values();
+      this.returnView = this._presetView();
+      this.onPreset?.(this.preset.id);
+    }
+    if (covered && visible) {
+      this.entered = name;
+      this.travel.jump(this._closeUpOf(name, this.returnView.pos));
+      this._setHovered(name);
+      this._stepFade(0, { snap: true });
+    }
+    this.entered = null;
+    this.onApproach = null;
+    this.muted = true;
+    this.externalHover = false;
+    this.pointerEvent = null;
+    this.controls.enabled = true;
+    this._setHovered(null);
+    this.fading = true;
+    if (visible) this.travel.go(this.returnView, LEAVE_SECONDS);
+    else {
+      this.travel.jump(this.returnView);
+      this._stepFade(0, { snap: true });
+    }
+    this.sceneDirty = true;
   }
 
   /** Stops drawing while an overlay covers the canvas or the hero is scrolled away. */
@@ -498,8 +616,15 @@ export class BuildingScene3D {
     if (this.paused || !this.ready) return;
 
     this._trackPointer(dt);
-    if (this.tween) this._stepTween(dt);
-    else this.controls.update();
+    if (this.travel.active) this.travel.step(reducedMotion.matches ? Infinity : dt);
+    else if (!this.entered) {
+      this.controls.update();
+      this._keepOutside();
+    }
+    if (this.onApproach && this.travel.progress >= APPROACH) {
+      this.onApproach();
+      this.onApproach = null;
+    }
     if (this.fading) this._stepFade(dt);
 
     const { compositor } = this;
@@ -510,20 +635,28 @@ export class BuildingScene3D {
       this.restFor = 0;
       this._drawMotion();
       this.composeDirty = true;
-    } else if (!this.resting) {
+    } else if (!this.resting && !this.entered) {
       this.restFor += dt;
       if (this.restFor >= SETTLE) {
         this.resting = true;
-        if (this.shadowDirty) {
-          this.renderer.shadowMap.needsUpdate = true;
-          this.shadowDirty = false;
-        }
+        this._refreshShadows();
+        this.sceneDirty = false;
         compositor.drawStill({ fade: !reducedMotion.matches });
+        this.restFor = 0;
+        this.composeDirty = true;
+      }
+    } else if (this.resting && !this.entered && !this.fading && compositor.unrefined) {
+      this.restFor += dt;
+      if (this.restFor >= REFINE_EVERY) {
+        this.restFor = 0;
+        compositor.refine();
         this.composeDirty = true;
       }
     }
-    if (!this.composeDirty && !compositor.blending) return;
+    const lively = this.living && !reducedMotion.matches;
+    if (lively) this.living.step(dt);
+    if (!lively && !this.composeDirty && !compositor.blending) return;
     this.composeDirty = false;
-    compositor.compose(dt);
+    this._present(dt);
   }
 }

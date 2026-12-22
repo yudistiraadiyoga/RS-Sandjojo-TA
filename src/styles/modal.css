@@ -11,7 +11,7 @@
   padding: 28px;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.3s var(--ease-arch), visibility 0.3s;
+  transition: opacity 0.3s ease-out, visibility 0.3s;
 }
 .inst-modal.open {
   opacity: 1;
@@ -31,9 +31,9 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65);
   padding: 28px;
-  transform: translateY(16px) scale(0.982);
+  transform: scale(0.93);
   opacity: 0;
-  transition: transform 0.38s var(--ease-arch), opacity 0.3s var(--ease-arch);
+  transition: transform 0.42s var(--ease-arch), opacity 0.28s ease-out;
   will-change: transform, opacity;
 }
 .inst-modal.open .inst-dialog {

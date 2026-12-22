@@ -36,7 +36,7 @@ scripts/
 src/
   config/
     projectConfig.js  judul, penulis, path model, kamera, gedung, skala denah
-    siteContext.js    jalan, taman, Gedung FK, dan massa sekitar pada tampilan 3D
+    siteContext.js    jalan, taman, Gedung FK, massa sekitar, rute kendaraan, dan jalur orang pada tampilan 3D
   data/
     hospitalFloors.js lantai dan instalasi rumah sakit
     parkingFloors.js  dek dan instalasi parkir
@@ -44,7 +44,7 @@ src/
     editorial.js      teks halaman di bawah model 3D
     index.js          penggabung data dan fungsi pencarian lantai
   components/         satu berkas untuk satu bagian tampilan
-  three/              material, tekstur, langit, vegetasi, dan bangunan konteks 3D
+  three/              material, tekstur, langit, vegetasi, bangunan konteks, kendaraan, dan orang pada tampilan 3D
   styles/             main.css mengimpor berkas lainnya
   utils/dom.js        fungsi bantu tampilan
   main.js             menghubungkan data dengan komponen

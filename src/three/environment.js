@@ -265,33 +265,13 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
   const flat = { cast: false };
   group.add(scatter(post, site.surface, posts), scatter(bollard, site.surface, bollards, flat));
 
-  // Parked and passing cars as [x, z, turn]; traffic keeps left.
-  const parked = [
+  // Parked cars as [x, z, turn]. Whatever moves is drawn by livingSite.js.
+  const cars = [
     ...[-51.7, -46.5, -43.9, -36.1, -28.3].map((x) => [x, -31.6, Math.PI / 2]),
     ...[-16.3, -9.5, 0.7].map((z) => [63.4, z, 0]),
-  ];
-  const moving = [
-    [12, -35, Math.PI], [30, -38.4, Math.PI], [-20, -72.8, Math.PI], [38, -72.6, Math.PI], [4, -67.8, 0], [-70, -67.6, 0],
-    [81.4, -12, Math.PI / 2], [73.6, 30, -Math.PI / 2], [84, 52, Math.PI / 2], [-90, -50, 0], [29, 80, 0],
-  ];
-  const toCar = ([x, z, turn], i) => ({ x, z, turn, y: 0.12, h: 1, color: PAINT[i % PAINT.length] });
-  const cars = [...parked, ...moving].map(toCar);
-  const lit = moving.map(toCar).map(({ color, ...c }) => c);
+  ].map(([x, z, turn], i) => ({ x, z, turn, y: 0.12, h: 1, color: PAINT[i % PAINT.length] }));
   const car = carGeometries();
-  group.add(
-    scatter(finished([['paint', [car.body]], ['carGlass', [car.dark]]]), site.surface, cars),
-    scatter(finished([['headlight', [car.front]], ['tailLight', [car.rear]]]), site.surface, lit, flat)
-  );
-
-  // Scale figures by the entrances and in the courtyard.
-  const cloth = [0xe8e6e0, 0x3b4a55, 0x7f8f98, 0xb8a58c, 0x5e7f86, 0x2c2f33];
-  const rand = seeded(303);
-  const figure = mergeGeometries([
-    new THREE.CylinderGeometry(0.2, 0.13, 0.85, 6).translate(0, 0.44, 0),
-    new THREE.CylinderGeometry(0.15, 0.23, 0.62, 6).translate(0, 1.15, 0),
-    new THREE.SphereGeometry(0.125, 8, 6).translate(0, 1.61, 0),
-  ]);
-  group.add(scatter(figure, site.plain, layout.people.map(([x, z], i) => ({ x, z, y: 0.15, h: 0.96 + rand() * 0.12, w: 1, color: cloth[i % cloth.length] }))));
+  group.add(scatter(finished([['paint', [car.body]], ['carGlass', [car.dark]]]), site.surface, cars));
 
   layout.signs.forEach(({ text, background, at: [x, y, z], turn, width }) => {
     const board = new THREE.Mesh(new THREE.PlaneGeometry(width, (width * 96) / 512), sign(signTexture(text, background)));

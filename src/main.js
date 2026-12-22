@@ -17,6 +17,7 @@ import { byId } from './utils/dom.js';
 
 const topbar = byId('topbar');
 const loader = byId('loader3d');
+const hero = byId('hero');
 
 renderConcept(byId('conceptContent'), concept);
 renderStackSection(byId('stackContent'), stackSection);
@@ -24,11 +25,20 @@ renderFloorStack(byId('floorStack'), floorStack, getFloorsByBuilding);
 
 const hoverCard = createHoverCard();
 const guide = createGuideModal();
-const modal = createInstalasiModal({ onToggle: (open) => explorer.setInert(open) });
+const modal = createInstalasiModal({
+  onToggle: (open) => explorer.setInert(open),
+  onLeave: (inst) => explorer.leaveInst(inst),
+});
 const explorer = createFloorExplorer({
   onSelectInst: modal.open,
-  onToggle: (open) => {
-    if (!open) scene.highlightFloorFromUI(null);
+  onEnter: (floor) => {
+    hero.classList.add('is-entered');
+    return heroVisible ? scene.enterFloor(floor.meshName) : Promise.resolve();
+  },
+  onCovered: syncScenePause,
+  onLeave: (floor, { covered }) => {
+    hero.classList.remove('is-entered');
+    scene.leaveFloor(floor.meshName, { covered, visible: heroVisible });
     syncScenePause();
   },
 });
@@ -50,8 +60,10 @@ const scene = new BuildingScene3D(byId('scene3d'), {
   onHoverFloor: (floor) => {
     hoverCard.show(floor);
     rail.highlight(floor?.id ?? null);
+    explorer.warm(floor);
   },
   onSelectFloor: explorer.open,
+  onPreset: (id) => cameraBar.mark(id),
 });
 
 const cameraBar = createCameraBar(byId('camBar'), {
@@ -87,7 +99,7 @@ function syncScenePause() {
 new IntersectionObserver(([entry]) => {
   heroVisible = entry.isIntersecting;
   syncScenePause();
-}).observe(byId('hero'));
+}).observe(hero);
 
 document.addEventListener('click', (e) => {
   const id = e.target.closest('[data-jump-floor]')?.dataset.jumpFloor;
