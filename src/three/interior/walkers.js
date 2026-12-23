@@ -1,8 +1,12 @@
-/** People who walk the corridors on routes found on the plan, and the soft shadow under everyone standing. */
+/** People who walk the corridors on routes found on the plan, vehicles on lanes and ramps, and the soft shadow under them. */
 import * as THREE from 'three';
 
 const STRIDE = 1.35; // metres per full step cycle
 const TURN = 0.35; // metres over which a walker turns into the next leg of the route
+const AXLE = 1.5; // metres a vehicle looks ahead and back, so it takes bends in an arc
+const FADE = 1.6; // metres at either end of a lane over which a vehicle appears and goes
+const GAP = 14; // metres of empty lane before the same vehicle comes again
+const UP = new THREE.Vector3(0, 1, 0);
 
 function shadowMaterial() {
   const canvas = document.createElement('canvas');
@@ -37,12 +41,14 @@ function walkingMaterial() {
   return material;
 }
 
-export function createWalkers(walks, standing, parts, prepare) {
+export function createWalkers(allWalks, standing, parts, prepare) {
+  const walks = allWalks.filter((w) => !w.v);
+  const drives = allWalks.filter((w) => w.v);
   const group = new THREE.Group();
   const material = prepare(walkingMaterial());
   const blob = prepare(shadowMaterial());
   const plane = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2);
-  const shadows = new THREE.InstancedMesh(plane, blob, standing.length + walks.length);
+  const shadows = new THREE.InstancedMesh(plane, blob, standing.length + allWalks.length);
   shadows.frustumCulled = false;
   shadows.renderOrder = 1;
   const m = new THREE.Matrix4();
@@ -67,6 +73,31 @@ export function createWalkers(walks, standing, parts, prepare) {
     return { mesh, list, steps, geometry };
   });
   group.add(shadows);
+
+  const vehiclePaint = drives.length ? prepare(new THREE.MeshLambertMaterial({ vertexColors: true })) : null;
+  const vehicles = drives.map(({ p, s, k }, i) => {
+    const points = p.map(([x, y, z]) => new THREE.Vector3(x, z, -y));
+    const ends = [0];
+    for (let j = 1; j < points.length; j += 1) ends.push(ends[j - 1] + points[j].distanceTo(points[j - 1]));
+    const mesh = new THREE.InstancedMesh(parts.get(k), vehiclePaint, 1);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    const wide = k.startsWith('moto') ? [2.2, 1.1] : [5.6, 2.9];
+    return { mesh, points, ends, length: ends.at(-1), speed: s, wide, start: (i * 0.618 % 1) * ends.at(-1) };
+  });
+  const on = new THREE.Vector3();
+  const fore = new THREE.Vector3();
+  const aft = new THREE.Vector3();
+  const grow = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  const pitch = new THREE.Quaternion();
+  const SIDE = new THREE.Vector3(0, 0, 1);
+  const along = (r, d, out) => {
+    let j = 1;
+    while (j < r.ends.length - 1 && r.ends[j] < d) j += 1;
+    return out.lerpVectors(r.points[j - 1], r.points[j], (d - r.ends[j - 1]) / (r.ends[j] - r.ends[j - 1]));
+  };
 
   const heading = (r, d) => {
     let j = 1;
@@ -99,9 +130,25 @@ export function createWalkers(walks, standing, parts, prepare) {
       mesh.instanceMatrix.needsUpdate = true;
       steps.needsUpdate = true;
     });
+    vehicles.forEach((r) => {
+      const d = (r.start + time * r.speed) % (r.length + GAP);
+      const seen = d > r.length ? 0 : THREE.MathUtils.smoothstep(Math.min(d, r.length - d), 0, FADE);
+      const at = Math.min(d, r.length);
+      along(r, Math.min(r.length, at + AXLE), fore);
+      along(r, Math.max(0, at - AXLE), aft);
+      on.addVectors(fore, aft).multiplyScalar(0.5);
+      fore.sub(aft);
+      turn.setFromAxisAngle(UP, Math.atan2(-fore.z, fore.x));
+      turn.multiply(pitch.setFromAxisAngle(SIDE, Math.atan2(fore.y, Math.hypot(fore.x, fore.z))));
+      r.mesh.setMatrixAt(0, m.compose(on, turn, grow.setScalar(Math.max(seen, 1e-4))));
+      r.mesh.instanceMatrix.needsUpdate = true;
+      on.y += 0.015;
+      shadows.setMatrixAt(n, m.compose(on, turn, grow.set(r.wide[0] * seen, 1, r.wide[1] * seen)));
+      n += 1;
+    });
     shadows.instanceMatrix.needsUpdate = true;
   }
   update(0);
 
-  return { group, update, disposables: [material, blob, blob.map, plane, shadows, ...kinds.flatMap((k) => [k.geometry, k.mesh])] };
+  return { group, update, disposables: [material, blob, blob.map, plane, shadows, ...kinds.flatMap((k) => [k.geometry, k.mesh]), ...vehicles.map((v) => v.mesh), ...(vehiclePaint ? [vehiclePaint] : [])] };
 }

@@ -120,10 +120,6 @@
 }
 
 .im-section-frame {
-  display: none;
-}
-
-.im-section-frame {
   width: 100%;
   border-radius: 3px;
   overflow: hidden;

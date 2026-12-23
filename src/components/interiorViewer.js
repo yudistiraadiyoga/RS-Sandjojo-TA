@@ -19,12 +19,46 @@ const LEAVE_MS = 520;
 const APPROACH = 0.7;
 const CLICK_SLOP = 5;
 const TINT = 0.34;
+const MAIN_SHARE = 0.75;
 const ROOM_TURNS = [0.42, 1.2, -0.42, -1.2];
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const UP = new THREE.Vector3(0, 1, 0);
 
 export const hasInterior = (floor) => Boolean(floor) && interiorFloors.includes(floor.id);
+
+/** Whether a point of the plan lies in these rings; a ring inside another one is a hole. */
+const covers = (rings, x, y) =>
+  rings.reduce((within, ring) => ring.reduce((odd, [ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length];
+    return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
+  }, within), false);
+
+const areaOf = (ring) => Math.abs(THREE.ShapeUtils.area(ring.map(([x, y]) => ({ x, y }))));
+const middleOf = (ring) => [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length);
+
+/** The point farthest from every wall, so the number stands in the room and not between two parts of it. */
+function roomiest(rings) {
+  const GRID = 28;
+  const segment = (x, y, [ax, ay], [bx, by]) => {
+    const t = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1), 0, 1);
+    return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+  };
+  const xs = rings.flat().map((p) => p[0]);
+  const ys = rings.flat().map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const centre = [(x0 + x1) / 2, (y0 + y1) / 2];
+  let best = { score: -Infinity, at: centre };
+  for (let i = 1; i < GRID * GRID; i += 1) {
+    const x = x0 + ((x1 - x0) * ((i % GRID) + 0.5)) / GRID;
+    const y = y0 + ((y1 - y0) * (Math.floor(i / GRID) + 0.5)) / GRID;
+    if (!covers(rings, x, y)) continue;
+    const room = Math.min(...rings.flatMap((ring) => ring.map((p, j) => segment(x, y, p, ring[(j + 1) % ring.length]))));
+    const score = room - 0.12 * Math.hypot(x - centre[0], y - centre[1]);
+    if (score > best.score) best = { score, at: [x, y] };
+  }
+  return best.at;
+}
 
 export function createInteriorViewer({ onHoverInst, onSelectInst }) {
   const root = document.createElement('div');
@@ -39,6 +73,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
   let controls = null;
   let model = null; // the floor on show
   let floor = null;
+  let turned = false; // the user has moved the camera since the room came on show
   let section = null; // the Instalasi on show, or null for the whole floor
   let zones = [];
   let active = null;
@@ -76,9 +111,17 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     controls.zoomToCursor = true;
     controls.maxPolarAngle = 1.36;
     controls.screenSpacePanning = false;
-    controls.addEventListener('start', () => dropMove({ settle: true }));
+    controls.addEventListener('start', () => {
+      turned = true;
+      dropMove({ settle: true });
+    });
     watchPointer(renderer.domElement);
-    new ResizeObserver(resize).observe(root);
+    new ResizeObserver(() => {
+      const before = camera.aspect;
+      resize();
+      // The frame of the detail is wider than that of the floor, so the room may come nearer.
+      if (section && !turned && Math.abs(camera.aspect - before) > 0.02) flyTo(roomView(section), LEAVE_MS, 1);
+    }).observe(root);
   }
 
   function resize() {
@@ -133,7 +176,15 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
 
   const toFloor = ([x, y]) => new THREE.Vector2(x, -y);
   const outline = () => [model.data.outline, ...Object.values(model.data.sections).flat()].flat().map(toFloor);
-  const pointsOf = (inst) => model.data.sections[inst.id]?.flat().map(toFloor) ?? outline();
+  /** A small part far from the rest would push the camera away, so the view is set on the main part. */
+  const pointsOf = (inst) => {
+    const rings = model.data.sections[inst.id];
+    if (!rings) return outline();
+    const main = rings.reduce((a, b) => (areaOf(b) > areaOf(a) ? b : a));
+    const spread = (list) => new THREE.Box2().setFromPoints(list.flat().map(toFloor)).getSize(new THREE.Vector2()).length();
+    const alone = areaOf(main) > MAIN_SHARE * rings.reduce((sum, ring) => sum + areaOf(ring), 0) && spread(rings) > 1.5 * spread([main]);
+    return (alone ? main : rings.flat()).map(toFloor);
+  };
 
   /** Ends a move early, for whoever waits on it as well. `settle` finishes its fade at once. */
   function dropMove({ settle = false } = {}) {
@@ -242,13 +293,19 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
       .filter((inst) => model.data.sections[inst.id])
       .map((inst) => {
         const rings = model.data.sections[inst.id];
-        const shapes = rings.map((ring) => new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x, y))));
+        const isHole = (ring) => rings.some((other) => other !== ring && covers([other], ...middleOf(ring)));
+        const outlineOf = (ring, Kind) => new Kind(ring.map(([x, y]) => new THREE.Vector2(x, y)));
+        const shapes = rings.filter((ring) => !isHole(ring)).map((ring) => outlineOf(ring, THREE.Shape));
+        rings.filter(isHole).forEach((ring) => {
+          const around = shapes.find((shape) => covers([shape.getPoints().map((p) => [p.x, p.y])], ...middleOf(ring)));
+          around?.holes.push(outlineOf(ring, THREE.Path));
+        });
         const material = new THREE.MeshBasicMaterial({ color: inst.color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
         const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), material);
         mesh.position.y = 2.68;
         mesh.renderOrder = 3;
         scene.add(mesh);
-        const middle = new THREE.Box2().setFromPoints(pointsOf(inst)).getCenter(new THREE.Vector2());
+        const [x, y] = roomiest(rings);
         const label = document.createElement('button');
         label.type = 'button';
         label.className = 'interior-num';
@@ -258,7 +315,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
         label.addEventListener('click', () => onSelectInst(inst));
         onPoint(label, (on) => onHoverInst(on ? inst : null));
         labels.append(label);
-        return { inst, rings, mesh, label, spot: new THREE.Vector3(middle.x, 3.2, middle.y) };
+        return { inst, rings, mesh, label, spot: new THREE.Vector3(x, 3.2, -y) };
       });
   }
 
@@ -268,12 +325,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     if (!ray.ray.intersectPlane(ground, hit)) return null;
     const x = hit.x;
     const y = -hit.z;
-    const inside = (ring) =>
-      ring.reduce((odd, [ax, ay], i) => {
-        const [bx, by] = ring[(i + 1) % ring.length];
-        return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
-      }, false);
-    return zones.find((z) => z.rings.some(inside))?.inst ?? null;
+    return zones.find((z) => covers(z.rings, x, y))?.inst ?? null;
   }
 
   function watchPointer(canvas) {
@@ -409,6 +461,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
   /** Shows an Instalasi straight away, without the way there. */
   function placeSection(inst) {
     section = inst;
+    turned = false;
     root.classList.add('is-room');
     model.maskSection(inst.id);
     resize();
@@ -432,7 +485,10 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     },
     rise: () => flyTo(floorView(), RISE_MS, 0),
     lower: () => flyTo(planView(), LEAVE_MS, 0),
-    reset: () => flyTo(section ? roomView(section) : floorView(), LEAVE_MS, section ? 1 : 0),
+    reset: () => {
+      turned = false;
+      return flyTo(section ? roomView(section) : floorView(), LEAVE_MS, section ? 1 : 0);
+    },
     isReady: (target) => Boolean(model) && floor === target,
     setActive(id) {
       active = id;
@@ -442,6 +498,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     enter(inst) {
       home = { position: camera.position.clone(), target: controls.target.clone() };
       section = inst;
+      turned = false;
       root.classList.add('is-room');
       model.maskSection(inst.id);
       return flyTo(roomView(inst), ENTER_MS, 1);

@@ -14,7 +14,7 @@ const MASK_SIZE = 512;
 
 const draco = new DRACOLoader().setDecoderPath('/draco/');
 const gltf = new GLTFLoader().setDRACOLoader(draco);
-let kitPromise = null;
+const kits = new Map();
 
 const LIGHTS = ['floor', 'wall'];
 // Files of floors that may be opened next, held until then.
@@ -46,15 +46,25 @@ export function prefetchFloor(floorId) {
   });
 }
 
-function loadKit() {
-  kitPromise ??= gltf.loadAsync(`${BASE}kit.glb`).then(({ scene }) => {
-    const parts = new Map();
-    scene.traverse((o) => o.isMesh && parts.set(o.name, o.geometry));
-    return parts;
-  });
-  // A failed download may be tried again with the next floor.
-  kitPromise.catch(() => (kitPromise = null));
-  return kitPromise;
+function loadKit(name) {
+  if (!kits.has(name)) {
+    const loading = gltf.loadAsync(`${BASE}${name}.glb`).then(({ scene }) => {
+      const parts = new Map();
+      scene.traverse((o) => o.isMesh && parts.set(o.name, o.geometry));
+      return parts;
+    });
+    kits.set(name, loading);
+    // A failed download may be tried again with the next floor.
+    loading.catch(() => kits.delete(name));
+  }
+  return kits.get(name);
+}
+
+/** Vehicles, plant and kitchen pieces sit in a second file, fetched with the first floor that needs one. */
+async function loadParts(data) {
+  const kit = await loadKit('kit');
+  const kinds = [...Object.keys(data.items), ...data.walk.map((w) => w.k)];
+  return kinds.every((kind) => kit.has(kind)) ? kit : new Map([...kit, ...(await loadKit('teknik'))]);
 }
 
 const MASK_GLSL = `
@@ -121,10 +131,12 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
     texture.anisotropy = anisotropy;
     return texture;
   };
+  loadKit('kit').catch(() => {});
+  const plan = take(`${id}.json`).then((file) => file.text()).then(JSON.parse);
   const [parts, { scene }, data, floorLight, wallLight] = await Promise.all([
-    loadKit(),
+    plan.then(loadParts),
     take(`${id}.glb`).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
-    take(`${id}.json`).then((file) => file.text()).then(JSON.parse),
+    plan,
     ...LIGHTS.map(map),
   ]);
 
@@ -198,13 +210,13 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
       pen.fillStyle = pen.strokeStyle = '#fff';
       pen.lineWidth = (0.9 / size) * MASK_SIZE;
       pen.lineJoin = 'round';
+      pen.beginPath();
       (data.sections[sectionId] ?? [data.outline]).forEach((ring) => {
-        pen.beginPath();
         ring.map(toPx).forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
         pen.closePath();
-        pen.fill();
-        pen.stroke();
       });
+      pen.fill('evenodd');
+      pen.stroke();
       mask.needsUpdate = true;
     },
     dispose: () => disposables.forEach((d) => d.dispose()),
