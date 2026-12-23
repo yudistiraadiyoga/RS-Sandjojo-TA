@@ -141,7 +141,8 @@
   overflow: hidden;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
-.stack-floor.is-west { background: #eceff0; }
+.stack-floor.is-parking { background: #eceff0; }
+.stack-floor.is-faculty { background: #f7f1e6; }
 .stack-floor:hover,
 .stack-floor:focus-visible {
   background: var(--teal);
@@ -170,12 +171,13 @@
   background: var(--ink);
 }
 .stack-names {
-  display: grid;
+  position: relative;
+  height: 1.6em;
   margin-top: 12px;
   font-size: 14px;
   color: var(--ink-muted);
 }
-.stack-names span:last-child { grid-column: 3; }
+.stack-names span { position: absolute; white-space: nowrap; }
 
 .facts {
   display: grid;
@@ -246,7 +248,7 @@
 @media (max-width: 640px) {
   .ed-plan { aspect-ratio: 4 / 3; }
   .stack-floor { gap: 6px; padding: 0 8px; }
-  .stack-floor.is-west .stack-name, .stack-floor.is-west .stack-elev { display: none; }
+  .stack-floor.is-parking .stack-name { display: none; }
   .stack-elev { display: none; }
   .stack-name { white-space: normal; font-size: 13px; line-height: 1.2; }
   .footer-inner { flex-direction: column; align-items: start; }

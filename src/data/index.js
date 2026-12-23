@@ -1,8 +1,9 @@
+import { FK_FLOORS } from './fkFloors.js';
 import { HOSPITAL_FLOORS } from './hospitalFloors.js';
 import { PARKING_FLOORS } from './parkingFloors.js';
 import { asset } from '../utils/assets.js';
 
-export const FLOORS = [...HOSPITAL_FLOORS, ...PARKING_FLOORS].map((floor) => ({
+export const FLOORS = [...HOSPITAL_FLOORS, ...PARKING_FLOORS, ...FK_FLOORS].map((floor) => ({
   ...floor,
   planImage: asset(floor.planImage),
   installations: floor.installations.map((i) => ({ ...i, renderImage: i.renderImage && asset(i.renderImage) })),

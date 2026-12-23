@@ -15,13 +15,12 @@ export const project = {
   institution: 'Program Studi Arsitektur, Universitas Kristen Duta Wacana',
   pageTitle: 'RS Pendidikan Sandjojo Soegijapranata, Tugas Akhir Arsitektur',
   pageDescription:
-    'Presentasi tugas akhir Putri Pramesti Ferari: model 3D, denah CAD, dan penjelasan tiap instalasi rumah sakit.',
+    'Presentasi tugas akhir Putri Pramesti Ferari: model 3D, denah CAD, dan penjelasan tiap instalasi rumah sakit serta Gedung FK.',
 };
 
 export const labels = {
   heroHint: 'Klik lantai untuk membuka denah. Seret untuk memutar model.',
-  canvas: 'Model 3D rumah sakit. Pilih lantai lewat daftar lantai.',
-  unit: 'instalasi',
+  canvas: 'Model 3D rumah sakit dan Gedung FK. Pilih lantai lewat daftar lantai.',
 };
 
 export const model = {
@@ -30,7 +29,7 @@ export const model = {
   poster: '/hero/poster.webp',
   siteNode: 'Site_Context',
   // Lantai yang tetap padat pada mode X-ray.
-  undergroundNodes: ['Hospital_B1', 'Hospital_SB', 'Parking_SB'],
+  undergroundNodes: ['Hospital_B1', 'Hospital_SB', 'Parking_SB', 'FK_SB'],
   // Lantai yang berkasnya diambil lebih awal, setelah tampilan pertama siap.
   floorsAhead: ['GF', 'L1'],
 };
@@ -39,14 +38,20 @@ export const model = {
 export const cameraPresets = [
   { id: 'hero', label: 'Perspektif', pos: [118, 58, -176], target: [3, 14, 0], xray: false },
   { id: 'parking', label: 'Sisi parkir', pos: [-160, 48, -134], target: [2, 13, 0], xray: false },
+  { id: 'faculty', label: 'Gedung FK', pos: [-64, 62, 188], target: [17, 9, 50], xray: false },
   { id: 'basement', label: 'X-ray basement', pos: [104, 34, -158], target: [4, 6, 0], xray: true },
   { id: 'top', label: 'Tampak atas', pos: [3, 268, 40], target: [3, 8, 0], xray: false },
 ];
 
-/** `id` sama dengan `building` pada data lantai; `camera` adalah id preset kamera. */
+/**
+ * `id` sama dengan `building` pada data lantai; `camera` adalah id preset kamera.
+ * `grid` adalah modul kolom, `pxPerMetre` skala lembar denahnya, dan `unit` sebutan untuk bagian lantainya.
+ */
 export const buildings = [
-  { id: 'hospital', label: 'Rumah sakit', name: 'Gedung Rumah Sakit', camera: 'hero' },
-  { id: 'parking', label: 'Parkir', name: 'Gedung Parkir', camera: 'parking' },
+  // Grid 8,00 m terukur 141,8 piksel pada setiap lembar RS dan parkir.
+  { id: 'hospital', label: 'Rumah sakit', name: 'Gedung Rumah Sakit', camera: 'hero', grid: '8,00 m', pxPerMetre: 141.8 / 8, unit: 'instalasi' },
+  { id: 'parking', label: 'Parkir', name: 'Gedung Parkir', camera: 'parking', grid: '8,00 m', pxPerMetre: 141.8 / 8, unit: 'instalasi' },
+  { id: 'faculty', label: 'Gedung FK', name: 'Gedung Fakultas Kedokteran', camera: 'faculty', grid: '7,90 m', pxPerMetre: 32, unit: 'ruang' },
 ];
 
 // Lantai yang punya model potongan di public/interior/. Lantai lain langsung menampilkan denah.
@@ -56,18 +61,18 @@ export const drawing = {
   source: '61200528_GAMBAR KERJA.pdf',
   // Ukuran piksel lembar denah; semua lembar harus sama.
   sheet: { w: 2770, h: 1742 },
-  // Grid 8,00 m terukur 141,8 piksel pada setiap lembar.
-  pxPerMetre: 141.8 / 8,
-  gridModule: '8,00 m',
 };
 
-/** Diagram susunan lantai. Lebar dalam meter, elevasi mengikuti data lantai. */
+/**
+ * Diagram susunan lantai. Lebar dan jarak dalam meter, elevasi mengikuti data lantai.
+ * `gap` adalah jarak ke blok berikutnya.
+ */
 export const floorStack = {
-  west: { building: 'parking', label: 'Blok Barat', width: 35 },
-  gap: 9,
-  east: { building: 'hospital', label: 'Blok Timur', width: 64 },
-  // Mulai elevasi ini gedung timur juga menempati blok barat.
-  joinedAbove: 20,
-  bridgeFloors: ['P2', 'P3', 'P4'],
-  topFloorHeight: 4.2,
+  blocks: [
+    { building: 'parking', label: 'Blok Barat', width: 35, gap: 9, topFloorHeight: 4.2, bridges: { side: 'right', length: 9, floors: ['P2', 'P3', 'P4'] } },
+    { building: 'hospital', label: 'Blok Timur', width: 64, gap: 16, topFloorHeight: 4.2 },
+    { building: 'faculty', label: 'Gedung FK', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F5'] } },
+  ],
+  // Mulai elevasi ini rumah sakit juga menempati blok barat.
+  joined: { building: 'hospital', above: 20 },
 };

@@ -1,6 +1,6 @@
 # Website presentasi RS Pendidikan Sandjojo Soegijapranata
 
-Website presentasi tugas akhir Putri Pramesti Ferari (61200528), Arsitektur UKDW. Isinya model 3D yang bisa dijelajahi per lantai, denah CAD, dan penjelasan 56 instalasi rumah sakit.
+Website presentasi tugas akhir Putri Pramesti Ferari (61200528), Arsitektur UKDW. Isinya model 3D yang bisa dijelajahi per lantai, denah CAD, dan penjelasan 56 instalasi rumah sakit serta 41 ruang Gedung FK.
 
 Dibangun dengan Vite, JavaScript biasa, dan Three.js.
 
@@ -35,13 +35,18 @@ public/
   draco/    pembaca kompresi untuk isi interior/
 scripts/
   checkData.js        pemeriksaan untuk npm run check
+  checkFloors.js      membuka semua lantai di Chrome, untuk npm run check:floors
+  makePoster.js       gambar halaman pertama, untuk npm run poster
+  exterior/           pembuat model eksterior .glb, untuk npm run build:exterior
 src/
   config/
     projectConfig.js  judul, penulis, path model, kamera, gedung, skala denah
-    siteContext.js    jalan, taman, Gedung FK, massa sekitar, rute kendaraan, dan jalur orang pada tampilan 3D
+    masterPlan.js     garis jalan, plaza, dan taman dari 0.MASTER PLAN.dwg
+    siteContext.js    taman, massa sekitar, rute kendaraan, dan jalur orang pada tampilan 3D
   data/
     hospitalFloors.js lantai dan instalasi rumah sakit
     parkingFloors.js  dek dan instalasi parkir
+    fkFloors.js       lantai dan ruang Gedung FK
     sectionShapes.js  kontur ruang di atas denah
     editorial.js      teks halaman di bawah model 3D
     index.js          penggabung data dan fungsi pencarian lantai
@@ -57,12 +62,14 @@ src/
 1. Di SketchUp, beri nama grup tiap lantai persis seperti ini:
    - Rumah sakit: `Hospital_B1`, `Hospital_SB`, `Hospital_GF`, `Hospital_L1` sampai `Hospital_L7`, `Hospital_RF`
    - Parkir: `Parking_SB`, `Parking_GF`, `Parking_L1` sampai `Parking_L4`
+   - Gedung FK: `FK_SB`, `FK_GF`, `FK_L1` sampai `FK_L6`, `FK_RF`
    - Tapak dan jalan: `Site_Context`
 2. Pakai satuan meter, lalu ekspor sebagai `.glb`. Usahakan di bawah 15 MB. Jangan memakai kompresi Draco, karena pembacanya belum dipasang.
 3. Timpa `public/models/RS_Sandjojo_Sample.glb`, atau simpan dengan nama lain dan ubah `model.url` di `projectConfig.js`.
    Material yang bernama `mat_glass_warm`, `mat_slab`, dan seterusnya otomatis diganti dengan resep dari `src/three/materials.js`, lalu `src/three/facade.js` menambahkan kusen, sirip tipis, railing, kanopi, rangka jembatan, dan isi dek parkir di sekelilingnya. Detail tambahan itu indikatif dan tidak ada di berkas `.glb`. Material dengan nama lain tampil sesuai isi berkas. Isi bawaan `Site_Context` disembunyikan dan diganti tapak dari `siteContext.js`.
 4. Jalankan `npm run check`. Perintah ini menyebut nama lantai yang tidak ditemukan di model.
 5. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
+6. Setelah tampilan luar berubah, jalankan `npm run build`, `npm run poster`, lalu `npm run build` lagi, supaya gambar halaman pertama ikut baru.
 
 ## Mengganti denah
 
@@ -70,7 +77,7 @@ src/
 2. Bila nama berkasnya baru, ubah `planImage` pada lantai terkait.
 3. Bila batas ruang bergeser, ubah koordinatnya di `sectionShapes.js`. Satuannya piksel pada lembar denah, sehingga posisi kursor di aplikasi gambar bisa langsung dipakai.
 
-Bila semua lembar memakai ukuran atau skala lain, ubah `drawing.sheet` dan `drawing.pxPerMetre` di `projectConfig.js`.
+Ukuran lembar tercatat di `drawing.sheet`, dan skala tiap gedung di `buildings` (`pxPerMetre`), keduanya di `projectConfig.js`.
 
 ## Model 3D lantai dan ruangan
 
@@ -79,7 +86,7 @@ Lantai yang tercantum di `interiorFloors` (`src/config/projectConfig.js`) punya 
 - Dinding, partisi, kolom, pintu, tangga, dan letak perabot dibaca dari gambar kerja (DWG untuk GF sampai 4F; PDF untuk 5F ke atas, B1, SB, dan parkir, karena DWG lantai atas versi lama). Warna, cahaya, kendaraan, dan kegiatan orang bersifat indikatif.
 - `kit.glb` berisi perabot, alat medis, dan orang. `teknik.glb` berisi kendaraan, mesin, dan alat dapur, dan baru diunduh saat lantai yang memakainya dibuka.
 - Alamat berkas di `public/` diberi kode isi (`?v=...`) saat build, sehingga browser boleh menyimpannya selama setahun dan tidak pernah mencampur versi lama dengan versi baru. Kode baru di `src/` memanggil berkas lewat `asset()` dari `src/utils/assets.js`.
-- `npm run check:floors` membuka semua lantai di Chrome dan gagal bila ada model yang tidak tampil, error di konsol, atau berkas 404. Jalankan setelah `npm run build`, atau tambahkan `-- https://rsa-sandjojo.my.id` untuk memeriksa situs yang tayang.
+- `npm run check:floors` membuka semua lantai di Chrome dan gagal bila ada model atau denah yang tidak tampil, error di konsol, atau berkas 404. Jalankan setelah `npm run build`, atau tambahkan `-- https://rsa-sandjojo.my.id` untuk memeriksa situs yang tayang.
 - Isi `public/interior/` dibuat di Blender dengan skrip di folder `blender-pipeline/`, di luar repo ini. Jangan menyuntingnya dengan tangan.
 - Setelah berkas lantai baru ada di `public/interior/`, tambahkan `id` lantainya ke `interiorFloors` di `src/config/projectConfig.js`, lalu jalankan `npm run check`.
 - Berkas DWG dan DXF tidak disimpan di repo.
@@ -87,7 +94,7 @@ Lantai yang tercantum di `interiorFloors` (`src/config/projectConfig.js`) punya 
 ## Memasukkan render Google Flow
 
 1. Simpan gambar JPG atau WebP ke `public/renders/`. Nama berkas yang disarankan tertulis di slot render yang kosong. Lebar 1600 sampai 2000 piksel sudah cukup.
-2. Pada instalasi terkait di `hospitalFloors.js` atau `parkingFloors.js`, ganti `renderImage: null` menjadi:
+2. Pada instalasi terkait di `hospitalFloors.js`, `parkingFloors.js`, atau `fkFloors.js`, ganti `renderImage: null` menjadi:
 
    ```js
    renderImage: '/renders/render_gf_ugd.jpg',
@@ -98,7 +105,7 @@ Lantai yang tercantum di `interiorFloors` (`src/config/projectConfig.js`) punya 
 ## Menyunting teks
 
 - Judul, penulis, dan pembimbing: `src/config/projectConfig.js`
-- Lantai dan instalasi: `src/data/hospitalFloors.js` dan `src/data/parkingFloors.js`
+- Lantai dan instalasi: `src/data/hospitalFloors.js`, `src/data/parkingFloors.js`, dan `src/data/fkFloors.js`
 - Halaman konsep dan susunan lantai: `src/data/editorial.js`
 
 Jangan mengubah nilai `id` dan `meshName`, karena keduanya menghubungkan teks dengan denah dan model.

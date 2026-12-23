@@ -147,20 +147,20 @@
             </div>
             <div>
               <div class="ps-m-val" id="psInstCount"></div>
-              <div class="ps-m-lbl">instalasi</div>
+              <div class="ps-m-lbl" id="psUnit"></div>
             </div>
             <div>
-              <div class="ps-m-val" id="psGrid">{{drawing.gridModule}}</div>
+              <div class="ps-m-val" id="psGrid"></div>
               <div class="ps-m-lbl">modul grid</div>
             </div>
           </div>
 
           <p class="ps-desc" id="psDesc"></p>
 
-          <h3 class="ps-list-heading">Daftar instalasi</h3>
+          <h3 class="ps-list-heading" id="psListHeading"></h3>
           <div class="ps-inst-list" id="psInstList"></div>
 
-          <button type="button" class="btn-primary-light" id="btnOpenFirstInst">Mulai dari instalasi 01</button>
+          <button type="button" class="btn-primary-light" id="btnOpenFirstInst">Mulai dari nomor 01</button>
         </aside>
       </div>
     </div>
@@ -216,8 +216,8 @@
           </div>
 
           <div class="im-nav-row">
-            <button type="button" class="po-step-btn" id="btnPrevInst"><svg class="icon" aria-hidden="true"><use href="#i-left" /></svg>Instalasi sebelumnya</button>
-            <button type="button" class="po-step-btn" id="btnNextInst">Instalasi berikutnya<svg class="icon" aria-hidden="true"><use href="#i-right" /></svg></button>
+            <button type="button" class="po-step-btn" id="btnPrevInst"><svg class="icon" aria-hidden="true"><use href="#i-left" /></svg>Sebelumnya</button>
+            <button type="button" class="po-step-btn" id="btnNextInst">Berikutnya<svg class="icon" aria-hidden="true"><use href="#i-right" /></svg></button>
           </div>
         </div>
       </div>
@@ -231,7 +231,7 @@
       <ol class="guide-steps">
         <li>
           <strong>Render dari Google Flow.</strong>
-          Simpan gambar ke <code>public/renders/</code>, lalu isi <code>renderImage: '/renders/nama_file.jpg'</code> pada instalasi terkait di <code>src/data/hospitalFloors.js</code> atau <code>parkingFloors.js</code>.
+          Simpan gambar ke <code>public/renders/</code>, lalu isi <code>renderImage: '/renders/nama_file.jpg'</code> pada instalasi terkait di <code>src/data/hospitalFloors.js</code> <code>parkingFloors.js</code>, atau <code>fkFloors.js</code>.
         </li>
         <li>
           <strong>Model dari SketchUp.</strong>

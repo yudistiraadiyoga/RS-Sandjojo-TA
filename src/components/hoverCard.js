@@ -1,4 +1,4 @@
-import { labels } from '../config/projectConfig.js';
+import { buildings } from '../config/projectConfig.js';
 import { byId } from '../utils/dom.js';
 
 /** Caption of the pointed floor. It takes the place of the hero title while visible. */
@@ -16,7 +16,7 @@ export function createHoverCard() {
       byId('hcTitle').textContent = floor.title;
       byId('hcSummary').textContent = floor.summary;
       byId('hcArea').textContent = floor.area;
-      byId('hcCount').textContent = `${floor.installations.length} ${labels.unit}`;
+      byId('hcCount').textContent = `${floor.installations.length} ${buildings.find((b) => b.id === floor.building).unit}`;
     },
   };
 }

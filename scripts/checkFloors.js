@@ -1,5 +1,6 @@
 /**
- * Membuka setiap lantai di Chrome dan memastikan model 3D-nya tampil tanpa error. Jalankan setelah `npm run build`:
+ * Membuka setiap lantai di Chrome dan memastikan model 3D-nya tampil tanpa error. Lantai yang belum punya
+ * model potongan diperiksa lewat denahnya. Jalankan setelah `npm run build`:
  *   npm run check:floors                                   memeriksa folder dist/
  *   npm run check:floors -- https://rsa-sandjojo.my.id     memeriksa situs yang sudah tayang
  * Id lantai boleh ditambahkan untuk memeriksa sebagian saja, misalnya `-- L3 B1`.
@@ -7,7 +8,7 @@
 
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { buildings } from '../src/config/projectConfig.js';
+import { buildings, interiorFloors } from '../src/config/projectConfig.js';
 import { getFloorsByBuilding } from '../src/data/index.js';
 
 const FLOOR_TIMEOUT_MS = 20000;
@@ -46,12 +47,19 @@ for (const building of buildings) {
     opening = `${building.label} ${floor.code}`;
     const started = Date.now();
     await page.locator(`[data-floor-id="${floor.id}"]`).click();
+    const hasModel = interiorFloors.includes(floor.id);
     try {
-      await page.locator(`.interior[data-shown="${floor.id}"]`).waitFor({ state: 'attached', timeout: FLOOR_TIMEOUT_MS });
+      if (hasModel) {
+        await page.locator(`.interior[data-shown="${floor.id}"]`).waitFor({ state: 'attached', timeout: FLOOR_TIMEOUT_MS });
+      } else {
+        await page.locator('.cad-layer.is-in .cad-img').waitFor({ state: 'attached', timeout: FLOOR_TIMEOUT_MS });
+        const width = await page.locator('.cad-layer.is-in .cad-img').evaluate((img) => img.naturalWidth);
+        if (!width) throw new Error('empty sheet');
+      }
       opened += 1;
-      console.log(`${opening}: tampil dalam ${Date.now() - started} ms`);
+      console.log(`${opening}: ${hasModel ? 'model' : 'denah'} tampil dalam ${Date.now() - started} ms`);
     } catch {
-      report(`model tidak tampil (${await page.locator('.interior-status').textContent()})`);
+      report(hasModel ? `model tidak tampil (${await page.locator('.interior-status').textContent()})` : 'denah tidak tampil');
     }
     await page.keyboard.press('Escape');
     await page.locator('#hero:not(.is-entered)').waitFor({ state: 'attached' });

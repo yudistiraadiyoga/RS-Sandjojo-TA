@@ -1,46 +1,51 @@
 /** Reads a data elevation such as "+7,00 m" as a number of metres. */
 const metres = (floor) => parseFloat(floor.elevation.replace(',', '.').replace('−', '-'));
 
-/** Draws two blocks to their FFL elevations. Every bar carries `data-jump-floor`. */
-export function renderFloorStack(container, { west, east, gap, joinedAbove, bridgeFloors, topFloorHeight }, getFloors) {
-  const westFloors = getFloors(west.building);
-  const eastFloors = getFloors(east.building);
-  const levels = [...westFloors, ...eastFloors].map(metres);
-  const top = Math.max(...levels) + topFloorHeight;
+/** Draws the buildings side by side to their FFL elevations. Every bar carries `data-jump-floor`. */
+export function renderFloorStack(container, { blocks, joined }, getFloors) {
+  let edge = 0;
+  const placed = blocks.map((block) => {
+    const floors = getFloors(block.building);
+    const left = edge;
+    edge += block.width + (block.gap ?? 0);
+    return { ...block, floors, left, right: left + block.width };
+  });
+  const span = edge;
+  const levels = placed.flatMap((b) => b.floors.map(metres));
+  const top = Math.max(...placed.map((b) => metres(b.floors[0]) + b.topFloorHeight));
   const bottom = Math.min(...levels);
-  const span = west.width + gap + east.width;
 
   const y = (m) => ((top - m) / (top - bottom)) * 100;
   const x = (m) => (m / span) * 100;
 
-  const bars = (floors, side) =>
-    floors.map((f, i) => {
+  // The first block goes on top of the bars that reach over it from the second one.
+  const bars = placed.toReversed().flatMap((b) =>
+    b.floors.map((f, i) => {
       const base = metres(f);
-      const ceiling = i > 0 ? metres(floors[i - 1]) : base + topFloorHeight;
-      const joined = side === 'east' && base > joinedAbove;
-      const left = side === 'west' || joined ? 0 : x(west.width + gap);
-      const right = side === 'west' ? x(gap + east.width) : 0;
+      const ceiling = i > 0 ? metres(b.floors[i - 1]) : base + b.topFloorHeight;
+      const from = b.building === joined.building && base > joined.above ? 0 : b.left;
       return `
-      <button type="button" class="stack-floor is-${side}" data-jump-floor="${f.id}"
-        style="top:${y(ceiling)}%; bottom:${100 - y(base)}%; left:${left}%; right:${right}%;">
+      <button type="button" class="stack-floor is-${b.building}" data-jump-floor="${f.id}"
+        style="top:${y(ceiling)}%; bottom:${100 - y(base)}%; left:${x(from)}%; right:${100 - x(b.right)}%;">
         <span class="stack-code">${f.code}</span>
         <span class="stack-name">${f.title}</span>
         <span class="stack-elev">${f.elevation}</span>
       </button>`;
-    });
+    })
+  );
 
-  const bridges = westFloors
-    .filter((f) => bridgeFloors.includes(f.id))
-    .map(
-      (f) =>
-        `<span class="stack-bridge" style="top:calc(${y(metres(f))}% - 5px); left:${x(west.width)}%; width:${x(gap)}%;"></span>`
-    );
+  const bridges = placed.flatMap((b) =>
+    b.floors
+      .filter((f) => b.bridges?.floors.includes(f.id))
+      .map((f) => {
+        const from = b.bridges.side === 'left' ? b.left - b.bridges.length : b.right;
+        return `<span class="stack-bridge" style="top:calc(${y(metres(f))}% - 5px); left:${x(from)}%; width:${x(b.bridges.length)}%;"></span>`;
+      })
+  );
 
   container.innerHTML = `
-    <div class="stack" style="--ground:${y(0)}%;">
-      ${[...bars(eastFloors, 'east'), ...bars(westFloors, 'west'), ...bridges].join('')}
-    </div>
-    <div class="stack-names" style="grid-template-columns:${west.width}fr ${gap}fr ${east.width}fr;" aria-hidden="true">
-      <span>${west.label}</span><span>${east.label}</span>
+    <div class="stack" style="--ground:${y(0)}%;">${[...bars, ...bridges].join('')}</div>
+    <div class="stack-names" aria-hidden="true">
+      ${placed.map((b) => `<span style="left:${x(b.left)}%;">${b.label}</span>`).join('')}
     </div>`;
 }

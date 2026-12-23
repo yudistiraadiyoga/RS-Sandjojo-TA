@@ -3,7 +3,7 @@
  * and the paper or blueprint mode. Also draws the plan detail and empty render slot in the modal.
  */
 
-import { drawing } from '../config/projectConfig.js';
+import { buildings, drawing } from '../config/projectConfig.js';
 import { SECTION_SHAPES } from '../data/sectionShapes.js';
 import { painted, prefersReducedMotion } from '../utils/dom.js';
 
@@ -244,7 +244,7 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
   function showScale() {
     const { goal, fit } = layer;
     zoomValEl.textContent = `${Math.round((goal.k / fit) * 100)}%`;
-    const pxPerM = drawing.pxPerMetre * goal.k;
+    const pxPerM = layer.pxPerMetre * goal.k;
     const metres = [1, 2, 5, 10, 20, 50].find((m) => m * pxPerM >= 56) || 50;
     scaleBarEl.style.width = `${metres * pxPerM}px`;
     scaleValEl.textContent = `${metres} m`;
@@ -401,7 +401,7 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
         <span class="cap-meta">Klik untuk denah dan render</span>`
       : `<span class="cap-num">${floor.code}</span>
         <span class="cap-name">Denah ${floor.shortLabel}</span>
-        <span class="cap-meta">Arahkan kursor ke area instalasi</span>`;
+        <span class="cap-meta">Arahkan kursor ke salah satu area</span>`;
   }
 
   function bindZones({ el, shapes }) {
@@ -442,7 +442,8 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
       veilEl: el.querySelector('.cad-veil'),
       cornersEl: el.querySelector('.cad-corners'),
       nums: shapes.map(({ inst }, i) => ({ el: numEls[i], x: (inst.hx / 100) * SHEET.w, y: (inst.hy / 100) * SHEET.h })),
-      frame: frameOf(shapes),
+      frame: floor.frame ?? frameOf(shapes),
+      pxPerMetre: buildings.find((b) => b.id === floor.building).pxPerMetre,
       fit: 1, width: SHEET.w, touched: false, failed: false,
       now: { k: 1, x: 0, y: 0 },
       goal: { k: 1, x: 0, y: 0 },

@@ -53,7 +53,7 @@ for (const i of installations) {
 
 Object.keys(SECTION_SHAPES).forEach((id) => expect(instIds.includes(id), `sectionShapes.js: "${id}" tidak ada di data lantai`));
 config.buildings.forEach((b) => expect(presetIds.includes(b.camera), `Gedung ${b.id}: preset kamera "${b.camera}" tidak ada`));
-[...config.floorStack.bridgeFloors, concept.feature.floor, ...concept.topics.map((t) => t.floor)].forEach((id) =>
+[...config.floorStack.blocks.flatMap((b) => b.bridges?.floors ?? []), concept.feature.floor, ...concept.topics.map((t) => t.floor)].forEach((id) =>
   expect(floorIds.includes(id), `Lantai "${id}" dirujuk, tetapi tidak ada di data`)
 );
 

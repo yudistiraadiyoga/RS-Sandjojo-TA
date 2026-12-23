@@ -22,7 +22,7 @@ export function createFloorExplorer(interior, { onEnter, onCovered, onLeave, onS
   const btnUp = byId('btnNextFloor');
   const btnDown = byId('btnPrevFloor');
   const btnClose = byId('btnClosePlan');
-  const changing = ['poBuilding', 'poCode', 'poElev', 'psZoneBadge', 'psTitle', 'psArea', 'psInstCount', 'psDesc', 'psInstList'].map(byId);
+  const changing = ['poBuilding', 'poCode', 'poElev', 'psZoneBadge', 'psTitle', 'psArea', 'psGrid', 'psInstCount', 'psDesc', 'psInstList'].map(byId);
   const stage = overlay.querySelector('.plan-stage');
   const modelSlot = byId('floorModel');
   const viewTabs = [...byId('poViews').children];
@@ -51,7 +51,11 @@ export function createFloorExplorer(interior, { onEnter, onCovered, onLeave, onS
     floor = target;
     pointedId = null;
 
-    byId('poBuilding').textContent = buildings.find((b) => b.id === floor.building).name;
+    const building = buildings.find((b) => b.id === floor.building);
+    byId('poBuilding').textContent = building.name;
+    byId('psGrid').textContent = building.grid;
+    byId('psUnit').textContent = building.unit;
+    byId('psListHeading').textContent = `Daftar ${building.unit}`;
     byId('poCode').textContent = floor.code;
     byId('poElev').textContent = floor.elevation;
     byId('psZoneBadge').textContent = floor.zone;
