@@ -26,9 +26,11 @@
 
   <section id="hero" class="hero-section">
     <canvas id="scene3d" aria-label="{{labels.canvas}}"></canvas>
+    <!-- A picture of the same view, until the model behind it can be turned. Made by npm run poster. -->
+    <img class="hero-poster" src="{{model.poster}}" alt="" fetchpriority="high" />
     <div class="hero-scrim"></div>
 
-    <div id="loader3d" class="loader-3d" role="status">Memuat model 3D…</div>
+    <div id="loader3d" class="loader-3d" role="status">Menyiapkan model 3D…</div>
 
     <aside class="floor-rail" aria-label="Pilih lantai">
       <div class="rail-tabs" role="group" aria-label="Pilih gedung" id="railTabs"></div>

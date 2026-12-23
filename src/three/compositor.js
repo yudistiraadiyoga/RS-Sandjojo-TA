@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { recall, remember } from '../utils/device.js';
 import { fineShadow, shadowTurn } from './shadows.js';
 
 // Share of the screen's pixels, per side, that a slow GPU may leave out of each moving frame. The
@@ -402,6 +403,18 @@ export class Compositor {
    */
   calibrate(budget, finish) {
     const gl = this.renderer.getContext();
+    // The same screen on the same GPU gives the same answer, so a later visit skips the timing.
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const key = [gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), this.w, this.h, this.renderer.getPixelRatio(), budget].join('|');
+    const known = recall(key);
+    if (known) {
+      [this.stillScale, this.motionScale] = known;
+      this.setSize(this.w, this.h);
+      this._sizeMotion();
+      this.drawStill();
+      this.blend = 1;
+      return;
+    }
     const pixel = new Uint8Array(4);
     const timed = (draw) => {
       const start = performance.now();
@@ -432,6 +445,7 @@ export class Compositor {
       this.motionScale = Math.sqrt(LEAST_SAMPLES ** 2 + THREE.MathUtils.clamp(share, 0, 1) * (1 - LEAST_SAMPLES ** 2));
       this._sizeMotion();
     }
+    remember(key, [this.stillScale, this.motionScale]);
     this.drawStill();
     this.blend = 1;
   }

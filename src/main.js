@@ -17,6 +17,9 @@ import { BuildingScene3D } from './components/scene3D.js';
 import { asset } from './utils/assets.js';
 import { byId, whenIdle } from './utils/dom.js';
 
+// On its way before anything else is set up, because everything in 3D waits for it.
+const modelFile = fetch(asset(model.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${model.url}: ${r.status}`))));
+
 const topbar = byId('topbar');
 const loader = byId('loader3d');
 const hero = byId('hero');
@@ -50,7 +53,7 @@ const explorer = createFloorExplorer(interior, {
 });
 
 const scene = new BuildingScene3D(byId('scene3d'), {
-  modelUrl: asset(model.url),
+  modelFile,
   siteNode: model.siteNode,
   site: siteContext,
   undergroundNodes: model.undergroundNodes,
@@ -58,10 +61,11 @@ const scene = new BuildingScene3D(byId('scene3d'), {
   getFloor: getFloorByMeshName,
   onLoaded: () => {
     loader.classList.add('hidden');
+    hero.classList.add('is-live');
     fetchAhead();
   },
   onError: () => {
-    loader.textContent = `Model 3D gagal dimuat. Periksa public${model.url}.`;
+    loader.textContent = `Model 3D gagal dimuat. Muat ulang halaman, atau periksa public${model.url}.`;
   },
   onHoverFloor: (floor) => {
     hoverCard.show(floor);

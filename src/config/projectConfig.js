@@ -26,6 +26,8 @@ export const labels = {
 
 export const model = {
   url: '/models/RS_Sandjojo_Sample.glb',
+  // Gambar tampilan awal selama model disiapkan. Perbarui dengan `npm run poster` bila eksterior berubah.
+  poster: '/hero/poster.webp',
   siteNode: 'Site_Context',
   // Lantai yang tetap padat pada mode X-ray.
   undergroundNodes: ['Hospital_B1', 'Hospital_SB', 'Parking_SB'],

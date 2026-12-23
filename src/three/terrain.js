@@ -24,7 +24,9 @@ export function terrainGeometry() {
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    pos.setY(i, heightAt(x, z));
+    // Below the hospital and Gedung FK the land drops, so ramps can go down through the paving.
+    const built = x > -1 && x < 38 && z > -1 && z < 76;
+    pos.setY(i, built ? -9 : heightAt(x, z));
     const t = (Math.sin(x * 0.019) * Math.sin(z * 0.023 + 2) * 0.5 + 0.5) * 2.99;
     c.copy(tones[Math.floor(t)]).lerp(tones[Math.floor(t) + 1], t % 1).multiplyScalar(1.6).toArray(colors, i * 3);
   }

@@ -68,16 +68,32 @@
     linear-gradient(0deg, rgba(5, 13, 21, 0.6) 0%, rgba(5, 13, 21, 0) 30%);
 }
 
-.loader-3d {
+.hero-poster {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The scene sits 12% of its width to the right of the middle, see VIEW_SHIFT in scene3D.js. */
+  object-position: 62% 50%;
+  pointer-events: none;
+  transition: opacity 0.7s ease, visibility 0.7s ease;
+}
+.is-live .hero-poster {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loader-3d {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 32px;
   z-index: 25;
-  display: grid;
-  place-items: center;
-  background: var(--navy-deep);
-  font-family: var(--f-serif);
-  font-size: 24px;
-  transition: opacity 0.6s ease, visibility 0.6s ease;
+  padding: 13px 18px;
+  border-radius: 6px;
+  background: rgba(7, 19, 30, 0.86);
+  font-size: 14px;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 .loader-3d.hidden {
   opacity: 0;
@@ -255,6 +271,7 @@
 /* While the camera flies into a floor only its caption stays, and nothing else can be pressed. */
 .floor-rail,
 .cam-bar { transition: opacity 0.28s ease-out; }
+.hero-section:not(.is-live) .cam-bar { opacity: 0; pointer-events: none; }
 .is-entered { pointer-events: none; }
 .is-entered .floor-rail,
 .is-entered .cam-bar { opacity: 0; }

@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { PICK_LAYER, createBuilding } from '../three/building.js';
 import { CameraTravel } from '../three/cameraTravel.js';
 import { CHANGE_SECONDS, Compositor } from '../three/compositor.js';
@@ -17,6 +18,8 @@ import { createEnvironment } from '../three/environment.js';
 import { LIVE_LAYER, createLivingSite } from '../three/livingSite.js';
 import { MAX_FLOORS, createMaterials } from '../three/materials.js';
 import { SUN_DIRECTION, createEnvironmentMap, createSky } from '../three/sky.js';
+import { breathe } from '../utils/device.js';
+import { whenIdle } from '../utils/dom.js';
 
 const GHOST_OPACITY = 0.035;
 const SITE_GHOST_OPACITY = 0.1;
@@ -60,7 +63,7 @@ export class BuildingScene3D {
   /**
    * @param {HTMLCanvasElement} canvas
    * @param {object} options
-   * @param {string} options.modelUrl
+   * @param {Promise<ArrayBuffer>} options.modelFile the .glb of the buildings, already on its way
    * @param {string} options.siteNode node that holds the ground and roads
    * @param {object} options.site layout of the surroundings, see src/config/siteContext.js
    * @param {string[]} options.undergroundNodes floors that stay solid in X-ray mode
@@ -68,10 +71,10 @@ export class BuildingScene3D {
    * @param {(nodeName: string) => object|null} options.getFloor
    */
   constructor(canvas, options) {
-    const { modelUrl, siteNode, site, undergroundNodes, presets, getFloor } = options;
+    const { modelFile, siteNode, site, undergroundNodes, presets, getFloor } = options;
     const { onHoverFloor, onSelectFloor, onPreset, onLoaded, onError } = options;
     this.canvas = canvas;
-    this.modelUrl = modelUrl;
+    this.modelFile = modelFile;
     this.siteNode = siteNode;
     this.siteLayout = site;
     this.underground = new Set(undergroundNodes);
@@ -127,6 +130,8 @@ export class BuildingScene3D {
       antialias: false,
       powerPreference: 'high-performance',
     });
+    // Asking for the compiler's messages waits for every shader, so only development does.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.autoClear = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -191,35 +196,38 @@ export class BuildingScene3D {
     [sky, sun, fill].forEach((light) => light.layers.enable(LIVE_LAYER));
   }
 
-  _loadModel() {
-    this.materials = createMaterials(this.reflections);
-    new GLTFLoader().load(
-      this.modelUrl,
-      async (gltf) => {
-        this._build(gltf.scene);
-        await this._prepare();
-        this.ready = true;
-        this.onLoaded?.();
-      },
-      undefined,
-      (err) => {
-        console.error(`Failed to load ${this.modelUrl}:`, err);
-        this.onError?.();
-      }
-    );
+  /** Goes in small steps, so the page keeps answering while the scene is being put together. */
+  async _loadModel() {
+    try {
+      this.materials = await createMaterials(this.reflections);
+      const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await this.modelFile, '');
+      await breathe();
+      await this._build(scene);
+      await breathe();
+      await this._prepare();
+    } catch (err) {
+      console.error('Failed to build the 3D scene:', err);
+      this.onError?.();
+      return;
+    }
+    this.ready = true;
+    this.onLoaded?.();
+    await whenIdle();
+    this._prepareXray();
   }
 
-  _build(model) {
+  async _build(model) {
     this.scene.add(model);
     model.updateMatrixWorld(true);
     model.children.forEach((node) => {
-      if (this.getFloor(node.name)) this._addFloor(node);
+      if ('index' in node.userData) this._addFloor(node);
     });
     this.bounds = new THREE.Box3();
     this.floors.forEach((f) => this.bounds.union(f.box));
     this.bounds.expandByVector(new THREE.Vector3(CLEARANCE, CLEARANCE, CLEARANCE));
-    this.building = createBuilding([...this.floors.values()].map((f) => f.targets), this.materials);
+    this.building = createBuilding(model, this.materials);
     this.scene.add(this.building.group);
+    await breathe();
     const site = model.getObjectByName(this.siteNode);
     if (site) this._addSite(site);
     // Nothing moves but the camera, so no matrix has to be worked out again per frame.
@@ -240,21 +248,12 @@ export class BuildingScene3D {
     // The browser compiles shaders side by side this way, instead of one after the other.
     renderer.setRenderTarget(this.compositor.motion);
     const compile = (o) => renderer.compileAsync(o, camera, scene);
-    const jobs = [compile(this.sky), compile(this.building.group)];
-    if (this.environment) {
-      // The site needs its see-through shaders as well, or the first X-ray would stall.
-      [SITE_GHOST_OPACITY, 1].forEach((opacity) => {
-        this.environment.setOpacity(opacity);
-        jobs.push(compile(this.environment.group));
-      });
-    }
-    await Promise.all(jobs);
+    const shown = [this.sky, ...this.building.solids, ...(this.environment ? [this.environment.group] : [])];
+    await Promise.all(shown.map(compile));
     this.renderer.shadowMap.needsUpdate = true;
     this.compositor.highlighting = true;
-    [true, false].forEach((on) => {
-      this._setSeeThrough(on);
-      this._drawMotion();
-    });
+    this._drawMotion();
+    await breathe();
     this.compositor.calibrate(FRAME_BUDGET, () => this._present(0));
     this.compositor.highlighting = false;
     this.living?.step(0);
@@ -263,6 +262,19 @@ export class BuildingScene3D {
     this.resting = true;
     this.lastPos.copy(this.camera.position);
     this.lastTurn.copy(this.camera.quaternion);
+  }
+
+  /** The see-through shaders are compiled once the scene is on screen, or the first X-ray would stall. */
+  _prepareXray() {
+    const compile = (o) => this.renderer.compileAsync(o, this.camera, this.scene);
+    this.renderer.setRenderTarget(this.compositor.motion);
+    this.building.ghosts.forEach(compile);
+    if (this.environment && !this.seeThrough) {
+      this.environment.setOpacity(SITE_GHOST_OPACITY);
+      compile(this.environment.group);
+      this.environment.setOpacity(1);
+    }
+    this.renderer.setRenderTarget(null);
   }
 
   /** Puts the picture on the canvas, with whatever moves on top. */
@@ -298,9 +310,10 @@ export class BuildingScene3D {
     });
     targets.forEach((mesh) => {
       mesh.userData.floorMeshName = node.name;
+      mesh.layers.set(PICK_LAYER);
     });
     const box = new THREE.Box3().setFromObject(node);
-    this.floors.set(node.name, { targets, box, index: this.floors.size, dim: 0, glow: 0 });
+    this.floors.set(node.name, { targets, box, index: node.userData.index, dim: 0, glow: 0 });
   }
 
   _bindEvents() {
@@ -437,7 +450,7 @@ export class BuildingScene3D {
   }
 
   highlightFloorFromUI(meshName) {
-    if (this.entered || (meshName && this.muted)) return;
+    if (!this.ready || this.entered || (meshName && this.muted)) return;
     this.externalHover = Boolean(meshName);
     this._setHovered(meshName);
   }

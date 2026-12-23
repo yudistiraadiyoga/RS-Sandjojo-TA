@@ -30,12 +30,30 @@ function assetVersions() {
   );
 }
 
-export default defineConfig(({ command, isPreview }) => ({
-  plugins: [projectText],
-  define: command === 'build' && !isPreview ? { __ASSET_VERSIONS__: assetVersions() } : {},
-  build: {
-    // Three.js alone is larger than the default 500 kB warning; it gets its own cacheable file.
-    chunkSizeWarningLimit: 700,
-    rollupOptions: { output: { manualChunks: { three: ['three'] } } },
-  },
-}));
+/** Starts the download of the 3D model together with the page, and marks the addresses in index.html. */
+const earlyModel = (versions) => {
+  const marked = (path) => (versions[path] ? `${path}?v=${versions[path]}` : path);
+  return {
+    name: 'early-model',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) => ({
+        html: html.replaceAll(`"${config.model.poster}"`, `"${marked(config.model.poster)}"`),
+        tags: [{ tag: 'link', attrs: { rel: 'preload', as: 'fetch', crossorigin: 'anonymous', href: marked(config.model.url) }, injectTo: 'head' }],
+      }),
+    },
+  };
+};
+
+export default defineConfig(({ command, isPreview }) => {
+  const versions = command === 'build' && !isPreview ? assetVersions() : {};
+  return {
+    plugins: [projectText, earlyModel(versions)],
+    define: command === 'build' && !isPreview ? { __ASSET_VERSIONS__: versions } : {},
+    build: {
+      // Three.js alone is larger than the default 500 kB warning; it gets its own cacheable file.
+      chunkSizeWarningLimit: 700,
+      rollupOptions: { output: { manualChunks: { three: ['three'] } } },
+    },
+  };
+});

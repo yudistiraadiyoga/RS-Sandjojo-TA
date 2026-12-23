@@ -19,6 +19,52 @@ export function block([x0, z0, x1, z1], y, height, radius = 0) {
     .translate(0, y, 0);
 }
 
+const outlineOf = (ring, Type) => new Type(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
+
+/** Flat plate of any outline [[x, z], ...], with holes, from y0 to y1. */
+export function slab(ring, y0, y1, holes = []) {
+  const shape = outlineOf(ring, THREE.Shape);
+  shape.holes = holes.map((h) => outlineOf(h, THREE.Path));
+  return new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0);
+}
+
+/** Signed area of a ring. */
+export const ringArea = (ring) =>
+  ring.reduce((sum, [x, z], i) => {
+    const [nx, nz] = ring[(i + 1) % ring.length];
+    return sum + (x * nz - nx * z) / 2;
+  }, 0);
+
+/** The ring moved inwards by `d` metres, outwards when negative. Null where nothing is left of it. */
+export function inset(ring, d) {
+  const area = ringArea(ring);
+  const side = Math.sign(area);
+  const n = ring.length;
+  const out = ring.map(([x, z], i) => {
+    const [ax, az] = ring[(i + n - 1) % n];
+    const [bx, bz] = ring[(i + 1) % n];
+    const u = [x - ax, z - az];
+    const v = [bx - x, bz - z];
+    const lu = Math.hypot(...u) || 1;
+    const lv = Math.hypot(...v) || 1;
+    const p = [(-u[1] / lu) * side, (u[0] / lu) * side];
+    const q = [(-v[1] / lv) * side, (v[0] / lv) * side];
+    const k = d / Math.max(0.35, 1 + p[0] * q[0] + p[1] * q[1]);
+    return [x + (p[0] + q[0]) * k, z + (p[1] + q[1]) * k];
+  });
+  const left = ringArea(out) * side;
+  return left > 0.25 && (d < 0 || left < Math.abs(area)) ? out : null;
+}
+
+export function within([x, z], ring) {
+  let inside = false;
+  ring.forEach(([ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  });
+  return inside;
+}
+
 /**
  * Joins the doubled corners of every pair of triangles, which spares the GPU a third of the vertices.
  * Boxes and leaf cards come as such pairs; anything else passes through unchanged.

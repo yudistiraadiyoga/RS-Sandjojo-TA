@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import { breathe } from '../utils/device.js';
 import { fineShadow, shadowTurn } from './shadows.js';
 import {
   asphaltTexture, concreteTexture, deckTexture, grassTexture, houseTexture, lampPoolTexture, lampRowTexture,
@@ -56,6 +57,13 @@ const FINISHES = {
   mat_mep: { color: 0x8b9399, layer: 'louvre' },
   mat_gold_accent: { color: 0xab8866, layer: 'timber' },
   mat_canopy: { color: 0xe0dcd4, layer: 'concrete' },
+  // Gedung FK: warm ivory walls and natural timber louvres.
+  fkWall: { color: 0xe9dfcc, layer: 'concrete' },
+  fkFrame: { color: 0xf0ebe0, layer: 'concrete' },
+  fkLouvre: { color: 0xd2a36c, layer: 'timber', vary: 0.22 },
+  fkRoof: { color: 0xb9bdbd },
+  fkSoffit: { color: 0xc49a69, layer: 'deck' },
+  fkFloor: { color: 0xcabda8, layer: 'paving' },
   // Added by the code around the parts of the .glb.
   metal: { color: 0x34393e },
   steel: { color: 0xb4b9bc },
@@ -84,8 +92,6 @@ const FINISHES = {
 };
 
 const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre', 'lamps', 'pools'];
-
-export const hasFinish = (name) => name in FINISHES;
 
 /**
  * Returns a plain copy of a geometry with one finish written into its vertices. An existing vertex
@@ -348,12 +354,19 @@ function floorDepth(opacities, name, params) {
 /**
  * @param {THREE.Texture} reflections prefiltered sky for glass and water
  */
-export function createMaterials(reflections) {
+export async function createMaterials(reflections) {
   // Same order as LAYERS.
-  const layers = textureLayers([
-    null, concreteTexture(), asphaltTexture(), pavingTexture(), grassTexture(), timberTexture(), deckTexture(),
-    louvreTexture(), lampRowTexture(), lampPoolTexture(),
-  ]);
+  const drawn = [null];
+  for (const draw of [
+    concreteTexture, asphaltTexture, pavingTexture, grassTexture, timberTexture, deckTexture,
+    louvreTexture, lampRowTexture, lampPoolTexture,
+  ]) {
+    await breathe();
+    drawn.push(draw());
+  }
+  await breathe();
+  const layers = textureLayers(drawn);
+  await breathe();
   const leafMap = leafTexture();
   const ground = { map: { value: null }, box: { value: new THREE.Vector4(0, 0, 1, 1) } };
   const opacities = { value: new Array(MAX_FLOORS).fill(1) };
@@ -405,14 +418,5 @@ export function createMaterials(reflections) {
   const sign = (map) =>
     build(new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 1.3 }), 'plain', patchSite);
 
-  /** Keeps a material of the .glb that has no recipe here, such as a textured one from SketchUp. */
-  const keep = (material, floorIndex) =>
-    build(material.clone(), `file-${floorIndex}`, (shader) => {
-      replace(
-        shader, 'fragmentShader', 'opaque_fragment',
-        `gl_FragColor = vec4( outgoingLight, opacity > 0.999 ? ${floorIndex + 1}.0 / ${MAX_FLOORS + 1}.0 : diffuseColor.a );`
-      );
-    });
-
-  return { building, site, sign, keep, ground, textures: [layers.texture, leafMap], opacities: opacities.value };
+  return { building, site, sign, ground, textures: [layers.texture, leafMap], opacities: opacities.value };
 }

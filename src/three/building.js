@@ -1,97 +1,101 @@
 /**
- * Merges every floor of the .glb and its added detail into a handful of meshes. The floor number
- * travels with each vertex, so floors still fade one by one. The nodes of the .glb stay in the
- * scene for picking, on a layer the camera does not draw.
+ * Takes the finished building out of the .glb, which scripts/exterior/build.mjs writes: one mesh for
+ * each kind of material. The floor number travels with each vertex, so floors still fade one by one.
+ * The plain shape of every floor stays in the scene for picking, on a layer the camera does not draw.
  */
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { detailFloor } from './facade.js';
-import { finish, hasFinish, projectUVs, setSeeThrough } from './materials.js';
-import { weld } from './shapes.js';
-import { plantGeometries } from './vegetation.js';
+import { projectUVs } from './materials.js';
 
-/** Layer of the original meshes: seen by the raycaster only. */
+/** Layer of the plain floor shapes: seen by the raycaster only. */
 export const PICK_LAYER = 1;
 
-const KEEP = {
-  surface: ['position', 'normal', 'uv', 'color', 'surface'],
-  glass: ['position', 'normal', 'uv', 'storey'],
-  leaf: ['position', 'normal', 'uv', 'color'],
-  clear: ['position', 'normal'],
-};
+const GLOW = 1 / 32; // scale of the glow in the file
 
-function numbered(geometry, index, keep) {
-  const out = geometry.index ? geometry.toNonIndexed() : geometry;
-  Object.keys(out.attributes).forEach((name) => {
-    if (!keep.includes(name)) out.deleteAttribute(name);
+/** Splits the packed vertex data of the file into the attributes the shaders read. */
+function unpack(mesh) {
+  const { attributes: from, index } = mesh.geometry;
+  const { count } = from.position;
+  const out = new THREE.BufferGeometry().setIndex(index);
+  const position = new Float32Array(count * 3);
+  const { x: px, y: py, z: pz } = mesh.position;
+  const scale = mesh.scale.x;
+  for (let i = 0; i < count; i += 1) {
+    position[i * 3] = from.position.getX(i) * scale + px;
+    position[i * 3 + 1] = from.position.getY(i) * scale + py;
+    position[i * 3 + 2] = from.position.getZ(i) * scale + pz;
+  }
+  out.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  out.setAttribute('normal', from.normal);
+
+  const { _tag: tag, _tone: tone, _wall: wall, uv } = from;
+  const fill = (name, size, value) => {
+    const data = new Float32Array(count * size);
+    for (let i = 0; i < count; i += 1) value(data, i);
+    out.setAttribute(name, new THREE.BufferAttribute(data, size));
+  };
+  fill('floorIndex', 1, (d, i) => {
+    d[i] = tag.getX(i);
   });
-  const { count } = out.attributes.position;
-  out.setAttribute('floorIndex', new THREE.BufferAttribute(new Float32Array(count).fill(index), 1));
+  if (tone) {
+    fill('color', 3, (d, i) => {
+      d[i * 3] = tone.getX(i) ** 2;
+      d[i * 3 + 1] = tone.getY(i) ** 2;
+      d[i * 3 + 2] = tone.getZ(i) ** 2;
+    });
+  }
+  if (wall) {
+    fill('uv', 2, (d, i) => {
+      d[i * 2] = wall.getX(i);
+      d[i * 2 + 1] = wall.getY(i);
+    });
+    fill('storey', 1, (d, i) => {
+      d[i] = wall.getZ(i);
+    });
+  } else if (uv) out.setAttribute('uv', uv);
+  else if (tone) {
+    projectUVs(out);
+    fill('surface', 2, (d, i) => {
+      d[i * 2] = tag.getY(i);
+      d[i * 2 + 1] = tag.getZ(i) * GLOW;
+    });
+  }
   return out;
 }
 
 /**
- * @param {THREE.Mesh[][]} floors meshes of the .glb per floor
+ * @param {THREE.Object3D} model scene of the .glb
  * @param {ReturnType<import('./materials.js').createMaterials>} materials
  */
-export function createBuilding(floors, { building, keep, opacities }) {
+export function createBuilding(model, { building, opacities }) {
   const group = new THREE.Group();
   group.name = 'Building';
-  const parts = { surface: [], glass: [], leaf: [], clear: [] };
-  const own = []; // meshes that keep the material of the file
-  const put = (kind, geometry, index) => parts[kind].push(numbered(geometry, index, KEEP[kind]));
-
-  floors.forEach((meshes, index) => {
-    const source = meshes.map(({ material, geometry, matrixWorld }) => ({
-      material, geometry: geometry.clone().applyMatrix4(matrixWorld),
-    }));
-    const detail = detailFloor(source, index);
-    source.forEach(({ material, geometry }, i) => {
-      const mesh = meshes[i];
-      if (/^mat_(glass|bridge)/.test(material.name)) put('glass', projectUVs(geometry, { storey: true }), index);
-      else if (hasFinish(material.name)) put('surface', finish(geometry, material.name, index * 20 + i), index);
-      else {
-        mesh.material = keep(material, index);
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.layers.enable(PICK_LAYER);
-        own.push({ mesh, index });
-        return;
-      }
-      mesh.layers.set(PICK_LAYER);
-    });
-    detail.parts.forEach((list, name) =>
-      list.forEach((g, i) => {
-        if (name === 'glass') put('glass', projectUVs(g, { storey: true }), index);
-        else if (name === 'railGlass') put('clear', g, index);
-        else put('surface', finish(g, name, index * 40 + i), index);
-      })
-    );
-    const { leaves, trunks } = plantGeometries(detail);
-    leaves.forEach((g) => put('leaf', g, index));
-    trunks.forEach((g) => put('surface', g, index));
-  });
-
   const { solid, ghost, clear, depth, leafDepth } = building;
-  const add = (list, material, depthMaterial) => {
-    const mesh = new THREE.Mesh(weld(mergeGeometries(list)), material);
+  const solids = [];
+  const ghosts = [];
+  const add = (kind, material, depthMaterial, seeThrough) => {
+    const source = model.getObjectByName(`Building_${kind}`);
+    if (!source) return null;
+    source.removeFromParent();
+    const mesh = new THREE.Mesh(unpack(source), material);
     mesh.receiveShadow = true;
     mesh.castShadow = Boolean(depthMaterial);
     if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
     group.add(mesh);
+    solids.push(mesh);
+    if (seeThrough) {
+      const twin = new THREE.Mesh(mesh.geometry, seeThrough);
+      twin.receiveShadow = true;
+      group.add(twin);
+      ghosts.push(twin);
+    }
     return mesh;
   };
-  const ghosts = [];
-  const addGhost = ({ geometry }, material) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    ghosts.push(mesh);
-  };
-  if (parts.surface.length) addGhost(add(parts.surface, solid.surface, depth), ghost.surface);
-  if (parts.glass.length) addGhost(add(parts.glass, solid.glass, depth), ghost.glass);
-  if (parts.leaf.length) add(parts.leaf, solid.leaf, leafDepth);
-  if (parts.clear.length) add(parts.clear, clear).renderOrder = 20;
+  add('surface', solid.surface, depth, ghost.surface);
+  add('glass', solid.glass, depth, ghost.glass);
+  add('leaf', solid.leaf, leafDepth);
+  const panes = add('clear', clear);
+  if (panes) panes.renderOrder = 20;
 
   const showGhosts = (on) =>
     ghosts.forEach((mesh) => {
@@ -101,16 +105,13 @@ export function createBuilding(floors, { building, keep, opacities }) {
 
   return {
     group,
+    solids,
+    ghosts,
     showGhosts,
     /** 1 is solid; below that a floor turns see-through and stops casting shadows. */
     setOpacity(index, value) {
       opacities[index] = value;
       showGhosts(opacities.some((o) => o < 1));
-      own.filter((o) => o.index === index).forEach(({ mesh }) => {
-        mesh.material.opacity = value;
-        setSeeThrough(mesh.material, value < 1);
-        mesh.castShadow = value >= 1;
-      });
     },
   };
 }
