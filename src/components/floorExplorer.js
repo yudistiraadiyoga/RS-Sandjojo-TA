@@ -1,11 +1,13 @@
 import { buildings } from '../config/projectConfig.js';
 import { getFloorsByBuilding } from '../data/index.js';
-import { byId, focusWhenVisible, onPoint, reveal, setLayerOpen, transitionsDone } from '../utils/dom.js';
+import { byId, focusWhenVisible, onPoint, reveal, setLayerOpen, setPressed, transitionsDone } from '../utils/dom.js';
 import { createPlanViewer } from './floorPlan2D.js';
+import { hasInterior } from './interiorViewer.js';
 
 /**
- * Full-screen floor view: the CAD plan on the left, the Instalasi list on the right.
+ * Full-screen floor view: the 3D cutaway or the CAD plan on the left, the Instalasi list on the right.
  *
+ * @param {object} interior the 3D viewer, shared with the detail of an Instalasi
  * @param {object} on
  * @param {(floor: object) => Promise<void>} on.onEnter starts the flight to a floor; the plan fades in
  *   once it resolves
@@ -14,13 +16,16 @@ import { createPlanViewer } from './floorPlan2D.js';
  *   the plan hid the page completely before it closed
  * @param {(floor: object, inst: object) => void} on.onSelectInst runs when the plan has zoomed in on it
  */
-export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst }) {
+export function createFloorExplorer(interior, { onEnter, onCovered, onLeave, onSelectInst }) {
   const overlay = byId('planOverlay');
   const list = byId('psInstList');
   const btnUp = byId('btnNextFloor');
   const btnDown = byId('btnPrevFloor');
   const btnClose = byId('btnClosePlan');
   const changing = ['poBuilding', 'poCode', 'poElev', 'psZoneBadge', 'psTitle', 'psArea', 'psInstCount', 'psDesc', 'psInstList'].map(byId);
+  const stage = overlay.querySelector('.plan-stage');
+  const modelSlot = byId('floorModel');
+  const viewTabs = [...byId('poViews').children];
   const planView = createPlanViewer(byId('planCanvas'), {
     onHoverInst: (inst) => point(inst?.id ?? null),
     onSelectInst: enterInst,
@@ -33,6 +38,8 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
   let zoomingTo = null; // the Instalasi the plan is moving in on, before its detail opens
   let opener = null;
   let warming = null;
+  let wanted = 'model'; // the presenter's choice, kept across floors
+  let view = 'cad'; // what is on show: floors without a model fall back to the plan
 
   const isOpen = () => phase !== 'closed';
 
@@ -58,11 +65,16 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     btnUp.disabled = !next[0];
     btnDown.disabled = !next[1];
     planView.keepReady(next.filter(Boolean).map((f) => f.planImage));
+    const nextView = hasInterior(floor) ? wanted : 'cad';
+    markViews(nextView);
     if (wasOpen) {
       planView.show(floor);
       reveal(changing);
+      if (nextView === 'model') await interior.show(floor);
+      if (floor === target && isOpen()) setView(nextView);
       return;
     }
+    setView(nextView, { still: true });
     document.body.style.overflow = 'hidden';
     phase = 'entering';
     // Lets the browser paint the plan during the flight, so it is there when it has to fade in.
@@ -70,8 +82,14 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     visit += 1;
     const current = visit;
     planView.show(floor, { fresh: true });
+    const loaded = view === 'model' ? interior.show(floor) : null;
     await onEnter(floor);
     if (visit !== current || !isOpen()) return;
+    loaded?.then((ready) => {
+      if (!ready || visit !== current || view !== 'model') return;
+      interior.run(true);
+      interior.arrive();
+    });
     overlay.classList.remove('is-arriving');
     phase = 'open';
     setLayerOpen(overlay, true);
@@ -93,6 +111,7 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     document.body.style.overflow = '';
     overlay.classList.remove('is-arriving');
     onLeave(floor, { covered });
+    interior.run(false);
     setLayerOpen(overlay, false);
     opener?.focus?.({ preventScroll: true });
   }
@@ -101,17 +120,64 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     if (zoomingTo) return;
     zoomingTo = inst;
     point(inst.id);
-    await planView.enter(inst);
+    const inModel = view === 'model' && interior.isReady(floor);
+    await (inModel ? interior.enter(inst) : planView.enter(inst));
     if (zoomingTo !== inst) return;
     zoomingTo = null;
-    onSelectInst(floor, inst);
+    // The canvas moves on into the detail; a still keeps its place here.
+    if (inModel) modelSlot.append(interior.still());
+    onSelectInst(floor, inst, { view: inModel ? 'model' : 'plan' });
   }
 
   /** Moves the plan back to where it was before the visitor entered an Instalasi. */
   function leaveInst(inst) {
     zoomingTo = null;
-    planView.leave(inst);
+    modelSlot.prepend(interior.root);
+    modelSlot.querySelectorAll(':scope > .interior-still').forEach((el) => el.remove());
+    if (view === 'model') {
+      interior.run(true);
+      if (interior.isReady(floor)) interior.leave();
+    } else {
+      interior.run(false);
+      planView.leave(inst);
+    }
     point(null);
+  }
+
+  function markViews(on) {
+    const available = hasInterior(floor);
+    viewTabs.forEach((tab) => {
+      setPressed(tab, tab.dataset.poView === on);
+      const missing = tab.dataset.poView === 'model' && !available;
+      tab.disabled = missing;
+      tab.title = missing ? 'Model 3D lantai ini belum dibuat' : '';
+    });
+  }
+
+  /** `still` only puts the view in place; the drawing starts when the floor view fades in. */
+  function setView(next, { still = false } = {}) {
+    view = next;
+    stage.classList.toggle('is-model', next === 'model');
+    markViews(next);
+    if (!still) interior.run(next === 'model');
+  }
+
+  /** Cross-fades between plan and model from the same point of view: straight above the floor. */
+  async function switchView(next) {
+    if (next === view || zoomingTo || phase === 'entering') return;
+    wanted = next;
+    markViews(next);
+    const target = floor;
+    if (next === 'model') {
+      const ready = await interior.show(target, { rise: true });
+      if (!ready || floor !== target || wanted !== 'model' || !isOpen()) return;
+      setView('model');
+      interior.rise();
+    } else {
+      if (interior.isReady(target)) await interior.lower();
+      if (floor !== target || wanted !== 'cad') return;
+      setView('cad');
+    }
   }
 
   function renderList() {
@@ -139,6 +205,7 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     pointedId = id;
     [...list.children].forEach((row) => row.classList.toggle('active', row.dataset.instRow === id));
     planView.setActive(id);
+    interior.setActive(id);
   }
 
   // Floors are listed from the top down.
@@ -152,6 +219,9 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     if (next) open(next);
   }
 
+  modelSlot.prepend(interior.root);
+  viewTabs.forEach((tab) => tab.addEventListener('click', () => switchView(tab.dataset.poView)));
+  byId('btnResetModel').addEventListener('click', () => interior.reset());
   btnClose.addEventListener('click', close);
   btnUp.addEventListener('click', () => step(-1));
   btnDown.addEventListener('click', () => step(1));
@@ -162,6 +232,8 @@ export function createFloorExplorer({ onEnter, onCovered, onLeave, onSelectInst 
     close,
     isOpen,
     leaveInst,
+    point,
+    enterInst,
     /** Decodes the sheet of a floor the visitor points at, which is the one likely to open next. */
     warm(target) {
       clearTimeout(warming);

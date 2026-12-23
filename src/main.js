@@ -12,6 +12,7 @@ import { renderFloorStack } from './components/floorStack.js';
 import { createGuideModal } from './components/guideModal.js';
 import { createHoverCard } from './components/hoverCard.js';
 import { createInstalasiModal } from './components/instalasiModal.js';
+import { createInteriorViewer } from './components/interiorViewer.js';
 import { BuildingScene3D } from './components/scene3D.js';
 import { byId } from './utils/dom.js';
 
@@ -25,11 +26,15 @@ renderFloorStack(byId('floorStack'), floorStack, getFloorsByBuilding);
 
 const hoverCard = createHoverCard();
 const guide = createGuideModal();
-const modal = createInstalasiModal({
+const interior = createInteriorViewer({
+  onHoverInst: (inst) => explorer.point(inst?.id ?? null),
+  onSelectInst: (inst) => explorer.enterInst(inst),
+});
+const modal = createInstalasiModal(interior, {
   onToggle: (open) => explorer.setInert(open),
   onLeave: (inst) => explorer.leaveInst(inst),
 });
-const explorer = createFloorExplorer({
+const explorer = createFloorExplorer(interior, {
   onSelectInst: modal.open,
   onEnter: (floor) => {
     hero.classList.add('is-entered');

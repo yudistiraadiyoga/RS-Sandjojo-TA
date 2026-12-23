@@ -113,6 +113,11 @@
           <span class="plan-crumb-elev" id="poElev"></span>
         </div>
 
+        <div class="view-switch" id="poViews" role="group" aria-label="Tampilan lantai">
+          <button type="button" class="view-switch-btn" data-po-view="model">Model 3D Lantai</button>
+          <button type="button" class="view-switch-btn" data-po-view="cad">Denah CAD 2D</button>
+        </div>
+
         <div class="plan-topbar-actions">
           <button type="button" class="po-step-btn" id="btnPrevFloor" title="Lantai di bawahnya"><svg class="icon" aria-hidden="true"><use href="#i-down" /></svg>Lantai bawah</button>
           <button type="button" class="po-step-btn" id="btnNextFloor" title="Lantai di atasnya"><svg class="icon" aria-hidden="true"><use href="#i-up" /></svg>Lantai atas</button>
@@ -123,6 +128,10 @@
       <div class="plan-body">
         <div class="plan-stage">
           <div id="planCanvas" class="plan-canvas"></div>
+          <div id="floorModel" class="floor-model">
+            <p class="floor-model-note">Tata ruang, alat, dan tempat tidur mengikuti gambar kerja. Warna, cahaya, dan aktivitas orang bersifat indikatif.</p>
+            <button type="button" class="cad-btn floor-model-reset" id="btnResetModel">Reset sudut pandang</button>
+          </div>
         </div>
 
         <aside class="plan-sidebar">
@@ -162,12 +171,13 @@
       <div class="im-grid">
         <div class="im-media">
           <div class="im-view-tabs" role="group" aria-label="Tampilan gambar instalasi">
-            <button type="button" class="im-view-tab active" data-im-view="split">Denah dan render</button>
-            <button type="button" class="im-view-tab" data-im-view="plan">Denah saja</button>
-            <button type="button" class="im-view-tab" data-im-view="render">Render saja</button>
+            <button type="button" class="im-view-tab" data-im-view="model">3D Ruangan</button>
+            <button type="button" class="im-view-tab" data-im-view="plan">Denah Section 2D</button>
+            <button type="button" class="im-view-tab" data-im-view="render">Hasil Render</button>
           </div>
 
-          <div class="im-visual-stack view-split" id="imVisualStack">
+          <div class="im-visual-stack" id="imVisualStack">
+            <div class="im-model-frame" id="imModelFrame"></div>
             <div class="im-section-frame" id="imSectionFrame"></div>
             <div class="im-render-frame" id="imRenderFrame"></div>
           </div>

@@ -45,6 +45,9 @@ export const buildings = [
   { id: 'parking', label: 'Parkir', name: 'Gedung Parkir', camera: 'parking' },
 ];
 
+// Lantai yang punya model potongan di public/interior/. Lantai lain langsung menampilkan denah.
+export const interiorFloors = ['GF', 'L2'];
+
 export const drawing = {
   source: '61200528_GAMBAR KERJA.pdf',
   // Ukuran piksel lembar denah; semua lembar harus sama.

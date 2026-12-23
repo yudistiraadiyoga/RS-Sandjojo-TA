@@ -7,7 +7,7 @@
  */
 
 import * as THREE from 'three';
-import { fineShadow } from './shadows.js';
+import { fineShadow, shadowTurn } from './shadows.js';
 import {
   asphaltTexture, concreteTexture, deckTexture, grassTexture, houseTexture, lampPoolTexture, lampRowTexture,
   leafTexture, louvreTexture, pavingTexture, textureLayers, timberTexture,
@@ -328,6 +328,7 @@ function build(material, name, ...patches) {
   material.forceSinglePass = true;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uFineShadow = fineShadow;
+    shader.uniforms.uShadowTurn = shadowTurn;
     patches.forEach((p) => p(shader));
   };
   material.customProgramCacheKey = () => name;
@@ -413,5 +414,5 @@ export function createMaterials(reflections) {
       );
     });
 
-  return { building, site, sign, keep, ground, opacities: opacities.value };
+  return { building, site, sign, keep, ground, textures: [layers.texture, leafMap], opacities: opacities.value };
 }

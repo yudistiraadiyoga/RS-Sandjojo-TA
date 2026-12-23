@@ -52,6 +52,14 @@ config.buildings.forEach((b) => expect(presetIds.includes(b.camera), `Gedung ${b
   expect(floorIds.includes(id), `Lantai "${id}" dirujuk, tetapi tidak ada di data`)
 );
 
+for (const id of config.interiorFloors) {
+  expect(floorIds.includes(id), `interiorFloors: lantai "${id}" tidak ada di data`);
+  const name = id.toLowerCase();
+  [`${name}.glb`, `${name}.json`, `${name}_floor.webp`, `${name}_wall.webp`].forEach((file) =>
+    expect(inPublic(`/interior/${file}`), `Lantai ${id}: berkas public/interior/${file} tidak ditemukan`)
+  );
+}
+
 if (inPublic(config.model.url)) {
   const nodes = readNodeNames(config.model.url);
   [...FLOORS.map((f) => f.meshName), ...config.model.undergroundNodes, config.model.siteNode].forEach((name) =>

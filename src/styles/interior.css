@@ -1,0 +1,116 @@
+/* 3D cutaway of a floor, in the floor view and in the detail of an Instalasi */
+.view-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.view-switch-btn {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(244, 246, 247, 0.78);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 10px 16px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.view-switch-btn:hover:not(:disabled):not(.active) { color: #fff; }
+.view-switch-btn.active { background: #f6f4ee; color: var(--navy-deep); }
+.view-switch-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.floor-model,
+.plan-stage > .plan-canvas {
+  transition: opacity 0.32s ease-in-out, visibility 0.32s;
+}
+.floor-model {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #e9e6df;
+  opacity: 0;
+  visibility: hidden;
+}
+/* Inherited, not "visible": a visible child of the closed overlay would still catch clicks. */
+.plan-stage.is-model .floor-model { opacity: 1; visibility: inherit; }
+.plan-stage.is-model > .plan-canvas { opacity: 0; visibility: hidden; }
+
+.floor-model-note {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  max-width: 46ch;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a5561;
+  pointer-events: none;
+}
+.floor-model .floor-model-reset {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  color: var(--navy-deep);
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.interior,
+.interior > canvas,
+.interior-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.interior > canvas:not(.interior-still) {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.interior > canvas:not(.interior-still):active { cursor: grabbing; }
+.interior-still { pointer-events: none; }
+.floor-model > .interior-still { z-index: 1; }
+
+.interior-status {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: #4a5561;
+  pointer-events: none;
+}
+
+.interior-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.interior.is-room .interior-labels { opacity: 0; visibility: hidden; }
+.interior-num {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: var(--navy-deep);
+  color: #fff;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  pointer-events: auto;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.interior-num:hover,
+.interior-num.active { background: var(--gold); color: var(--navy-deep); }
+
+@media (max-width: 900px) {
+  .plan-topbar { flex-wrap: wrap; }
+  .floor-model-note { display: none; }
+}

@@ -1,7 +1,7 @@
 /**
  * 3D landing scene: loads the .glb model, highlights one floor at a time, ghosts the floors
  * above ground in X-ray mode, and reports hover and click through callbacks. The scene is drawn
- * again only when the camera or a ghost moves; a highlight is tinted over the finished picture.
+ * again only when the camera moves or X-ray switches; a highlight is tinted over the finished picture.
  * Traffic and people are drawn over it in every frame. Opening a floor flies the camera to it.
  * It knows nothing about the project: model, node names, site layout and cameras come from the options.
  * Materials, sky, planting and site geometry live in src/three.
@@ -12,7 +12,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PICK_LAYER, createBuilding } from '../three/building.js';
 import { CameraTravel } from '../three/cameraTravel.js';
-import { Compositor } from '../three/compositor.js';
+import { CHANGE_SECONDS, Compositor } from '../three/compositor.js';
 import { createEnvironment } from '../three/environment.js';
 import { LIVE_LAYER, createLivingSite } from '../three/livingSite.js';
 import { MAX_FLOORS, createMaterials } from '../three/materials.js';
@@ -30,14 +30,16 @@ const FOG_DENSITY = 0.0013;
 
 // Milliseconds a moving frame may take, which leaves room for the browser at 60 frames a second.
 const FRAME_BUDGET = 13;
-const SLOW_FRAME = 1 / 50;
-const SAMPLE_FRAMES = 30;
 // Seconds without movement before the view is redrawn in full quality.
 const SETTLE = 0.09;
 // Seconds between two passes that smooth the picture further once it is at rest.
 const REFINE_EVERY = 0.4;
 // Seconds the pointer may be off the building before the highlight lets go.
 const HOVER_GRACE = 0.09;
+// Seconds a floor below ground has to stay pointed at before the building turns see-through, or
+// must be left before it turns solid. In the model itself the basement is only a narrow strip.
+const XRAY_INTENT = 0.12;
+const XRAY_INTENT_IN_MODEL = 0.26;
 
 // Seconds of the flight into a floor and back out, and the share of the way in at which the plan
 // may start to appear, so that it fades in while the camera is still moving.
@@ -81,8 +83,10 @@ export class BuildingScene3D {
     this.onLoaded = onLoaded;
     this.onError = onError;
 
-    this.floors = new Map(); // meshName -> { targets, index, opacity, dim, glow }
-    this.siteOpacity = 1;
+    this.floors = new Map(); // meshName -> { targets, box, index, dim, glow }
+    this.seeThrough = false; // how the building is drawn now, as opposed to how it should be
+    this.intentFor = 0;
+    this.liveOpacity = 1;
 
     this.hoveredMesh = null;
     this.externalHover = false;
@@ -99,7 +103,6 @@ export class BuildingScene3D {
     this.sceneDirty = true; // the scene itself has to be drawn again
     this.composeDirty = true; // only the picture on the canvas has to be put together again
     this.fading = false;
-    this.shadowDirty = false;
 
     this.userMoved = false;
     this.pointerDownPos = { x: 0, y: 0 };
@@ -108,7 +111,6 @@ export class BuildingScene3D {
     this.lastTime = 0;
     this.restFor = 0;
     this.resting = false;
-    this.slow = { frames: 0, time: 0 };
 
     this._initScene();
     this._initLights();
@@ -232,7 +234,7 @@ export class BuildingScene3D {
   /** Compiles and times everything while the loading screen still covers the canvas. */
   async _prepare() {
     const { renderer, scene, camera } = this;
-    this.compositor = new Compositor(renderer, scene, camera, MAX_FLOORS + 1);
+    this.compositor = new Compositor(renderer, scene, camera, MAX_FLOORS + 1, this.materials.textures);
     this._resize();
     this.travel.jump(this._presetView());
     // The browser compiles shaders side by side this way, instead of one after the other.
@@ -248,10 +250,11 @@ export class BuildingScene3D {
     }
     await Promise.all(jobs);
     this.renderer.shadowMap.needsUpdate = true;
-    this.building.showGhosts(true);
     this.compositor.highlighting = true;
-    this._drawMotion();
-    this.building.showGhosts(false);
+    [true, false].forEach((on) => {
+      this._setSeeThrough(on);
+      this._drawMotion();
+    });
     this.compositor.calibrate(FRAME_BUDGET, () => this._present(0));
     this.compositor.highlighting = false;
     this.living?.step(0);
@@ -285,7 +288,6 @@ export class BuildingScene3D {
     this.environment = createEnvironment(this.siteLayout, this.materials, standing);
     node.add(this.environment.group);
     this.living = createLivingSite(this.siteLayout, this.camera);
-    this._setSiteOpacity(1);
     this.scene.add(this.living.group);
   }
 
@@ -298,7 +300,7 @@ export class BuildingScene3D {
       mesh.userData.floorMeshName = node.name;
     });
     const box = new THREE.Box3().setFromObject(node);
-    this.floors.set(node.name, { targets, box, index: this.floors.size, opacity: 1, dim: 0, glow: 0 });
+    this.floors.set(node.name, { targets, box, index: this.floors.size, dim: 0, glow: 0 });
   }
 
   _bindEvents() {
@@ -329,6 +331,14 @@ export class BuildingScene3D {
     this.canvas.addEventListener('pointerleave', () => {
       this.pointerEvent = null;
       if (!this.externalHover) this._setHovered(null);
+    });
+
+    // No pointer event says that the visitor went to another window.
+    window.addEventListener('blur', () => {
+      this.pointerEvent = null;
+      if (this.entered) return;
+      this.externalHover = false;
+      this._setHovered(null);
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -455,59 +465,75 @@ export class BuildingScene3D {
     if (this.offFor > HOVER_GRACE) this._setHovered(null);
   }
 
-  /** Eases every floor toward its highlight, dim and ghost state, or puts it there at once. */
+  /** Eases every floor toward its highlight and dim state, or puts it there at once. */
   _stepFade(dt, { snap = reducedMotion.matches } = {}) {
-    const quick = snap ? 1 : 1 - Math.exp(-13 * dt);
-    const slow = snap ? 1 : 1 - Math.exp(-7.5 * dt);
+    const share = snap ? 1 : 1 - Math.exp(-13 * dt);
     const hovered = this.hoveredMesh;
-    const xray = this.xrayActive || this.underground.has(hovered);
     let settled = true;
-    const ease = (from, to, k) => {
-      if (k === 1 || Math.abs(to - from) < 0.008) return to;
+    const ease = (from, to) => {
+      if (share === 1 || Math.abs(to - from) < 0.008) return to;
       settled = false;
-      return from + (to - from) * k;
+      return from + (to - from) * share;
     };
-
     let lit = false;
     this.floors.forEach((floor, name) => {
       const active = name === hovered;
-      floor.dim = ease(floor.dim, hovered && !active ? DIM : 0, quick);
-      floor.glow = ease(floor.glow, active ? (this.entered ? ENTERED_GLOW : 1) : 0, quick);
-      const before = floor.opacity;
-      floor.opacity = ease(before, xray && !active && !this.underground.has(name) ? GHOST_OPACITY : 1, slow);
-      if (floor.opacity !== before) {
-        this.building.setOpacity(floor.index, floor.opacity);
-        this.shadowDirty = true;
-        this.sceneDirty = true;
-      }
+      floor.dim = ease(floor.dim, hovered && !active ? DIM : 0);
+      floor.glow = ease(floor.glow, active ? (this.entered ? ENTERED_GLOW : 1) : 0);
       this.compositor.states[floor.index + 1].set(floor.dim, floor.glow, 0);
       lit ||= floor.dim + floor.glow > 0;
     });
     this.compositor.highlighting = lit;
     this.composeDirty = true;
-
-    const before = this.siteOpacity;
-    this.siteOpacity = ease(before, xray ? SITE_GHOST_OPACITY : 1, slow);
-    if (this.siteOpacity !== before) {
-      this._setSiteOpacity(this.siteOpacity);
-      this.shadowDirty = true;
-      this.sceneDirty = true;
-    }
     this.fading = !settled;
-    // The building throws its shadow again as soon as it is whole, not only when the view rests.
-    if (settled && !xray) this._refreshShadows();
   }
 
-  _setSiteOpacity(value) {
-    this.environment?.setOpacity(value);
-    this.living?.setOpacity(value);
+  /** Whether the building should be see-through for what is pointed at or chosen now. */
+  get wantsXray() {
+    return this.xrayActive || this.underground.has(this.hoveredMesh);
   }
 
-  _refreshShadows() {
-    if (!this.shadowDirty) return;
+  /** Follows `wantsXray` once it has held for a moment, so a passing pointer changes nothing. */
+  _trackXray(dt) {
+    if (this.wantsXray === this.seeThrough) {
+      this.intentFor = 0;
+      return;
+    }
+    this.intentFor += dt;
+    const chosen = this.xrayActive || this.entered || this.muted;
+    const patience = this.externalHover || this.seeThrough ? XRAY_INTENT : XRAY_INTENT_IN_MODEL;
+    if (chosen || this.intentFor >= patience) this._changeXray();
+  }
+
+  /**
+   * Goes from the solid to the see-through building or back in one step, while the finished picture
+   * of before fades out over it. No storey is ever drawn half there, so none can stay that way.
+   */
+  _changeXray({ fade = !reducedMotion.matches } = {}) {
+    if (fade) this.compositor.hold(CHANGE_SECONDS);
+    this.intentFor = 0;
+    this._setSeeThrough(this.wantsXray);
+  }
+
+  _setSeeThrough(on) {
+    this.seeThrough = on;
+    this.floors.forEach(({ index }, name) => {
+      this.building.setOpacity(index, on && !this.underground.has(name) ? GHOST_OPACITY : 1);
+    });
+    this.environment?.setOpacity(on ? SITE_GHOST_OPACITY : 1);
     this.renderer.shadowMap.needsUpdate = true;
-    this.shadowDirty = false;
+    this.compositor.history = null;
     this.sceneDirty = true;
+  }
+
+  /** Traffic and people are drawn anew in every frame, so they fade by themselves. */
+  _fadeLiving(dt) {
+    const goal = this.seeThrough ? SITE_GHOST_OPACITY : 1;
+    if (!this.living || this.liveOpacity === goal) return;
+    const step = reducedMotion.matches ? 1 : dt / CHANGE_SECONDS;
+    this.liveOpacity = goal > this.liveOpacity ? Math.min(goal, this.liveOpacity + step) : Math.max(goal, this.liveOpacity - step);
+    this.living.setOpacity(this.liveOpacity);
+    this.composeDirty = true;
   }
 
   setCameraPreset(id) {
@@ -562,6 +588,7 @@ export class BuildingScene3D {
       this.travel.jump(this._closeUpOf(name, this.returnView.pos));
       this._setHovered(name);
       this._stepFade(0, { snap: true });
+      if (this.wantsXray !== this.seeThrough) this._changeXray({ fade: false });
     }
     this.entered = null;
     this.onApproach = null;
@@ -575,6 +602,7 @@ export class BuildingScene3D {
     else {
       this.travel.jump(this.returnView);
       this._stepFade(0, { snap: true });
+      if (this.wantsXray !== this.seeThrough) this._changeXray({ fade: false });
     }
     this.sceneDirty = true;
   }
@@ -583,19 +611,6 @@ export class BuildingScene3D {
   setPaused(paused) {
     this.paused = paused;
     if (!paused) this.composeDirty = true;
-  }
-
-  /** Steps the motion resolution down when frames stay slow, for example on battery power. */
-  _watchSpeed(elapsed) {
-    const { slow } = this;
-    // A single long frame is a stall elsewhere and says nothing about the GPU.
-    if (elapsed > 0.15) return;
-    slow.frames += 1;
-    slow.time += elapsed;
-    if (slow.frames < SAMPLE_FRAMES) return;
-    if (slow.time / slow.frames > SLOW_FRAME) this.compositor.stepDown();
-    slow.frames = 0;
-    slow.time = 0;
   }
 
   _cameraMoved() {
@@ -609,9 +624,8 @@ export class BuildingScene3D {
   }
 
   _animate(time) {
-    const elapsed = (time - this.lastTime) / 1000;
     // After a stall the movement continues where it was instead of jumping ahead.
-    const dt = Math.min(elapsed, 1 / 30);
+    const dt = Math.min((time - this.lastTime) / 1000, 1 / 30);
     this.lastTime = time;
     if (this.paused || !this.ready) return;
 
@@ -626,21 +640,20 @@ export class BuildingScene3D {
       this.onApproach = null;
     }
     if (this.fading) this._stepFade(dt);
+    this._trackXray(dt);
+    this._fadeLiving(dt);
 
     const { compositor } = this;
     if (this._cameraMoved() || this.sceneDirty) {
-      if (!this.resting) this._watchSpeed(elapsed);
       this.sceneDirty = false;
       this.resting = false;
       this.restFor = 0;
       this._drawMotion();
       this.composeDirty = true;
-    } else if (!this.resting && !this.entered) {
+    } else if (!this.resting && !this.entered && !compositor.blending) {
       this.restFor += dt;
       if (this.restFor >= SETTLE) {
         this.resting = true;
-        this._refreshShadows();
-        this.sceneDirty = false;
         compositor.drawStill({ fade: !reducedMotion.matches });
         this.restFor = 0;
         this.composeDirty = true;

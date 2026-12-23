@@ -1,0 +1,434 @@
+/**
+ * The 3D cutaway of one floor, with orbit and zoom. There is one viewer and one canvas for the whole
+ * site: it moves from the floor view into the detail of an Instalasi and back.
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { interiorFloors } from '../config/projectConfig.js';
+import { onPoint, prefersReducedMotion } from '../utils/dom.js';
+
+const BACKDROP = 0xe9e6df;
+const FOV = 34;
+const MAX_PIXEL_RATIO = 2;
+const MAX_FLOORS = 2; // floors kept on the graphics card
+const RISE_MS = 1100; // from the view of the plan to the oblique view
+const ENTER_MS = 440;
+const LEAVE_MS = 520;
+const APPROACH = 0.7;
+const CLICK_SLOP = 5;
+const TINT = 0.34;
+const ROOM_TURNS = [0.42, 1.2, -0.42, -1.2];
+
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+const UP = new THREE.Vector3(0, 1, 0);
+
+export const hasInterior = (floor) => Boolean(floor) && interiorFloors.includes(floor.id);
+
+export function createInteriorViewer({ onHoverInst, onSelectInst }) {
+  const root = document.createElement('div');
+  root.className = 'interior';
+  root.innerHTML = '<p class="interior-status" role="status"></p>';
+  const status = root.firstElementChild;
+  const labels = document.createElement('div');
+  labels.className = 'interior-labels';
+  root.append(labels);
+
+  let renderer = null;
+  let controls = null;
+  let model = null; // the floor on show
+  let floor = null;
+  let section = null; // the Instalasi on show, or null for the whole floor
+  let zones = [];
+  let active = null;
+  let move = null; // a timed camera move
+  let running = false;
+  let frameId = 0;
+  let last = 0;
+  let clock = 0;
+  let ticket = 0;
+  let home = null; // the view to go back to from an Instalasi
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 600);
+  const cache = new Map();
+  const ray = new THREE.Raycaster();
+  const ground = new THREE.Plane(UP, 0);
+  const hit = new THREE.Vector3();
+  const from = { position: new THREE.Vector3(), target: new THREE.Vector3() };
+
+  function start() {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1;
+    renderer.setClearColor(BACKDROP);
+    root.prepend(renderer.domElement);
+    renderer.domElement.setAttribute('aria-label', 'Model 3D lantai. Geser untuk memutar, gulir untuk memperbesar.');
+    scene.add(new THREE.HemisphereLight(0xf4f8ff, 0xcfc4b2, 2.1));
+    const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
+    sun.position.set(-20, 60, 30);
+    scene.add(sun);
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.09;
+    controls.zoomToCursor = true;
+    controls.maxPolarAngle = 1.36;
+    controls.screenSpacePanning = false;
+    controls.addEventListener('start', () => dropMove({ settle: true }));
+    watchPointer(renderer.domElement);
+    new ResizeObserver(resize).observe(root);
+  }
+
+  function resize() {
+    const w = root.clientWidth;
+    const h = root.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (running) draw();
+  }
+
+  // --- Views
+  /** Camera at `tilt` from straight above and `turn` round the building, as near as these points of the floor allow. */
+  function framed(points, tilt, turn, margin) {
+    const middle = new THREE.Box2().setFromPoints(points).getCenter(new THREE.Vector2());
+    const target = new THREE.Vector3(middle.x, 1, middle.y);
+    const back = new THREE.Vector3(Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), Math.sin(tilt) * Math.cos(turn));
+    const right = new THREE.Vector3().crossVectors(tilt < 0.01 ? new THREE.Vector3(0, 0, -1).applyAxisAngle(UP, turn) : UP, back);
+    if (tilt < 0.01) right.negate();
+    right.normalize();
+    const above = new THREE.Vector3().crossVectors(back, right);
+    const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / margin;
+    const corners = points.flatMap(({ x, y: z }) => [0, 2.6].map((y) => new THREE.Vector3(x, y, z).sub(target)));
+    // The far side looks smaller than the near one, so the middle of the picture is found in steps.
+    const shift = new THREE.Vector3();
+    const reachOf = () =>
+      Math.max(...corners.map((c) => {
+        const p = c.clone().sub(shift);
+        return p.dot(back) + Math.max(Math.abs(p.dot(above)) / half, Math.abs(p.dot(right)) / half / camera.aspect);
+      }));
+    for (let pass = 0; pass < 5; pass += 1) {
+      const far = reachOf();
+      const moved = corners.map((c) => c.clone().sub(shift));
+      [above, right].forEach((axis) => {
+        const seen = moved.map((p) => p.dot(axis) / (far - p.dot(back)));
+        shift.addScaledVector(axis, ((Math.max(...seen) + Math.min(...seen)) / 2) * far);
+      });
+    }
+    const distance = reachOf();
+    // The orbit turns round a point on the floor.
+    const position = target.clone().add(shift).addScaledVector(back, distance);
+    const reach = (position.y - 1) / back.y;
+    return { position, target: position.clone().addScaledVector(back, -reach), distance };
+  }
+  // Nearly straight down, as the camera has no "up" when it looks along the vertical.
+  const planView = () => framed(outline(), 0.004, 0, 1.12);
+  const floorView = () => framed(outline(), 0.8, 0.42, 1.04);
+  // Long rooms are seen from their long side, whichever brings the camera nearest.
+  const roomView = (inst) => ROOM_TURNS.map((turn) => framed(pointsOf(inst), 0.74, turn, 1.06)).reduce((a, b) => (b.distance < a.distance * 0.92 ? b : a));
+
+  const toFloor = ([x, y]) => new THREE.Vector2(x, -y);
+  const outline = () => [model.data.outline, ...Object.values(model.data.sections).flat()].flat().map(toFloor);
+  const pointsOf = (inst) => model.data.sections[inst.id]?.flat().map(toFloor) ?? outline();
+
+  /** Ends a move early, for whoever waits on it as well. `settle` finishes its fade at once. */
+  function dropMove({ settle = false } = {}) {
+    if (!move) return;
+    const { focus, resolve } = move;
+    move = null;
+    if (settle && model) model.uniforms.uFocus.value = focus[1];
+    resolve();
+  }
+
+  function setView({ position, target }) {
+    dropMove();
+    camera.position.copy(position);
+    controls.target.copy(target);
+    camera.lookAt(target);
+  }
+
+  /** @returns {Promise<void>} resolves shortly before arrival */
+  function flyTo(view, ms, focus) {
+    if (prefersReducedMotion() || !running) {
+      setView(view);
+      model.uniforms.uFocus.value = focus;
+      if (running) draw();
+      return Promise.resolve();
+    }
+    dropMove();
+    from.position.copy(camera.position).sub(controls.target);
+    from.target.copy(controls.target);
+    const a = new THREE.Spherical().setFromVector3(from.position);
+    const b = new THREE.Spherical().setFromVector3(view.position.clone().sub(view.target));
+    // The short way round
+    b.theta = a.theta + THREE.MathUtils.euclideanModulo(b.theta - a.theta + Math.PI, 2 * Math.PI) - Math.PI;
+    return new Promise((resolve) => {
+      move = { a, b, start: from.target.clone(), end: view.target, ms, t: 0, focus: [model.uniforms.uFocus.value, focus], resolve };
+    });
+  }
+
+  function stepMove(dt) {
+    move.t = Math.min(1, move.t + (dt * 1000) / move.ms);
+    const k = easeInOutCubic(move.t);
+    const { a, b } = move;
+    // Distance changes by ratio, so near and far feel equally fast.
+    const at = new THREE.Spherical(a.radius * (b.radius / a.radius) ** k, a.phi + (b.phi - a.phi) * k, a.theta + (b.theta - a.theta) * k);
+    controls.target.lerpVectors(move.start, move.end, k);
+    camera.position.setFromSpherical(at).add(controls.target);
+    camera.lookAt(controls.target);
+    model.uniforms.uFocus.value = move.focus[0] + (move.focus[1] - move.focus[0]) * k;
+    if (move.t >= APPROACH) move.resolve();
+    if (move.t >= 1) move = null;
+  }
+
+  // --- Drawing
+  function tick(now) {
+    frameId = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!model) return;
+    if (move) stepMove(dt);
+    else controls.update();
+    if (!prefersReducedMotion()) {
+      clock += dt;
+      model.update(clock);
+    }
+    zones.forEach((z) => {
+      const goal = !section && z.inst.id === active ? TINT : 0;
+      z.mesh.material.opacity += (goal - z.mesh.material.opacity) * (1 - Math.exp(-dt / 0.07));
+      z.mesh.visible = z.mesh.material.opacity > 0.004;
+    });
+    draw();
+  }
+
+  function draw() {
+    if (!model) return;
+    controls.target.y = Math.max(0, controls.target.y);
+    renderer.render(scene, camera);
+    placeLabels();
+  }
+
+  function placeLabels() {
+    const w = root.clientWidth;
+    const h = root.clientHeight;
+    zones.forEach(({ label, spot }) => {
+      hit.copy(spot).project(camera);
+      label.style.transform = `translate(${((hit.x + 1) / 2) * w}px, ${((1 - hit.y) / 2) * h}px) translate(-50%, -50%)`;
+    });
+  }
+
+  function run(on) {
+    if (running === on) return;
+    running = on;
+    cancelAnimationFrame(frameId);
+    if (!on) return;
+    last = performance.now();
+    frameId = requestAnimationFrame(tick);
+  }
+
+  // --- Instalasi under the pointer
+  function buildZones() {
+    zones.forEach(({ mesh }) => {
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    });
+    labels.replaceChildren();
+    zones = floor.installations
+      .filter((inst) => model.data.sections[inst.id])
+      .map((inst) => {
+        const rings = model.data.sections[inst.id];
+        const shapes = rings.map((ring) => new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x, y))));
+        const material = new THREE.MeshBasicMaterial({ color: inst.color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+        const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), material);
+        mesh.position.y = 2.68;
+        mesh.renderOrder = 3;
+        scene.add(mesh);
+        const middle = new THREE.Box2().setFromPoints(pointsOf(inst)).getCenter(new THREE.Vector2());
+        const label = document.createElement('button');
+        label.type = 'button';
+        label.className = 'interior-num';
+        label.textContent = inst.num;
+        label.title = inst.name;
+        label.setAttribute('aria-label', `Buka detail ${inst.name}`);
+        label.addEventListener('click', () => onSelectInst(inst));
+        onPoint(label, (on) => onHoverInst(on ? inst : null));
+        labels.append(label);
+        return { inst, rings, mesh, label, spot: new THREE.Vector3(middle.x, 3.2, middle.y) };
+      });
+  }
+
+  function instAt(e) {
+    const box = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), camera);
+    if (!ray.ray.intersectPlane(ground, hit)) return null;
+    const x = hit.x;
+    const y = -hit.z;
+    const inside = (ring) =>
+      ring.reduce((odd, [ax, ay], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length];
+        return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
+      }, false);
+    return zones.find((z) => z.rings.some(inside))?.inst ?? null;
+  }
+
+  function watchPointer(canvas) {
+    let down = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      down = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (section || !model || e.buttons) return;
+      const inst = instAt(e);
+      canvas.style.cursor = inst ? 'pointer' : '';
+      if ((inst?.id ?? null) !== active) onHoverInst(inst);
+    });
+    canvas.addEventListener('pointerleave', () => {
+      if (!section && active) onHoverInst(null);
+    });
+    canvas.addEventListener('click', (e) => {
+      if (section || !model || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP) return;
+      const inst = instAt(e);
+      if (inst) onSelectInst(inst);
+    });
+  }
+
+  // --- Floors
+  function load(target) {
+    if (!cache.has(target.id)) {
+      const loading = import('../three/interior/floorModel.js').then(({ loadFloorModel }) =>
+        loadFloorModel(target.id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8 })
+      );
+      loading.catch(() => cache.delete(target.id));
+      cache.set(target.id, loading);
+      // The floor seen longest ago leaves the graphics card.
+      if (cache.size > MAX_FLOORS) {
+        const oldest = [...cache.keys()].find((id) => id !== target.id && id !== floor?.id);
+        if (oldest) {
+          cache.get(oldest).then((m) => m.dispose());
+          cache.delete(oldest);
+        }
+      }
+    }
+    return cache.get(target.id);
+  }
+
+  /** Puts a floor on show. `rise` starts from the view of the plan and lifts the camera out of it. */
+  async function show(target, { rise = false } = {}) {
+    if (!renderer) start();
+    dropMove();
+    ticket += 1;
+    const mine = ticket;
+    if (floor !== target) {
+      if (model) scene.remove(model.group);
+      model = null;
+      zones.forEach(({ mesh }) => scene.remove(mesh));
+      zones = [];
+      labels.replaceChildren();
+      renderer.clear();
+    }
+    floor = target;
+    section = null;
+    active = null;
+    root.classList.remove('is-room');
+    status.textContent = model ? '' : 'Memuat model lantai';
+    let next;
+    try {
+      next = await load(target);
+    } catch {
+      if (mine === ticket) status.textContent = 'Model lantai gagal dimuat. Denah CAD tetap bisa dibuka.';
+      return false;
+    }
+    if (mine !== ticket) return false;
+    status.textContent = '';
+    if (model !== next) {
+      model = next;
+      scene.add(model.group);
+      buildZones();
+    }
+    model.uniforms.uFocus.value = 0;
+    const { x, y } = model.box.getSize(new THREE.Vector2());
+    controls.minDistance = 5;
+    controls.maxDistance = Math.max(x, y) * 2.6;
+    resize();
+    setView(rise ? planView() : floorView());
+    // Shaders are compiled and textures sent before the first visible frame.
+    await renderer.compileAsync(scene, camera);
+    draw();
+    return mine === ticket;
+  }
+
+  /** Runs `change` behind a still of the last picture, which then fades out. */
+  async function swap(change) {
+    if (!model || !root.isConnected) return change();
+    root.querySelectorAll('.interior-still').forEach((el) => el.remove());
+    const cover = still();
+    root.append(cover);
+    const result = await change();
+    if (!prefersReducedMotion()) {
+      await cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-in-out' }).finished.catch(() => {});
+    }
+    cover.remove();
+    return result;
+  }
+
+  /** A still of the canvas, to stand in for it while it is on show elsewhere. */
+  function still() {
+    const { domElement } = renderer;
+    const copy = document.createElement('canvas');
+    copy.width = domElement.width;
+    copy.height = domElement.height;
+    copy.className = 'interior-still';
+    draw();
+    copy.getContext('2d').drawImage(domElement, 0, 0);
+    return copy;
+  }
+
+  /** Shows an Instalasi straight away, without the way there. */
+  function placeSection(inst) {
+    section = inst;
+    root.classList.add('is-room');
+    model.maskSection(inst.id);
+    resize();
+    setView(roomView(inst));
+    model.uniforms.uFocus.value = 1;
+    draw();
+  }
+
+  return {
+    root,
+    show: (target, options) => (floor && floor !== target ? swap(() => show(target, options)) : show(target, options)),
+    still,
+    placeSection,
+    stepSection: (inst) => swap(() => placeSection(inst)),
+    run,
+    /** The first look at a floor: the camera comes to rest from a little further away. */
+    arrive() {
+      const view = floorView();
+      setView({ target: view.target, position: view.position.clone().sub(view.target).multiplyScalar(1.28).add(view.target) });
+      return flyTo(view, RISE_MS, 0);
+    },
+    rise: () => flyTo(floorView(), RISE_MS, 0),
+    lower: () => flyTo(planView(), LEAVE_MS, 0),
+    reset: () => flyTo(section ? roomView(section) : floorView(), LEAVE_MS, section ? 1 : 0),
+    isReady: (target) => Boolean(model) && floor === target,
+    setActive(id) {
+      active = id;
+      zones.forEach(({ inst, label }) => label.classList.toggle('active', inst.id === id));
+    },
+    /** Moves in on an Instalasi while the rest of the floor sinks and fades. */
+    enter(inst) {
+      home = { position: camera.position.clone(), target: controls.target.clone() };
+      section = inst;
+      root.classList.add('is-room');
+      model.maskSection(inst.id);
+      return flyTo(roomView(inst), ENTER_MS, 1);
+    },
+    leave() {
+      section = null;
+      root.classList.remove('is-room');
+      return flyTo(home ?? floorView(), LEAVE_MS, 0);
+    },
+  };
+}

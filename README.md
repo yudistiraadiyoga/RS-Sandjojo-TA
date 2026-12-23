@@ -31,6 +31,8 @@ public/
   models/   model 3D (.glb)
   denah/    lembar denah CAD (.png)
   renders/  hasil render instalasi
+  interior/ model potongan lantai dan ruang (.glb), peta cahaya (.webp), dan letak perabot serta orang (.json)
+  draco/    pembaca kompresi untuk isi interior/
 scripts/
   checkData.js        pemeriksaan untuk npm run check
 src/
@@ -69,6 +71,15 @@ src/
 3. Bila batas ruang bergeser, ubah koordinatnya di `sectionShapes.js`. Satuannya piksel pada lembar denah, sehingga posisi kursor di aplikasi gambar bisa langsung dipakai.
 
 Bila semua lembar memakai ukuran atau skala lain, ubah `drawing.sheet` dan `drawing.pxPerMetre` di `projectConfig.js`.
+
+## Model 3D lantai dan ruangan
+
+Lantai GF dan 2F punya model potongan yang bisa diputar. Lantai lain langsung menampilkan denah CAD.
+
+- Dinding, partisi, kolom, pintu, tangga, dan letak perabot dibaca dari gambar kerja DWG. Warna, cahaya, dan kegiatan orang bersifat indikatif.
+- Isi `public/interior/` dibuat di Blender dengan skrip di folder `blender-pipeline/`, di luar repo ini. Jangan menyuntingnya dengan tangan.
+- Setelah berkas lantai baru ada di `public/interior/`, tambahkan `id` lantainya ke `interiorFloors` di `src/config/projectConfig.js`, lalu jalankan `npm run check`.
+- Berkas DWG dan DXF tidak disimpan di repo.
 
 ## Memasukkan render Google Flow
 

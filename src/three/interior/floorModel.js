@@ -1,0 +1,177 @@
+/**
+ * The inside of one floor, cut at 2.6 m: walls and floors with light baked in Blender, furniture and
+ * people as instances of a shared kit. Built by the pipeline in ../blender-pipeline from the CAD plan.
+ */
+import * as THREE from 'three';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createWalkers } from './walkers.js';
+
+const BASE = '/interior/';
+// The light maps hold half of the baked value, and a basic material divides light by pi.
+const LIGHT_SCALE = 2 * Math.PI;
+const MASK_SIZE = 512;
+
+const draco = new DRACOLoader().setDecoderPath('/draco/');
+const gltf = new GLTFLoader().setDRACOLoader(draco);
+const textures = new THREE.TextureLoader();
+let kitPromise = null;
+
+function loadKit() {
+  kitPromise ??= gltf.loadAsync(`${BASE}kit.glb`).then(({ scene }) => {
+    const parts = new Map();
+    scene.traverse((o) => o.isMesh && parts.set(o.name, o.geometry));
+    return parts;
+  });
+  // A failed download may be tried again with the next floor.
+  kitPromise.catch(() => (kitPromise = null));
+  return kitPromise;
+}
+
+const MASK_GLSL = `
+#define WALL_TOP 2.7
+#define WALL_LOW .28
+uniform sampler2D uMask; uniform vec4 uMaskBox; uniform float uFocus;
+float outside(vec2 p) { return smoothstep(.62, .38, texture2D(uMask, (p - uMaskBox.xy) / uMaskBox.zw).r) * uFocus; }
+`;
+
+/**
+ * Lets a room stand out: outside the mask walls are cut low, furniture shrinks, and all fades to the backdrop.
+ * All materials of a floor share the uniforms, so one value moves the whole floor.
+ */
+function focusable(material, uniforms, { instanced = false } = {}) {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${MASK_GLSL}${instanced ? 'varying float vOut;' : 'varying vec3 vSpot;'}`)
+      .replace(
+        '#include <project_vertex>',
+        instanced
+          ? `vOut = outside((instanceMatrix * vec4(0., 0., 0., 1.)).xz);
+             transformed.y *= 1. - .9 * vOut;
+             #include <project_vertex>`
+          : `vSpot = transformed;
+             #include <project_vertex>`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 uBackdrop;\n${instanced ? 'varying float vOut;' : `${MASK_GLSL}varying vec3 vSpot; float vOut;`}`)
+      .replace(
+        '#include <clipping_planes_fragment>',
+        instanced ? '' : `vOut = outside(vSpot.xz);
+          if (vSpot.y > mix(WALL_TOP, WALL_LOW, vOut)) discard;`
+      )
+      .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uBackdrop, vOut * .72);');
+  };
+  material.customProgramCacheKey = () => `focus-${instanced}-${before.toString().length}`;
+  return material;
+}
+
+function placements(rows) {
+  const at = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  const size = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  // Plan north is -z in the scene; the kit keeps its front along +x.
+  return rows.map(([x, y, z, angle, sx, sy, sz]) =>
+    new THREE.Matrix4().compose(at.set(x, z, -y), turn.setFromAxisAngle(up, THREE.MathUtils.degToRad(angle)), size.set(sx, sz, sy))
+  );
+}
+
+export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
+  const id = floorId.toLowerCase();
+  const map = async (name) => {
+    const texture = await textures.loadAsync(`${BASE}${id}_${name}.webp`);
+    texture.flipY = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.channel = 1;
+    texture.anisotropy = anisotropy;
+    return texture;
+  };
+  const [parts, { scene }, data, floorLight, wallLight] = await Promise.all([
+    loadKit(),
+    gltf.loadAsync(`${BASE}${id}.glb`),
+    fetch(`${BASE}${id}.json`).then((r) => r.json()),
+    map('floor'),
+    map('wall'),
+  ]);
+
+  const box = new THREE.Box2().setFromPoints(data.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
+  const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 4;
+  const corner = new THREE.Vector4((box.min.x + box.max.x - size) / 2, (box.min.y + box.max.y - size) / 2, size, size);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = MASK_SIZE;
+  const pen = canvas.getContext('2d');
+  const mask = new THREE.CanvasTexture(canvas);
+  mask.flipY = false;
+  mask.generateMipmaps = false;
+  mask.minFilter = THREE.LinearFilter;
+  const uniforms = { uMask: { value: mask }, uMaskBox: { value: corner }, uFocus: { value: 0 }, uBackdrop: { value: backdrop } };
+
+  const group = new THREE.Group();
+  const disposables = [mask, floorLight, wallLight];
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const { name } = o.material;
+    const old = o.material;
+    if (name === 'Glass') {
+      o.material = new THREE.MeshBasicMaterial({ color: 0x9fc4c4, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+      o.renderOrder = 2;
+    } else if (name === 'Caps') {
+      o.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    } else {
+      const isWall = name === 'Walls';
+      if (old.map) old.map.anisotropy = anisotropy;
+      o.material = new THREE.MeshBasicMaterial({
+        color: old.color, map: old.map, vertexColors: isWall, lightMap: isWall ? wallLight : floorLight, lightMapIntensity: LIGHT_SCALE,
+      });
+    }
+    focusable(o.material, uniforms);
+    o.matrixAutoUpdate = false;
+    disposables.push(o.geometry, o.material);
+    if (old.map) disposables.push(old.map);
+  });
+  group.add(scene);
+
+  const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
+  disposables.push(solid);
+  Object.entries(data.items).forEach(([kind, rows]) => {
+    const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
+    placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    disposables.push(mesh);
+  });
+
+  const standing = Object.entries(data.items).filter(([kind]) => kind.startsWith('p_')).flatMap(([, rows]) => rows);
+  const walkers = createWalkers(data.walk, standing, parts, (material) => focusable(material, uniforms, { instanced: true }));
+  group.add(walkers.group);
+  disposables.push(...walkers.disposables);
+
+  return {
+    group,
+    data,
+    box,
+    uniforms,
+    update: walkers.update,
+    /** Draws the outline of one Instalasi into the mask. The soft edge keeps its own walls standing. */
+    maskSection(sectionId) {
+      const toPx = ([x, y]) => [((x - corner.x) / size) * MASK_SIZE, ((-y - corner.y) / size) * MASK_SIZE];
+      pen.fillStyle = '#000';
+      pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
+      pen.fillStyle = pen.strokeStyle = '#fff';
+      pen.lineWidth = (0.9 / size) * MASK_SIZE;
+      pen.lineJoin = 'round';
+      (data.sections[sectionId] ?? [data.outline]).forEach((ring) => {
+        pen.beginPath();
+        ring.map(toPx).forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+        pen.closePath();
+        pen.fill();
+        pen.stroke();
+      });
+      mask.needsUpdate = true;
+    },
+    dispose: () => disposables.forEach((d) => d.dispose()),
+  };
+}
