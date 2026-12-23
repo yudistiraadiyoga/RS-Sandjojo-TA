@@ -26,7 +26,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.180 m²',
     zone: 'Utilitas atap',
     zoneColor: '#4e8999',
-    planImage: '/denah/denah_RF.png',
+    planImage: '/denah/denah_RF.webp',
     summary: 'Pelat atap Blok Barat dan Blok Timur dengan heat pump, pressure tank, dan empat ruang mesin lift.',
     description:
       'Pelat atap menerus dari Blok Barat ke Blok Timur pada elevasi +36,40 m. Heat pump, pressure tank, dan pompa berkumpul di Blok Barat. Empat ruang mesin lift berdiri di atas core masing-masing.',
@@ -108,7 +108,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.650 m²',
     zone: 'Pendidikan dan manajemen',
     zoneColor: '#e8c47c',
-    planImage: '/denah/denah_L7.png',
+    planImage: '/denah/denah_L7.webp',
     summary: 'Management Office di Blok Barat, auditorium 50 dan 25 kursi, taman, kafetaria, dan lounge.',
     description:
       'Kantor manajemen menempati Blok Barat. Di tengah lantai, taman memisahkan auditorium 25 kursi dan auditorium 50 kursi. Lounge berada di ujung Blok Timur.',
@@ -210,7 +210,7 @@ export const HOSPITAL_FLOORS = [
     area: '3.680 m²',
     zone: 'Rawat inap standar',
     zoneColor: '#d49a6a',
-    planImage: '/denah/denah_L6.png',
+    planImage: '/denah/denah_L6.webp',
     summary: 'Tiga unit rawat inap standar berisi 36, 26, dan 30 tempat tidur, dengan akses ke Roof Garden.',
     description:
       'Tiga unit rawat inap berisi 36, 26, dan 30 tempat tidur berjajar dari Blok Barat ke Blok Timur. Koridornya berhubungan dengan Roof Garden, dan nurse station tersebar di dekat kelompok kamar.',
@@ -311,7 +311,7 @@ export const HOSPITAL_FLOORS = [
     area: '3.680 m²',
     zone: 'Rawat inap, 55 tempat tidur',
     zoneColor: '#d99b6c',
-    planImage: '/denah/denah_L5.png',
+    planImage: '/denah/denah_L5.webp',
     summary: 'Rawat inap non-standar 24 tempat tidur, ibu dan anak 20 serta 11 tempat tidur, dan Roof Garden.',
     description:
       'Mulai lantai ini, Blok Barat berubah dari parkir menjadi rawat inap dan menyatu dengan Blok Timur. Unit ibu dan anak berada satu lantai di atas Labor and Delivery Unit.',
@@ -412,7 +412,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.780 m²',
     zone: 'Rawat jalan dan kebidanan',
     zoneColor: '#6d9dc5',
-    planImage: '/denah/denah_L4.png',
+    planImage: '/denah/denah_L4.webp',
     summary: 'Poliklinik BPJS, area komersial, unit persalinan, dan jembatan ke Fakultas Kedokteran.',
     description:
       'Poliklinik BPJS dan unit persalinan berbagi lantai, tetapi masing-masing memiliki ruang tunggu sendiri. Pengunjung masuk lewat jembatan parkir 4F, sedangkan mahasiswa lewat jembatan taman dari Fakultas Kedokteran.',
@@ -515,7 +515,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.760 m²',
     zone: 'Terapi dan sterilisasi',
     zoneColor: '#7c6aa6',
-    planImage: '/denah/denah_L3.png',
+    planImage: '/denah/denah_L3.webp',
     summary: 'Hemodialisis, kemoterapi, One Day Care, endoskopi, rehabilitasi medik, dan CSSD.',
     description:
       'Layanan terapi terjadwal dikumpulkan di satu lantai yang terhubung datar dengan parkir 3F. CSSD berada satu lantai di atas kamar operasi.',
@@ -641,7 +641,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.820 m²',
     zone: 'Zona kritis',
     zoneColor: '#9e2a2b',
-    planImage: '/denah/denah_L2.png',
+    planImage: '/denah/denah_L2.webp',
     summary: 'OK 1 sampai 5, Cathlab, ICU 8, ICCU 3, ICU isolasi 2, PICU 4, dan NICU 4 tempat tidur.',
     description:
       'Kamar operasi dan Cathlab berada di satu sayap, sedangkan 21 tempat tidur intensif berada di sayap lain. Lobby lift medik terletak di antaranya. Pengunjung ICU memakai koridor publik di tepi luar.',
@@ -747,7 +747,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.840 m²',
     zone: 'Klinik, laboratorium, isolasi',
     zoneColor: '#2e7d8c',
-    planImage: '/denah/denah_L1.png',
+    planImage: '/denah/denah_L1.webp',
     summary: 'Executive Clinic, laboratorium dan bank darah, 18 tempat tidur isolasi, serta klinik infeksius.',
     description:
       'Executive Clinic dan laboratorium berada di sayap yang dekat dengan lift publik. Isolasi dan klinik infeksius menempati sayap lain, dengan airlock dan anteroom sebagai pemisah.',
@@ -853,7 +853,7 @@ export const HOSPITAL_FLOORS = [
     area: '3.120 m²',
     zone: 'Publik, diagnostik, gawat darurat',
     zoneColor: '#e8c47c',
-    planImage: '/denah/denah_GF.png',
+    planImage: '/denah/denah_GF.webp',
     summary: 'Lobby, Medical Check Up, radiologi, UGD dengan PONEK, Medical Digital Library, dan Garden.',
     description:
       'Jarak lantai ke lantai 6,20 m, tertinggi di gedung ini. Radiologi berada di tengah agar dapat dicapai dari MCU dan UGD. Student Access memberi mahasiswa jalur masuk yang terpisah dari lobby.',
@@ -981,7 +981,7 @@ export const HOSPITAL_FLOORS = [
     area: '3.050 m²',
     zone: 'Logistik dan utilitas',
     zoneColor: '#6f8791',
-    planImage: '/denah/denah_SB.png',
+    planImage: '/denah/denah_SB.webp',
     summary: 'Farmasi, instalasi gizi, kafetaria staf, gas medis, RO hemodialisis, loading dock, dan parkir ambulans.',
     description:
       'Barang untuk rumah sakit masuk lewat loading dock di lantai ini, lalu dibagi ke farmasi dan instalasi gizi. Gas medis, RO HD, dan IPSRS berada di sisi Blok Barat.',
@@ -1086,7 +1086,7 @@ export const HOSPITAL_FLOORS = [
     area: '2.180 m²',
     zone: 'Servis dan forensik',
     zoneColor: '#4a616b',
-    planImage: '/denah/denah_B1.png',
+    planImage: '/denah/denah_B1.webp',
     summary: 'IPAL, laundry, mortuary dengan ruang autopsi, dan tempat penampungan sampah.',
     description:
       'Pengolahan limbah, pencucian linen, dan pemulasaraan jenazah berada di lantai terbawah. Keluarga jenazah memiliki pintu masuk dan parkir sendiri.',

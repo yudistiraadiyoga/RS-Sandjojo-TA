@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import * as config from './src/config/projectConfig.js';
 
@@ -17,11 +19,23 @@ const projectText = {
   },
 };
 
-export default defineConfig({
+/** A mark of the content of every file in public/, by its address. See src/utils/assets.js. */
+function assetVersions() {
+  const files = readdirSync('public', { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  return Object.fromEntries(
+    files.map(({ parentPath, name }) => {
+      const path = `${parentPath}/${name}`.replaceAll('\\', '/');
+      return [path.slice('public'.length), createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 8)];
+    })
+  );
+}
+
+export default defineConfig(({ command, isPreview }) => ({
   plugins: [projectText],
+  define: command === 'build' && !isPreview ? { __ASSET_VERSIONS__: assetVersions() } : {},
   build: {
     // Three.js alone is larger than the default 500 kB warning; it gets its own cacheable file.
     chunkSizeWarningLimit: 700,
     rollupOptions: { output: { manualChunks: { three: ['three'] } } },
   },
-});
+}));

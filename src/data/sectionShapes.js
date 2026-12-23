@@ -1,5 +1,5 @@
 /**
- * Kontur dinding tiap instalasi, ditelusuri dari public/denah/denah_*.png dan dirapikan ke as dinding gambar CAD.
+ * Kontur dinding tiap instalasi, ditelusuri dari public/denah/denah_*.webp dan dirapikan ke as dinding gambar CAD.
  * Koordinat = piksel lembar denah (ukurannya di projectConfig.js). Tiap instalasi berisi satu atau lebih ring;
  * ring kedua dan seterusnya adalah bagian terpisah (atau lubang, dibaca dengan aturan even-odd).
  * Instalasi tanpa entri di sini memakai kotak `section` pada data lantainya.

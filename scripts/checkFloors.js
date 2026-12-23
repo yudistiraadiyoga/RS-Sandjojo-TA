@@ -1,0 +1,69 @@
+/**
+ * Membuka setiap lantai di Chrome dan memastikan model 3D-nya tampil tanpa error. Jalankan setelah `npm run build`:
+ *   npm run check:floors                                   memeriksa folder dist/
+ *   npm run check:floors -- https://rsa-sandjojo.my.id     memeriksa situs yang sudah tayang
+ * Id lantai boleh ditambahkan untuk memeriksa sebagian saja, misalnya `-- L3 B1`.
+ */
+
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+import { buildings } from '../src/config/projectConfig.js';
+import { getFloorsByBuilding } from '../src/data/index.js';
+
+const FLOOR_TIMEOUT_MS = 20000;
+const HEAVY_ASSET = /^\/(denah|draco|interior|models)\//;
+
+const args = process.argv.slice(2);
+const site = args.find((a) => a.startsWith('http'));
+const only = args.filter((a) => a !== site);
+
+const server = site ? null : await preview({ preview: { port: 4174 }, logLevel: 'error' });
+const base = site ?? server.resolvedUrls.local[0];
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+const problems = [];
+let opening = 'halaman pertama';
+const report = (message) => problems.push(`${opening}: ${message}`);
+page.on('pageerror', (err) => report(err.message));
+page.on('console', (m) => m.type() === 'error' && report(m.text()));
+page.on('response', (r) => r.status() >= 400 && report(`HTTP ${r.status()} ${r.url()}`));
+page.on('requestfailed', (r) => r.failure()?.errorText !== 'net::ERR_ABORTED' && report(`${r.failure()?.errorText} ${r.url()}`));
+page.on('request', (r) => {
+  const { pathname, searchParams } = new URL(r.url());
+  if (r.url().startsWith(base) && HEAVY_ASSET.test(pathname) && !searchParams.has('v')) report(`${pathname} diminta tanpa kode isi`);
+});
+
+await page.goto(base);
+await page.locator('#loader3d.hidden').waitFor({ state: 'attached', timeout: 60000 });
+
+let opened = 0;
+for (const building of buildings) {
+  const floors = getFloorsByBuilding(building.id).filter((f) => !only.length || only.includes(f.id));
+  if (!floors.length) continue;
+  await page.locator(`[data-rail="${building.id}"]`).click();
+  for (const floor of floors) {
+    opening = `${building.label} ${floor.code}`;
+    const started = Date.now();
+    await page.locator(`[data-floor-id="${floor.id}"]`).click();
+    try {
+      await page.locator(`.interior[data-shown="${floor.id}"]`).waitFor({ state: 'attached', timeout: FLOOR_TIMEOUT_MS });
+      opened += 1;
+      console.log(`${opening}: tampil dalam ${Date.now() - started} ms`);
+    } catch {
+      report(`model tidak tampil (${await page.locator('.interior-status').textContent()})`);
+    }
+    await page.keyboard.press('Escape');
+    await page.locator('#hero:not(.is-entered)').waitFor({ state: 'attached' });
+    await page.waitForTimeout(700);
+  }
+}
+
+await browser.close();
+await server?.close();
+if (problems.length) {
+  console.error(`Ditemukan ${problems.length} masalah:\n- ${problems.join('\n- ')}`);
+  process.exitCode = 1;
+} else {
+  console.log(`${opened} lantai terbuka tanpa error.`);
+}

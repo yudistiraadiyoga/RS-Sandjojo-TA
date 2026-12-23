@@ -17,10 +17,15 @@ function checkUnique(ids, what) {
   ids.filter((id, i) => ids.indexOf(id) !== i).forEach((id) => problems.push(`${what} "${id}" dipakai lebih dari sekali`));
 }
 
-/** Nama node tingkat atas dari potongan JSON di awal berkas .glb. */
-function readNodeNames(path) {
+/** Potongan JSON di awal berkas .glb. */
+function readGltf(path) {
   const file = readFileSync(new URL(`../public${path}`, import.meta.url));
-  const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+  return JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+}
+
+/** Nama node tingkat atas. */
+function readNodeNames(path) {
+  const gltf = readGltf(path);
   return new Set(gltf.scenes[gltf.scene ?? 0].nodes.map((i) => gltf.nodes[i].name));
 }
 
@@ -52,11 +57,19 @@ config.buildings.forEach((b) => expect(presetIds.includes(b.camera), `Gedung ${b
   expect(floorIds.includes(id), `Lantai "${id}" dirujuk, tetapi tidak ada di data`)
 );
 
+/** Nama mesh di berkas alat bersama; lantai menempatkannya lewat `items` dan `walk`. */
+const kitParts = new Set(['kit', 'teknik'].flatMap((kit) => readGltf(`/interior/${kit}.glb`).meshes.map((m) => m.name)));
+
 for (const id of config.interiorFloors) {
   expect(floorIds.includes(id), `interiorFloors: lantai "${id}" tidak ada di data`);
   const name = id.toLowerCase();
   [`${name}.glb`, `${name}.json`, `${name}_floor.webp`, `${name}_wall.webp`].forEach((file) =>
     expect(inPublic(`/interior/${file}`), `Lantai ${id}: berkas public/interior/${file} tidak ditemukan`)
+  );
+  if (!inPublic(`/interior/${name}.json`)) continue;
+  const { items, walk } = JSON.parse(readFileSync(new URL(`../public/interior/${name}.json`, import.meta.url)));
+  new Set([...Object.keys(items), ...walk.map((w) => w.k)]).forEach((kind) =>
+    expect(kitParts.has(kind), `Lantai ${id}: alat "${kind}" tidak ada di kit.glb maupun teknik.glb`)
   );
 }
 

@@ -29,7 +29,7 @@ Font dimuat dari Google Fonts. Tanpa internet, halaman tetap berjalan dengan fon
 ```
 public/
   models/   model 3D (.glb)
-  denah/    lembar denah CAD (.png)
+  denah/    lembar denah CAD (.webp)
   renders/  hasil render instalasi
   interior/ model potongan lantai dan ruang (.glb), peta cahaya (.webp), dan letak perabot serta orang (.json)
   draco/    pembaca kompresi untuk isi interior/
@@ -66,7 +66,7 @@ src/
 
 ## Mengganti denah
 
-1. Simpan lembar sebagai PNG berukuran 2770 × 1742 piksel ke `public/denah/`, misalnya `denah_GF.png`.
+1. Simpan lembar sebagai WebP lossless berukuran 2770 × 1742 piksel ke `public/denah/`, misalnya `denah_GF.webp`.
 2. Bila nama berkasnya baru, ubah `planImage` pada lantai terkait.
 3. Bila batas ruang bergeser, ubah koordinatnya di `sectionShapes.js`. Satuannya piksel pada lembar denah, sehingga posisi kursor di aplikasi gambar bisa langsung dipakai.
 
@@ -78,6 +78,8 @@ Lantai yang tercantum di `interiorFloors` (`src/config/projectConfig.js`) punya 
 
 - Dinding, partisi, kolom, pintu, tangga, dan letak perabot dibaca dari gambar kerja (DWG untuk GF sampai 4F; PDF untuk 5F ke atas, B1, SB, dan parkir, karena DWG lantai atas versi lama). Warna, cahaya, kendaraan, dan kegiatan orang bersifat indikatif.
 - `kit.glb` berisi perabot, alat medis, dan orang. `teknik.glb` berisi kendaraan, mesin, dan alat dapur, dan baru diunduh saat lantai yang memakainya dibuka.
+- Alamat berkas di `public/` diberi kode isi (`?v=...`) saat build, sehingga browser boleh menyimpannya selama setahun dan tidak pernah mencampur versi lama dengan versi baru. Kode baru di `src/` memanggil berkas lewat `asset()` dari `src/utils/assets.js`.
+- `npm run check:floors` membuka semua lantai di Chrome dan gagal bila ada model yang tidak tampil, error di konsol, atau berkas 404. Jalankan setelah `npm run build`, atau tambahkan `-- https://rsa-sandjojo.my.id` untuk memeriksa situs yang tayang.
 - Isi `public/interior/` dibuat di Blender dengan skrip di folder `blender-pipeline/`, di luar repo ini. Jangan menyuntingnya dengan tangan.
 - Setelah berkas lantai baru ada di `public/interior/`, tambahkan `id` lantainya ke `interiorFloors` di `src/config/projectConfig.js`, lalu jalankan `npm run check`.
 - Berkas DWG dan DXF tidak disimpan di repo.

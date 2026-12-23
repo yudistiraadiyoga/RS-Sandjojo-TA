@@ -399,11 +399,13 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     section = null;
     active = null;
     root.classList.remove('is-room');
+    delete root.dataset.shown;
     status.textContent = model ? '' : 'Memuat model lantai';
     let next;
     try {
       next = await load(target);
-    } catch {
+    } catch (err) {
+      console.error(`Model lantai ${target.id} gagal dimuat:`, err);
       if (mine === ticket) status.textContent = 'Model lantai gagal dimuat. Denah CAD tetap bisa dibuka.';
       return false;
     }
@@ -428,6 +430,8 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
       if (mine !== ticket) return false;
     }
     draw();
+    // Read by scripts/checkFloors.js.
+    root.dataset.shown = target.id;
     if (mine === ticket) prefetchNear(target);
     return mine === ticket;
   }

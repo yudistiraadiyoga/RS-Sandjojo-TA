@@ -29,6 +29,8 @@ export const model = {
   siteNode: 'Site_Context',
   // Lantai yang tetap padat pada mode X-ray.
   undergroundNodes: ['Hospital_B1', 'Hospital_SB', 'Parking_SB'],
+  // Lantai yang berkasnya diambil lebih awal, setelah tampilan pertama siap.
+  floorsAhead: ['GF', 'L1'],
 };
 
 /** Preset pertama adalah tampilan awal. Satuan meter, sumbu y ke atas. */

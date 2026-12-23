@@ -35,6 +35,10 @@ export const transitionsDone = (el) => Promise.allSettled(el.getAnimations().map
 /** Resolves once the browser has painted what was just changed. */
 export const painted = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
+/** Resolves when the browser is idle, or after two seconds at most. Safari has no idle callback yet. */
+export const whenIdle = () =>
+  new Promise((done) => (window.requestIdleCallback ? requestIdleCallback(done, { timeout: 2000 }) : setTimeout(done, 200)));
+
 /** Lets freshly changed text appear softly. Opacity only, so nothing around it is laid out again. */
 export function reveal(elements) {
   if (prefersReducedMotion()) return;

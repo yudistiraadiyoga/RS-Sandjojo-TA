@@ -14,7 +14,8 @@ import { createHoverCard } from './components/hoverCard.js';
 import { createInstalasiModal } from './components/instalasiModal.js';
 import { createInteriorViewer } from './components/interiorViewer.js';
 import { BuildingScene3D } from './components/scene3D.js';
-import { byId } from './utils/dom.js';
+import { asset } from './utils/assets.js';
+import { byId, whenIdle } from './utils/dom.js';
 
 const topbar = byId('topbar');
 const loader = byId('loader3d');
@@ -49,7 +50,7 @@ const explorer = createFloorExplorer(interior, {
 });
 
 const scene = new BuildingScene3D(byId('scene3d'), {
-  modelUrl: model.url,
+  modelUrl: asset(model.url),
   siteNode: model.siteNode,
   site: siteContext,
   undergroundNodes: model.undergroundNodes,
@@ -57,7 +58,7 @@ const scene = new BuildingScene3D(byId('scene3d'), {
   getFloor: getFloorByMeshName,
   onLoaded: () => {
     loader.classList.add('hidden');
-    preloadPlans();
+    fetchAhead();
   },
   onError: () => {
     loader.textContent = `Model 3D gagal dimuat. Periksa public${model.url}.`;
@@ -87,12 +88,15 @@ const rail = createFloorRail(
   }
 );
 
-// Fetch the sheets one at a time once the 3D scene is ready, so floors open without a blank plate.
-async function preloadPlans() {
+// Fetched one after the other while the browser has nothing else to do, so a floor that is opened goes first.
+async function fetchAhead() {
+  if (navigator.connection?.saveData) return;
+  await whenIdle();
+  const { warmUp } = await import('./three/interior/floorModel.js');
+  await warmUp(model.floorsAhead);
   for (const src of new Set(FLOORS.map((f) => f.planImage))) {
-    const img = new Image();
-    img.src = src;
-    await img.decode().catch(() => {});
+    await whenIdle();
+    await fetch(src, { priority: 'low' }).then((r) => r.blob()).catch(() => {});
   }
 }
 

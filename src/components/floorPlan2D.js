@@ -481,7 +481,7 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     if (layer !== next) return;
     if (next.failed) {
       captionEl.innerHTML = `<span class="cap-name">Gambar denah tidak ditemukan</span>
-        <span class="cap-meta">Periksa public${floor.planImage}</span>`;
+        <span class="cap-meta">Periksa public${floor.planImage.split('?')[0]}</span>`;
     }
     // Painting a sheet takes several frames, so that is over before the fade begins.
     next.el.classList.add('is-ready');

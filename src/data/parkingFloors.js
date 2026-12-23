@@ -11,7 +11,7 @@ export const PARKING_FLOORS = [
     area: '1.330 m²',
     zone: 'Jembatan ke Poliklinik BPJS',
     zoneColor: '#3f729b',
-    planImage: '/denah/denah_L4.png',
+    planImage: '/denah/denah_L4.webp',
     summary: '24 slot mobil dan 30 slot motor, dengan jembatan ke lantai 4 rumah sakit.',
     description:
       'Dek parkir teratas. Connecting Bridge melintasi University Access Road dan tiba di area komersial serta Poliklinik BPJS.',
@@ -68,7 +68,7 @@ export const PARKING_FLOORS = [
     area: '1.330 m²',
     zone: 'Jembatan ke layanan terapi',
     zoneColor: '#4c7ea8',
-    planImage: '/denah/denah_L3.png',
+    planImage: '/denah/denah_L3.webp',
     summary: '24 slot mobil dan 30 slot motor, dengan jembatan ke lantai 3 rumah sakit.',
     description:
       'Pasien hemodialisis, kemoterapi, dan rehabilitasi dapat parkir lalu berjalan datar ke lantai terapi. Mereka tidak perlu turun ke lobby lebih dahulu.',
@@ -125,7 +125,7 @@ export const PARKING_FLOORS = [
     area: '1.330 m²',
     zone: 'Jembatan ke ICU Visitor Lobby',
     zoneColor: '#568bb5',
-    planImage: '/denah/denah_L2.png',
+    planImage: '/denah/denah_L2.webp',
     summary: '24 slot mobil dan 30 slot motor, dengan jembatan ke lantai 2 rumah sakit.',
     description:
       'Keluarga pasien intensif menyeberang dari dek ini ke ruang tunggu ICU. Jalurnya melewati pos keamanan dan tidak memotong area kamar operasi.',
@@ -182,7 +182,7 @@ export const PARKING_FLOORS = [
     area: '1.330 m²',
     zone: 'Parkir umum dan mahasiswa',
     zoneColor: '#6297c2',
-    planImage: '/denah/denah_L1.png',
+    planImage: '/denah/denah_L1.webp',
     summary: '27 slot mobil dan 30 slot motor, dengan Student Access di salah satu core.',
     description:
       'Dek ini tidak memiliki jembatan ke rumah sakit, sehingga pengunjung berpindah lantai lewat lift. Mahasiswa memakai Student Access di core yang berseberangan.',
@@ -239,7 +239,7 @@ export const PARKING_FLOORS = [
     area: '1.330 m²',
     zone: 'Pintu masuk parkir',
     zoneColor: '#6ea3cf',
-    planImage: '/denah/denah_GF.png',
+    planImage: '/denah/denah_GF.webp',
     summary: '21 slot mobil, lobby lift, dan meja resepsionis pada elevasi +0,80 m.',
     description:
       'Kendaraan masuk dan memilih naik ke dek parkir atau turun ke parkir staf. Pengunjung melanjutkan lewat lobby lift dan resepsionis.',
@@ -277,7 +277,7 @@ export const PARKING_FLOORS = [
     area: '1.330 m²',
     zone: 'Utilitas air dan listrik',
     zoneColor: '#5c7c8a',
-    planImage: '/denah/denah_SB.png',
+    planImage: '/denah/denah_SB.webp',
     summary: 'Parkir motor staf, parkir dokter, ground water tank, penampungan air hujan, pompa, dan genset.',
     description:
       'Tangki air, pompa, dan dua genset berada di bawah dek parkir, jauh dari unit perawatan. Sisa lantai dipakai untuk motor staf dan mobil dokter.',

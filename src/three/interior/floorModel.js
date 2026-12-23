@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { asset } from '../../utils/assets.js';
 import { createWalkers } from './walkers.js';
 
 const BASE = '/interior/';
@@ -12,7 +13,7 @@ const BASE = '/interior/';
 const LIGHT_SCALE = 2 * Math.PI;
 const MASK_SIZE = 512;
 
-const draco = new DRACOLoader().setDecoderPath('/draco/');
+const draco = new DRACOLoader(new THREE.LoadingManager().setURLModifier(asset)).setDecoderPath('/draco/');
 const gltf = new GLTFLoader().setDRACOLoader(draco);
 const kits = new Map();
 
@@ -29,7 +30,7 @@ const RETRY_AFTER = [500, 1500, 3000];
 async function download(file, options, attempt = 0) {
   let response;
   try {
-    response = await fetch(BASE + file, options);
+    response = await fetch(asset(BASE + file), options);
     if (response.ok) return await response.blob();
   } catch (cut) {
     if (attempt === RETRY_AFTER.length) throw cut;
@@ -74,8 +75,24 @@ function loadKit(name) {
 /** Vehicles, plant and kitchen pieces sit in a second file, fetched with the first floor that needs one. */
 async function loadParts(data) {
   const kit = await loadKit('kit');
-  const kinds = [...Object.keys(data.items), ...data.walk.map((w) => w.k)];
-  return kinds.every((kind) => kit.has(kind)) ? kit : new Map([...kit, ...(await loadKit('teknik'))]);
+  const kinds = [...new Set([...Object.keys(data.items), ...data.walk.map((w) => w.k)])];
+  if (kinds.every((kind) => kit.has(kind))) return kit;
+  const parts = new Map([...kit, ...(await loadKit('teknik'))]);
+  const missing = kinds.filter((kind) => !parts.has(kind));
+  if (missing.length) {
+    // A floor without a few pieces of equipment is worth more than no floor.
+    console.error(`Alat tidak ada di kit.glb maupun teknik.glb: ${missing.join(', ')}`);
+    missing.forEach((kind) => delete data.items[kind]);
+    data.walk = data.walk.filter((w) => parts.has(w.k));
+  }
+  return parts;
+}
+
+/** Fetches what every floor shares, and the files of `floorIds`, before the first one is opened. */
+export async function warmUp(floorIds) {
+  draco.preload();
+  await loadKit('kit').catch(() => {});
+  floorIds.forEach(prefetchFloor);
 }
 
 const MASK_GLSL = `

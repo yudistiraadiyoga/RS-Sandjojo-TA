@@ -42,6 +42,11 @@ main() {
     mkdir -p "$(dirname "$web")"
     rm -rf "$web.new" "$web.old"
     cp -r "$src/dist" "$web.new"
+    # Halaman yang masih terbuka di browser meminta berkas JS dari versi sebelumnya.
+    if [ -d "$web/assets" ]; then
+        find "$web/assets" -type f -mtime +30 -delete
+        cp -rpn "$web/assets/." "$web.new/assets/"
+    fi
     chmod -R a+rX "$web.new"
     [ ! -d "$web" ] || mv "$web" "$web.old"
     mv "$web.new" "$web"
@@ -68,7 +73,7 @@ main() {
     fi
 
     local path
-    for path in / /models/RS_Sandjojo_Sample.glb /denah/denah_GF.png /renders/render_lobby_spine.jpg; do
+    for path in / /models/RS_Sandjojo_Sample.glb /denah/denah_GF.webp /renders/render_lobby_spine.jpg; do
         curl -fsS -o /dev/null "http://127.0.0.1:$port$path" && echo "OK  $path"
     done
     echo "Selesai. Buka http://IP_VPS:$port"

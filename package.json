@@ -7,12 +7,14 @@
     "dev": "vite --port 5173 --open",
     "build": "vite build",
     "preview": "vite preview --port 4173",
-    "check": "node scripts/checkData.js"
+    "check": "node scripts/checkData.js",
+    "check:floors": "node scripts/checkFloors.js"
   },
   "dependencies": {
     "three": "^0.172.0"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "vite": "^6.2.0"
   }
 }
