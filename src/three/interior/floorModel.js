@@ -14,8 +14,37 @@ const MASK_SIZE = 512;
 
 const draco = new DRACOLoader().setDecoderPath('/draco/');
 const gltf = new GLTFLoader().setDRACOLoader(draco);
-const textures = new THREE.TextureLoader();
 let kitPromise = null;
+
+const LIGHTS = ['floor', 'wall'];
+// Files of floors that may be opened next, held until then.
+const ahead = new Map();
+
+/** Lets the page draw a frame between two heavy steps. */
+const breathe = () => new Promise((done) => setTimeout(done));
+
+async function download(file, options) {
+  const response = await fetch(BASE + file, options);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  return response.blob();
+}
+
+/** The file fetched ahead, or a new download when there is none or it failed. */
+function take(file) {
+  const waiting = ahead.get(file);
+  ahead.delete(file);
+  return waiting ? waiting.catch(() => download(file)) : download(file);
+}
+
+export function prefetchFloor(floorId) {
+  const id = floorId.toLowerCase();
+  [`${id}.glb`, `${id}.json`, ...LIGHTS.map((name) => `${id}_${name}.webp`)].forEach((file) => {
+    if (ahead.has(file)) return;
+    const waiting = download(file, { priority: 'low' });
+    waiting.catch(() => {});
+    ahead.set(file, waiting);
+  });
+}
 
 function loadKit() {
   kitPromise ??= gltf.loadAsync(`${BASE}kit.glb`).then(({ scene }) => {
@@ -82,7 +111,10 @@ function placements(rows) {
 export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
   const id = floorId.toLowerCase();
   const map = async (name) => {
-    const texture = await textures.loadAsync(`${BASE}${id}_${name}.webp`);
+    // An image element would be decoded on the main thread at the first draw, during the flight to the floor.
+    const picture = await createImageBitmap(await take(`${id}_${name}.webp`), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const texture = new THREE.Texture(picture);
+    texture.needsUpdate = true;
     texture.flipY = false;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.channel = 1;
@@ -91,12 +123,12 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
   };
   const [parts, { scene }, data, floorLight, wallLight] = await Promise.all([
     loadKit(),
-    gltf.loadAsync(`${BASE}${id}.glb`),
-    fetch(`${BASE}${id}.json`).then((r) => r.json()),
-    map('floor'),
-    map('wall'),
+    take(`${id}.glb`).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
+    take(`${id}.json`).then((file) => file.text()).then(JSON.parse),
+    ...LIGHTS.map(map),
   ]);
 
+  await breathe();
   const box = new THREE.Box2().setFromPoints(data.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
   const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 4;
   const corner = new THREE.Vector4((box.min.x + box.max.x - size) / 2, (box.min.y + box.max.y - size) / 2, size, size);
@@ -136,6 +168,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
 
   const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
   disposables.push(solid);
+  await breathe();
   Object.entries(data.items).forEach(([kind, rows]) => {
     const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
     placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
@@ -144,6 +177,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
     disposables.push(mesh);
   });
 
+  await breathe();
   const standing = Object.entries(data.items).filter(([kind]) => kind.startsWith('p_')).flatMap(([, rows]) => rows);
   const walkers = createWalkers(data.walk, standing, parts, (material) => focusable(material, uniforms, { instanced: true }));
   group.add(walkers.group);
@@ -151,6 +185,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
 
   return {
     group,
+    textures: disposables.filter((d) => d.isTexture),
     data,
     box,
     uniforms,

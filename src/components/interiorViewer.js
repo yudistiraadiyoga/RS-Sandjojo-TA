@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { interiorFloors } from '../config/projectConfig.js';
+import { getFloorsByBuilding } from '../data/index.js';
 import { onPoint, prefersReducedMotion } from '../utils/dom.js';
 
 const BACKDROP = 0xe9e6df;
 const FOV = 34;
 const MAX_PIXEL_RATIO = 2;
 const MAX_FLOORS = 2; // floors kept on the graphics card
+const PREFETCH_AFTER_MS = 1500; // once a floor is on show, so its own opening stays smooth
 const RISE_MS = 1100; // from the view of the plan to the oblique view
 const ENTER_MS = 440;
 const LEAVE_MS = 520;
@@ -46,6 +48,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
   let last = 0;
   let clock = 0;
   let ticket = 0;
+  let prefetchTimer = 0;
   let home = null; // the view to go back to from an Instalasi
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 600);
@@ -314,6 +317,18 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     return cache.get(target.id);
   }
 
+  /** Fetches the floors above and below ahead, without putting them on the graphics card. */
+  function prefetchNear(target) {
+    clearTimeout(prefetchTimer);
+    if (navigator.connection?.saveData) return;
+    prefetchTimer = setTimeout(async () => {
+      const { prefetchFloor } = await import('../three/interior/floorModel.js');
+      const floors = getFloorsByBuilding(target.building);
+      const at = floors.indexOf(target);
+      [floors[at - 1], floors[at + 1]].filter((f) => hasInterior(f) && !cache.has(f.id)).forEach((f) => prefetchFloor(f.id));
+    }, PREFETCH_AFTER_MS);
+  }
+
   /** Puts a floor on show. `rise` starts from the view of the plan and lifts the camera out of it. */
   async function show(target, { rise = false } = {}) {
     if (!renderer) start();
@@ -355,7 +370,13 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     setView(rise ? planView() : floorView());
     // Shaders are compiled and textures sent before the first visible frame.
     await renderer.compileAsync(scene, camera);
+    for (const texture of next.textures) {
+      renderer.initTexture(texture);
+      await new Promise((done) => setTimeout(done));
+      if (mine !== ticket) return false;
+    }
     draw();
+    if (mine === ticket) prefetchNear(target);
     return mine === ticket;
   }
 

@@ -74,9 +74,9 @@ Bila semua lembar memakai ukuran atau skala lain, ubah `drawing.sheet` dan `draw
 
 ## Model 3D lantai dan ruangan
 
-Lantai GF dan 2F punya model potongan yang bisa diputar. Lantai lain langsung menampilkan denah CAD.
+Lantai yang tercantum di `interiorFloors` (`src/config/projectConfig.js`) punya model potongan yang bisa diputar. Lantai lain langsung menampilkan denah CAD. Berkas satu lantai baru diunduh saat lantai itu dibuka, lalu lantai di atas dan di bawahnya disiapkan dengan prioritas rendah.
 
-- Dinding, partisi, kolom, pintu, tangga, dan letak perabot dibaca dari gambar kerja DWG. Warna, cahaya, dan kegiatan orang bersifat indikatif.
+- Dinding, partisi, kolom, pintu, tangga, dan letak perabot dibaca dari gambar kerja (DWG; lembar 5F ke atas dari PDF karena DWG-nya versi lama). Warna, cahaya, dan kegiatan orang bersifat indikatif.
 - Isi `public/interior/` dibuat di Blender dengan skrip di folder `blender-pipeline/`, di luar repo ini. Jangan menyuntingnya dengan tangan.
 - Setelah berkas lantai baru ada di `public/interior/`, tambahkan `id` lantainya ke `interiorFloors` di `src/config/projectConfig.js`, lalu jalankan `npm run check`.
 - Berkas DWG dan DXF tidak disimpan di repo.
