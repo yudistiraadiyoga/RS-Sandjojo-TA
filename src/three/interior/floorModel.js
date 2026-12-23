@@ -23,10 +23,20 @@ const ahead = new Map();
 /** Lets the page draw a frame between two heavy steps. */
 const breathe = () => new Promise((done) => setTimeout(done));
 
-async function download(file, options) {
-  const response = await fetch(BASE + file, options);
-  if (!response.ok) throw new Error(`${file}: ${response.status}`);
-  return response.blob();
+// A browser drops all running downloads when the network changes, so a cut line gets these pauses in ms.
+const RETRY_AFTER = [500, 1500, 3000];
+
+async function download(file, options, attempt = 0) {
+  let response;
+  try {
+    response = await fetch(BASE + file, options);
+    if (response.ok) return await response.blob();
+  } catch (cut) {
+    if (attempt === RETRY_AFTER.length) throw cut;
+    await new Promise((done) => setTimeout(done, RETRY_AFTER[attempt]));
+    return download(file, options, attempt + 1);
+  }
+  throw new Error(`${file}: ${response.status}`);
 }
 
 /** The file fetched ahead, or a new download when there is none or it failed. */
@@ -48,7 +58,8 @@ export function prefetchFloor(floorId) {
 
 function loadKit(name) {
   if (!kits.has(name)) {
-    const loading = gltf.loadAsync(`${BASE}${name}.glb`).then(({ scene }) => {
+    const file = download(`${name}.glb`).then((blob) => blob.arrayBuffer());
+    const loading = file.then((data) => gltf.parseAsync(data, BASE)).then(({ scene }) => {
       const parts = new Map();
       scene.traverse((o) => o.isMesh && parts.set(o.name, o.geometry));
       return parts;
