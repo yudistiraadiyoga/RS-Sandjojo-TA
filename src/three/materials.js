@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { breathe } from '../utils/device.js';
 import { fineShadow, shadowTurn } from './shadows.js';
 import {
-  asphaltTexture, concreteTexture, deckTexture, grassTexture, houseTexture, lampPoolTexture, lampRowTexture,
+  asphaltTexture, concreteTexture, deckTexture, grassTexture, houseTexture, lampPoolTexture, 
   leafTexture, louvreTexture, pavingTexture, textureLayers, timberTexture,
 } from './textures.js';
 
@@ -46,28 +46,25 @@ const FINISHES = {
   mat_basement: { color: 0x6d7981, layer: 'concrete' },
   mat_semibasement: { color: 0x7e8a90, layer: 'concrete' },
   mat_slab: { color: 0xe2ddd3, layer: 'concrete' },
-  mat_podium_fin: { color: 0xa88062, layer: 'timber', vary: 0.42 },
+  mat_podium_fin: { color: 0xbfa184, layer: 'timber', vary: 0.22 },
   mat_upper_wall: { color: 0xe4dfd5, layer: 'concrete' },
-  mat_bay_accent: { color: 0xe3dacb, layer: 'concrete' },
-  mat_mullion: { color: 0x33383d },
   mat_garden: { color: 0x6a8442, layer: 'grass' },
   mat_parking_slab: { color: 0xcac8c1, layer: 'concrete' },
   mat_parking_core: { color: 0x8a9298, layer: 'concrete', glow: 0.1 },
-  mat_parking_light: { color: 0xffd29a, layer: 'lamps', glow: 1.6 },
   mat_mep: { color: 0x8b9399, layer: 'louvre' },
-  mat_gold_accent: { color: 0xab8866, layer: 'timber' },
-  mat_canopy: { color: 0xe0dcd4, layer: 'concrete' },
   // Gedung FK: warm ivory walls and natural timber louvres.
   fkWall: { color: 0xe9dfcc, layer: 'concrete' },
   fkFrame: { color: 0xf0ebe0, layer: 'concrete' },
-  fkLouvre: { color: 0xd2a36c, layer: 'timber', vary: 0.22 },
+  fkLouvre: { color: 0xc9a67e, layer: 'timber', vary: 0.22 },
   fkRoof: { color: 0xb9bdbd },
   fkSoffit: { color: 0xc49a69, layer: 'deck' },
   fkFloor: { color: 0xcabda8, layer: 'paving' },
+  // Letters on the facades.
+  sign: { color: 0x16404d },
+  signRed: { color: 0xb8342b, glow: 0.35 },
   // Added by the code around the parts of the .glb.
   metal: { color: 0x34393e },
   steel: { color: 0xb4b9bc },
-  terracotta: { color: 0xb58a6b, layer: 'timber', vary: 0.4 },
   timber: { color: 0xa9774c, layer: 'deck' },
   louvre: { color: 0xa3a9ac, layer: 'louvre' },
   white: { color: 0xeeebe4, layer: 'concrete' },
@@ -91,7 +88,7 @@ const FINISHES = {
   softLamp: { color: 0xffb060, glow: 2.6 },
 };
 
-const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre', 'lamps', 'pools'];
+const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre', 'pools'];
 
 /**
  * Returns a plain copy of a geometry with one finish written into its vertices. An existing vertex
@@ -359,7 +356,7 @@ export async function createMaterials(reflections) {
   const drawn = [null];
   for (const draw of [
     concreteTexture, asphaltTexture, pavingTexture, grassTexture, timberTexture, deckTexture,
-    louvreTexture, lampRowTexture, lampPoolTexture,
+    louvreTexture, lampPoolTexture,
   ]) {
     await breathe();
     drawn.push(draw());

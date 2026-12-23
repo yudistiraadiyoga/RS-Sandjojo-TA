@@ -6,7 +6,7 @@
  * Bentuk kawasan di luar itu (jalur kampus, plaza, taman, Boulevard) ada di masterPlan.js.
  *
  * Yang tidak ada ukurannya di gambar dan hanya indikatif: tinggi blok kampus, rumah sekitar,
- * letak pohon tambahan, lampu, mobil, figur manusia, papan nama, serta letak dan ukuran alat di atap.
+ * letak pohon tambahan, lampu, lalu lintas, figur manusia, dan papan nama.
  */
 
 export const roads = {
@@ -33,8 +33,9 @@ export const parcels = {
 
 /** Jalur dalam tapak: arah panah dan bukaan ke jalan umum mengikuti Master Plan. */
 export const lanes = [
-  { name: 'Drop-off lobi', box: [-54, -40.4, 58.9, -34.8], radius: 0 },
+  { name: 'Drop-off lobi', box: [-54, -40.4, 58.9, -35.4], radius: 0 },
   { name: 'Jalur ambulans', box: [58.8, -40.4, 65.2, 35.6], radius: 0 },
+  { name: 'Teluk ambulans', box: [65, 2.6, 68.4, 14.2], radius: 0 },
   { name: 'Halaman gedung parkir', box: [-54, -34.9, -18.4, -29], radius: 2 },
   // Bukaan dari jalan umum ke jalur dalam.
   { name: 'Masuk dari Jl. H. Subeno', box: [23.5, -46.6, 28.5, -40.3], radius: 0 },
@@ -43,6 +44,9 @@ export const lanes = [
   { name: 'Masuk ambulans', box: [65, 30.6, 70.4, 36], radius: 0 },
   { name: 'Drop-off dari Jl. Perkebunan', ring: [[70.4, -17.6], [70.4, -8.4], [46.8, -34.9], [54.6, -34.9]] },
 ];
+
+/** Ramp kendaraan ke Semi Basement, di celah lantai dasar sisi barat laut. Kemiringannya indikatif. */
+export const basementRamp = { box: [0.94, -35.4, 8.14, -20], from: 0.16, to: -3 };
 
 /** Bidang hijau berkanstin. */
 export const greens = [
@@ -53,7 +57,11 @@ export const greens = [
   { name: 'Jalur tanam barat laut', box: [-8, -44, 22.6, -41], radius: 1.4 },
   { name: 'Jalur tanam sudut utara', box: [35.8, -44, 68, -41], radius: 1.4 },
   { name: 'Jalur tanam timur laut', box: [65.9, -39.5, 68.3, -19], radius: 1.1 },
-  { name: 'Jalur tanam ambulans', box: [65.9, -6.5, 68.3, 28.5], radius: 1.1 },
+  { name: 'Jalur tanam ambulans utara', box: [65.9, -12.5, 68.3, 1.6], radius: 1.1 },
+  { name: 'Jalur tanam ambulans selatan', box: [65.9, 15, 68.3, 29.4], radius: 1.1 },
+  { name: 'Jalur tanam tirai sirip', box: [10.4, -35.3, 45.4, -33.8], radius: 0.6 },
+  { name: 'Jalur tanam UGD', box: [59.6, -17.6, 61.2, -1.6], radius: 0.6 },
+  { name: 'Pulau sudut lobi', box: [57.9, -34.9, 60.9, -31.2], radius: 1.4 },
   { name: 'Jalur tanam parkir', box: [-45.8, -44, -18, -41], radius: 1.4 },
   { name: 'Garden Courtyard barat', box: [-7, 13, 2.4, 36], radius: 1.2 },
   { name: 'Garden Courtyard timur', box: [5.2, 2.6, 14.8, 22], radius: 1.2 },
@@ -69,27 +77,15 @@ export const masses = {
   hall: { ring: [[-90.1, 21.4], [-22.1, 20.9], [-21.4, 122.9], [-89.4, 123.4]], height: 7 },
 };
 
-/** Alat pada lembar Roof Floor: heat pump, dua pressure tank 3.000 L, pompa, dan pipa HWS di Blok Barat. */
-export const rooftop = {
-  y: 36.92,
-  heatPumps: [[-52, -15.2], [-48.6, -15.2], [-45.2, -15.2], [-41.8, -15.2]],
-  tanks: [[-37.4, -15.4], [-34.6, -15.4]],
-  pumps: [[-31.6, -16.2], [-31.6, -14.4]],
-  pipes: [[-53, -12.9, -29], [-53, -12.5, -29]],
-  // Exhaust fan di atas shaft Blok Timur.
-  fans: [[2, -6], [8, -6], [14, -6], [30, 1.6], [36, 1.6]],
-  masts: [[-55, -17.6], [43, -9.6]],
-};
-
 export const signs = [
-  { text: 'LOBI', background: '#17252b', at: [53.75, 6.02, -36.63], turn: Math.PI, width: 5.2 },
-  { text: 'UGD', background: '#a11d12', at: [63.13, 5.62, 13], turn: Math.PI / 2, width: 5.2 },
+  { text: 'LOBI', background: '#17252b', at: [52.3, 5.1, -25.46], turn: 2.24, width: 4.2 },
 ];
 
-/** Orang yang berdiri di [x, z], di luar jalur kendaraan dan jalur jalan kaki. */
+/** Orang yang berdiri di [x, z, tinggi pijakan], di luar jalur kendaraan dan jalur jalan kaki. */
 export const people = [
-  [47.5, -34.6], [49.2, -33.9], [55.6, -33.8], [56.4, -34.4], [36, -34.2], [31.2, -34.6], [12.6, -34.4], [62.2, 3],
-  [3.3, 15], [3.2, 24.4], [3.2, 25.2], [18, 9], [-14.6, 39.6], [-20, -45.4], [-24, -33.8],
+  [36, -32.7], [31.2, -32.4], [12.6, -32.9], [24.4, -32.5], [58, 3],
+  [3.3, 15], [3.2, 24.4], [3.2, 25.2], [15, 9], [-14.6, 39.6], [-20, -45.4], [-24, -33.8],
+  [51.6, -29.7, 0.8], [52.3, -29.1, 0.8], [56.6, -23.1, 0.8], [58, -21.9, 0.8], [47.2, -32.8, 0.8],
 ];
 
 /**
@@ -171,15 +167,19 @@ export const walks = [
   { name: 'Trotoar seberang', y: 0.13, path: [[-90, -76.2], [110, -76.2]], people: ['pengunjung', 'pengunjung', 'pengunjung', 'pengunjung'] },
   { name: 'Trotoar Jl. Perkebunan', y: 0.13, path: [[68.95, -30], [68.95, 26]], people: ['pengunjung', 'koas', 'pengunjung'] },
   { name: 'Trotoar FK', y: 0.13, path: [[68.95, 44], [68.95, 82]], people: ['koas', 'koas', 'pengunjung'] },
-  { name: 'Drop-off lobi', y: 0.17, path: [[10, -32.7], [48, -32.9], [51, -30.6]], people: ['pengunjung', 'pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Drop-off lobi', y: 0.13, path: [[10, -32.6], [44.6, -32.6]], people: ['pengunjung', 'medis'] },
+  { name: 'Undakan lobi', y: 0.8, path: [[48.4, -31.9], [57.8, -20.4]], people: ['pengunjung', 'pengunjung', 'medis', 'pengunjung'] },
   { name: 'Teras UGD', y: 0.17, path: [[57.9, 5], [57.9, 21]], people: ['medis', 'medis'] },
   { name: 'Sisi University Access Road', y: 0.13, path: [[-12.9, -32], [-12.9, 34], [-13.8, 62], [-12.6, 96]], people: ['koas', 'pengunjung', 'koas', 'pengunjung', 'koas', 'medis'] },
   { name: 'Boulevard Kawasan', y: 0.13, path: [[-14, 95], [4, 95.4], [27, 95.2], [56, 94.6]], people: ['koas', 'koas', 'pengunjung', 'pengunjung'] },
   { name: 'Jalur kampus utara', y: 0.13, path: [[-18, 14.8], [-140, 15.6]], people: ['koas', 'koas', 'pengunjung', 'koas'] },
-  { name: 'Garden Courtyard', y: 0.13, path: [[4.6, 2], [4.6, 23.4], [16.4, 23.5]], people: ['pengunjung', 'medis', 'pengunjung'] },
-  { name: 'Selasar ke Gedung FK', y: 0.13, path: [[15.6, 24], [15.6, 33.4], [20.4, 35.4]], people: ['koas', 'koas', 'medis', 'koas'] },
-  { name: 'Roof Garden lantai 5 timur', y: 24.46, path: [[-5.5, -21.6], [43, -21.6]], people: ['pengunjung', 'medis', 'pengunjung'] },
-  { name: 'Roof Garden lantai 5 barat', y: 24.46, path: [[-54.5, -21.6], [-23.5, -21.6]], people: ['pengunjung', 'pengunjung'] },
-  { name: 'Sky Garden lantai 6', y: 28.96, path: [[-4, -3.4], [33.5, -3.4]], people: ['pengunjung', 'medis'] },
-  { name: 'Taman lantai 2', y: 12.16, path: [[-5.5, 1.7], [17, 1.7]], people: ['medis', 'pengunjung'] },
+  { name: 'Garden Courtyard', y: 0.13, path: [[4.6, 2], [4.6, 23.4], [15, 23.5]], people: ['pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Selasar ke Gedung FK', y: 0.13, path: [[15.4, 24], [15.4, 33.4], [20.4, 35.4]], people: ['koas', 'koas', 'medis', 'koas'] },
+  { name: 'Taman lantai 2', y: 11.24, path: [[-2, 3.2], [20.2, 3.2], [20.2, 29]], people: ['medis', 'pengunjung', 'pengunjung'] },
+  { name: 'Teras lantai 3', y: 15.44, path: [[-2, -1.6], [22, -1.6]], people: ['medis', 'pengunjung'] },
+  { name: 'Taman lantai 4 ke Gedung FK', y: 19.64, path: [[29.9, 10], [29.9, 54]], people: ['koas', 'koas', 'medis', 'pengunjung', 'koas'] },
+  { name: 'Roof Garden lantai 5 timur', y: 23.84, path: [[-5.5, -22.4], [34, -22.4]], people: ['pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Roof Garden lantai 5 barat', y: 23.84, path: [[-23.1, -28.4], [-23.1, -15]], people: ['pengunjung', 'pengunjung'] },
+  { name: 'Taman lantai 6', y: 28.04, path: [[-5.4, 3.2], [27, 3.2]], people: ['pengunjung', 'medis'] },
+  { name: 'Teras lantai 7', y: 32.24, path: [[-42, -27.4], [-29, -27.4]], people: ['pengunjung', 'medis'] },
 ];

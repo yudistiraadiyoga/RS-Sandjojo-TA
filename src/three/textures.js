@@ -213,23 +213,6 @@ export function louvreTexture() {
   return toTexture(canvas, { metres: [2, 1.6] });
 }
 
-/** Two fluorescent battens per bay on the ceiling of the parking decks, with their light around them. */
-export function lampRowTexture() {
-  const [canvas, ctx] = canvasOf(256, 256);
-  ctx.fillStyle = '#2a251e';
-  ctx.fillRect(0, 0, 256, 256);
-  [64, 192].forEach((x) => {
-    const g = ctx.createRadialGradient(x, 128, 0, x, 128, 86);
-    g.addColorStop(0, 'rgba(255,226,180,0.55)');
-    g.addColorStop(1, 'rgba(255,226,180,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - 64, 0, 128, 256);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x - 5, 82, 10, 92);
-  });
-  return toTexture(canvas, { metres: [8, 5] });
-}
-
 /** Floor of a parking deck: worn concrete with a pool of light below every batten. */
 export const lampPoolTexture = () =>
   surface({

@@ -202,12 +202,12 @@ export function createLivingSite({ traffic, walks, people }, camera) {
       });
     });
   });
-  people.forEach(([x, z], i) => {
+  people.forEach(([x, z, y = 0.16], i) => {
     const turn = rand() * Math.PI * 2;
     cast.push({
       ...dress(i % 4 === 1 ? 'medis' : 'pengunjung'),
       move(_, out) {
-        out.set([x, z, turn, 0, 0, 1, 0.16]);
+        out.set([x, z, turn, 0, 0, 1, y]);
       },
     });
   });

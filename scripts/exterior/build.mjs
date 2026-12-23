@@ -19,7 +19,7 @@ import { hospital } from './hospital.mjs';
 const OUT = new URL('../../public/models/RS_Sandjojo_Sample.glb', import.meta.url);
 const GLOW = 32;
 
-const floors = [...(await hospital()), ...faculty()];
+const floors = [...hospital(), ...faculty()];
 const parts = { surface: [], glass: [], leaf: [], clear: [] };
 const numbered = (g, floor) => {
   g.userData.floor = floor;

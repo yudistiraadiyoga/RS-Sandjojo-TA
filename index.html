@@ -231,16 +231,12 @@
       <ol class="guide-steps">
         <li>
           <strong>Render dari Google Flow.</strong>
-          Simpan gambar ke <code>public/renders/</code>, lalu isi <code>renderImage: '/renders/nama_file.jpg'</code> pada instalasi terkait di <code>src/data/hospitalFloors.js</code> <code>parkingFloors.js</code>, atau <code>fkFloors.js</code>.
+          Simpan gambar ke <code>public/renders/</code>, lalu isi <code>renderImage: '/renders/nama_file.jpg'</code> pada instalasi terkait di <code>src/data/hospitalFloors.js</code>, <code>parkingFloors.js</code>, atau <code>fkFloors.js</code>.
         </li>
         <li>
-          <strong>Model dari SketchUp.</strong>
-          Beri nama grup persis seperti daftar ini.<br />
+          <strong>Model tampilan luar.</strong>
+          Bentuk tiap lantai ada di <code>scripts/exterior/</code>. Setelah diubah, jalankan <code>npm run build:exterior</code>. Nama lantai di dalam model tetap seperti ini.<br />
           <span id="guideNodes"></span>
-        </li>
-        <li>
-          <strong>Ekspor.</strong>
-          Simpan sebagai <code>.glb</code>, lalu timpa <code>public{{model.url}}</code>. Model latihan untuk SketchUp ada di folder <code>sample-model-3d</code>.
         </li>
         <li>
           <strong>Denah.</strong>

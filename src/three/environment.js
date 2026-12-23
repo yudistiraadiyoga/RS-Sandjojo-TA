@@ -5,7 +5,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masterPlan } from '../config/masterPlan.js';
 import { campusParts, facultyLot } from './campus.js';
 import { finish, setSeeThrough } from './materials.js';
-import { rooftopParts } from './rooftop.js';
 import { block, grow, series, slab, weld } from './shapes.js';
 import { groundMap, seeded, signTexture } from './textures.js';
 import { neighbours, terrainGeometry } from './terrain.js';
@@ -69,7 +68,11 @@ function plantingPlaces(clumps) {
       ...row(37.2, 66, 1.7, (x) => [x, -41.6]),
       ...row(-44.6, -19, 1.7, (x) => [x, -41.6]),
       ...row(-38, -20.4, 1.8, (z) => [66.4, z]),
-      ...row(-5.4, 27, 1.8, (z) => [66.4, z]),
+      ...row(-11.4, 0.8, 1.8, (z) => [66.4, z]),
+      ...row(16.2, 28.6, 1.8, (z) => [66.4, z]),
+      ...row(11.4, 44.8, 1.6, (x) => [x, -34.75]),
+      ...row(-16.6, -2.4, 1.6, (z) => [60.4, z]),
+      [59.4, -34], [58.8, -33], [59.8, -32.6],
       ...row(-27, 62, 3.1, (x) => [x, -55.4]),
       ...row(14.4, 35, 2.1, (z) => [1.4, z]),
       ...row(3.8, 21, 2.1, (z) => [13.8, z]),
@@ -95,7 +98,8 @@ function lampPlaces() {
     ],
     bollards: [
       ...row(2, 46, 5.5, (x) => ({ x, z: -40.5, y: 0.13 })),
-      ...row(-28, 26, 6, (z) => ({ x: 65.3, z, y: 0.13 })),
+      ...row(-28, 2, 6, (z) => ({ x: 65.3, z, y: 0.13 })),
+      ...row(16, 29, 6, (z) => ({ x: 65.3, z, y: 0.13 })),
       ...row(4, 35, 4.4, (z) => ({ x: 3.8, z, y: 0.13 })),
       ...row(20, 38, 4.5, (x) => ({ x, z: 39, y: 0.94 })),
       ...row(15, 43, 5.6, (x) => ({ x, z: 80.4, y: 0.94 })),
@@ -206,14 +210,27 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
     [-330, -46.6, 70.4, -44.4], [68.6, -44.4, 70.4, 330], [86, -65, 88.4, 330],
     [-330, -77.4, 330, -75],
   ];
+  const { hospital, ...others } = layout.parcels;
+  const ramp = layout.basementRamp;
+  const [rx0, rz0, rx1, rz1] = ramp.box;
+  const corners = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const incline = new THREE.Shape([[-rz0, ramp.from], [-rz1, ramp.to], [-rz1, ramp.to - 0.3], [-rz0, ramp.from - 0.3]].map(([a, b]) => new THREE.Vector2(a, b)));
   const flatGround = finished([
-    ['asphalt', [...asphalt.map((r) => block(r.box, -0.36, 0.4)), ...drawn('asphalt')]],
+    ['asphalt', [
+      ...asphalt.map((r) => block(r.box, -0.36, 0.4)), ...drawn('asphalt'),
+      new THREE.ExtrudeGeometry(incline, { depth: rx1 - rx0, bevelEnabled: false }).rotateY(Math.PI / 2).translate(rx0, 0, 0),
+    ]],
     ['marking', [...streetMarkings(asphalt), ...siteMarkings()]],
-    ['paving', [...[...Object.values(layout.parcels), ...walks].map((b) => block(b, -0.3, 0.3 + CURB)), ...drawn('paving')]],
+    ['paving', [
+      ...[...Object.values(others), ...walks].map((b) => block(b, -0.3, 0.3 + CURB)),
+      slab(corners(hospital), -0.3, CURB, [corners(ramp.box)]),
+      ...drawn('paving'),
+    ]],
     ['lane', [...layout.lanes.map((l) => (l.ring ? slab(l.ring, -0.2, CURB + 0.03) : block(l.box, -0.2, 0.2 + CURB + 0.035, l.radius))), ...drawn('lane')]],
     ['curb', [
       ...layout.greens.map((g) => block(g.box, -0.2, 0.48, g.radius)),
       ...drawn('curb'),
+      ...[rx0 - 0.2, rx1].map((x) => block([x, rz0 + 1.6, x + 0.2, rz1], ramp.to, 0.85 - ramp.to)),
     ]],
     ['grass', [...layout.greens.map((g) => block(grow(g.box, -0.22), 0, 0.33, Math.max(0.2, g.radius - 0.22))), ...drawn('grass')]],
   ]);
@@ -221,12 +238,7 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
   add(mergeGeometries([flatGround, weld(terrainGeometry())]), site.ground).renderOrder = 1;
   add(lot.water, site.water);
 
-  // Context buildings, and the plant on the hospital roof
-  const roof = rooftopParts(layout.rooftop);
-  add(finished([
-    ['model', campus.parts.model], ['pole', roof.dark],
-    ['steel', roof.steel], ['louvre', roof.louvre],
-  ]), site.surface, true);
+  add(finished([['model', campus.parts.model]]), site.surface, true);
   const town = neighbours(site, 131);
   group.add(...town.meshes, ...farTrees(vary(town.trees, { h: 11, spread: 0.6, w: 1.1, seed: 21 }), site));
 
@@ -264,10 +276,7 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
   group.add(scatter(post, site.surface, posts), scatter(bollard, site.surface, bollards, flat));
 
   // Parked cars as [x, z, turn]. Whatever moves is drawn by livingSite.js.
-  const cars = [
-    ...[-51.7, -46.5, -43.9, -36.1, -28.3].map((x) => [x, -31.6, Math.PI / 2]),
-    ...[-16.3, -9.5, 0.7].map((z) => [63.4, z, 0]),
-  ].map(([x, z, turn], i) => ({ x, z, turn, y: 0.12, h: 1, color: PAINT[i % PAINT.length] }));
+  const cars = [[-32.7, -33.7, 0], [67, 8.8, Math.PI / 2]].map(([x, z, turn], i) => ({ x, z, turn, y: 0.12, h: 1, color: PAINT[i % PAINT.length] }));
   const car = carGeometries();
   group.add(scatter(finished([['paint', [car.body]], ['carGlass', [car.dark]]]), site.surface, cars));
 

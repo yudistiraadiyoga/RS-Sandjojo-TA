@@ -57,19 +57,19 @@ src/
   main.js             menghubungkan data dengan komponen
 ```
 
-## Mengganti model 3D
+## Memperbarui model 3D luar
 
-1. Di SketchUp, beri nama grup tiap lantai persis seperti ini:
-   - Rumah sakit: `Hospital_B1`, `Hospital_SB`, `Hospital_GF`, `Hospital_L1` sampai `Hospital_L7`, `Hospital_RF`
-   - Parkir: `Parking_SB`, `Parking_GF`, `Parking_L1` sampai `Parking_L4`
-   - Gedung FK: `FK_SB`, `FK_GF`, `FK_L1` sampai `FK_L6`, `FK_RF`
-   - Tapak dan jalan: `Site_Context`
-2. Pakai satuan meter, lalu ekspor sebagai `.glb`. Usahakan di bawah 15 MB. Jangan memakai kompresi Draco, karena pembacanya belum dipasang.
-3. Timpa `public/models/RS_Sandjojo_Sample.glb`, atau simpan dengan nama lain dan ubah `model.url` di `projectConfig.js`.
-   Material yang bernama `mat_glass_warm`, `mat_slab`, dan seterusnya otomatis diganti dengan resep dari `src/three/materials.js`, lalu `src/three/facade.js` menambahkan kusen, sirip tipis, railing, kanopi, rangka jembatan, dan isi dek parkir di sekelilingnya. Detail tambahan itu indikatif dan tidak ada di berkas `.glb`. Material dengan nama lain tampil sesuai isi berkas. Isi bawaan `Site_Context` disembunyikan dan diganti tapak dari `siteContext.js`.
-4. Jalankan `npm run check`. Perintah ini menyebut nama lantai yang tidak ditemukan di model.
-5. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
-6. Setelah tampilan luar berubah, jalankan `npm run build`, `npm run poster`, lalu `npm run build` lagi, supaya gambar halaman pertama ikut baru.
+Tampilan luar ketiga gedung digambar oleh `npm run build:exterior`, yang menulis `public/models/RS_Sandjojo_Sample.glb`.
+
+1. Ubah sumbernya di `scripts/exterior/`:
+   - `hospital.json`: kontur, dinding luar, kolom, teras, dan ramp tiap lantai RS dan parkir, dibaca dari denah. Satuannya meter, dengan sumbu yang sama seperti di `siteContext.js`.
+   - `hospital.mjs`: elevasi lantai dari potongan A-A, lalu tirai sirip, panel, pita, dan huruf dari gambar tampak.
+   - `faculty.mjs`: Gedung FK dan jembatannya.
+2. Jalankan `npm run build:exterior`, lalu `npm run check`. Pemeriksaan ini menyebut nama lantai yang tidak ada di model. Nama lantainya tetap: `Hospital_B1` sampai `Hospital_RF`, `Parking_SB` sampai `Parking_L4`, dan `FK_SB` sampai `FK_RF`.
+3. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
+4. Jalankan `npm run build`, `npm run poster`, lalu `npm run build` lagi, supaya gambar halaman pertama ikut baru.
+
+Ekspor `.glb` langsung dari SketchUp tidak bisa dipasang di sini, karena halaman ini memerlukan data tambahan yang ditulis oleh `npm run build:exterior`.
 
 ## Mengganti denah
 
