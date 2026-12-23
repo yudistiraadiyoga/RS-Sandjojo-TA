@@ -12,6 +12,9 @@ const BASE = '/interior/';
 // The light maps hold half of the baked value, and a basic material divides light by pi.
 const LIGHT_SCALE = 2 * Math.PI;
 const MASK_SIZE = 512;
+// Metres round a bridge within which the building at its other end is shown, and from where it fades.
+const REACH = 30;
+const REACH_FULL = 12;
 
 const draco = new DRACOLoader(new THREE.LoadingManager().setURLModifier(asset)).setDecoderPath('/draco/');
 const gltf = new GLTFLoader().setDRACOLoader(draco);
@@ -75,7 +78,7 @@ function loadKit(name) {
 /** Vehicles, plant and kitchen pieces sit in a second file, fetched with the first floor that needs one. */
 async function loadParts(data) {
   const kit = await loadKit('kit');
-  const kinds = [...new Set([...Object.keys(data.items), ...data.walk.map((w) => w.k)])];
+  const kinds = [...new Set([...Object.keys(data.items), ...data.walk.flatMap((w) => (w.push ? [w.k, w.push] : [w.k]))])];
   if (kinds.every((kind) => kit.has(kind))) return kit;
   const parts = new Map([...kit, ...(await loadKit('teknik'))]);
   const missing = kinds.filter((kind) => !parts.has(kind));
@@ -83,7 +86,7 @@ async function loadParts(data) {
     // A floor without a few pieces of equipment is worth more than no floor.
     console.error(`Alat tidak ada di kit.glb maupun teknik.glb: ${missing.join(', ')}`);
     missing.forEach((kind) => delete data.items[kind]);
-    data.walk = data.walk.filter((w) => parts.has(w.k));
+    data.walk = data.walk.filter((w) => parts.has(w.k) && (!w.push || parts.has(w.push)));
   }
   return parts;
 }
@@ -98,8 +101,8 @@ export async function warmUp(floorIds) {
 const MASK_GLSL = `
 #define WALL_TOP 2.7
 #define WALL_LOW .28
-uniform sampler2D uMask; uniform vec4 uMaskBox; uniform float uFocus;
-float outside(vec2 p) { return smoothstep(.62, .38, texture2D(uMask, (p - uMaskBox.xy) / uMaskBox.zw).r) * uFocus; }
+uniform sampler2D uMask; uniform vec4 uMaskBox; uniform float uFocus; uniform float uOpen;
+float outside(vec2 p) { return smoothstep(.62, .38, texture2D(uMask, (p - uMaskBox.xy) / uMaskBox.zw).r * uOpen) * uFocus; }
 `;
 
 /**
@@ -146,7 +149,8 @@ function placements(rows) {
   );
 }
 
-export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
+/** With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades. */
+export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null }) {
   const id = floorId.toLowerCase();
   const map = async (name) => {
     // An image element would be decoded on the main thread at the first draw, during the flight to the floor.
@@ -179,7 +183,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
   mask.flipY = false;
   mask.generateMipmaps = false;
   mask.minFilter = THREE.LinearFilter;
-  const uniforms = { uMask: { value: mask }, uMaskBox: { value: corner }, uFocus: { value: 0 }, uBackdrop: { value: backdrop } };
+  const uniforms = { uMask: { value: mask }, uMaskBox: { value: corner }, uFocus: { value: 0 }, uOpen: { value: 1 }, uBackdrop: { value: backdrop } };
 
   const group = new THREE.Group();
   const disposables = [mask, floorLight, wallLight];
@@ -209,7 +213,11 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
   const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
   disposables.push(solid);
   await breathe();
-  Object.entries(data.items).forEach(([kind, rows]) => {
+  const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
+  const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH;
+  Object.entries(data.items).forEach(([kind, all]) => {
+    const rows = all.filter(isNear);
+    if (!rows.length) return;
     const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
     placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.frustumCulled = false;
@@ -218,10 +226,22 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
   });
 
   await breathe();
-  const standing = Object.entries(data.items).filter(([kind]) => kind.startsWith('p_')).flatMap(([, rows]) => rows);
-  const walkers = createWalkers(data.walk, standing, parts, (material) => focusable(material, uniforms, { instanced: true }));
+  const standing = Object.entries(data.items).filter(([kind]) => kind.startsWith('p_')).flatMap(([, rows]) => rows).filter(isNear);
+  const walkers = createWalkers(joint ? [] : data.walk, standing, parts, (material) => focusable(material, uniforms, { instanced: true }));
   group.add(walkers.group);
   disposables.push(...walkers.disposables);
+
+  const toMask = ([x, y]) => [((x - corner.x) / size) * MASK_SIZE, ((-y - corner.y) / size) * MASK_SIZE];
+  if (joint) {
+    const [x, y] = toMask(joint);
+    const soft = pen.createRadialGradient(x, y, (REACH_FULL / size) * MASK_SIZE, x, y, (REACH / size) * MASK_SIZE);
+    soft.addColorStop(0, '#fff');
+    soft.addColorStop(1, '#000');
+    pen.fillStyle = soft;
+    pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
+    mask.needsUpdate = true;
+    uniforms.uFocus.value = 1;
+  }
 
   return {
     group,
@@ -232,7 +252,6 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
     update: walkers.update,
     /** Draws the outline of one Instalasi into the mask. The soft edge keeps its own walls standing. */
     maskSection(sectionId) {
-      const toPx = ([x, y]) => [((x - corner.x) / size) * MASK_SIZE, ((-y - corner.y) / size) * MASK_SIZE];
       pen.fillStyle = '#000';
       pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
       pen.fillStyle = pen.strokeStyle = '#fff';
@@ -240,7 +259,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy }) {
       pen.lineJoin = 'round';
       pen.beginPath();
       (data.sections[sectionId] ?? [data.outline]).forEach((ring) => {
-        ring.map(toPx).forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+        ring.map(toMask).forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
         pen.closePath();
       });
       pen.fill('evenodd');

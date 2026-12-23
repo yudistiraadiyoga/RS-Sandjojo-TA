@@ -113,6 +113,24 @@
 .interior-num:hover,
 .interior-num.active { background: var(--gold); color: var(--navy-deep); }
 
+.interior-gate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--navy-deep);
+  border-radius: 4px;
+  background: rgba(247, 246, 242, 0.92);
+  color: var(--navy-deep);
+  font-family: var(--f-sans);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.interior-gate:hover { background: var(--navy-deep); color: #fff; }
+.interior-gate[hidden] { display: none; }
+
 @media (max-width: 900px) {
   .plan-topbar { flex-wrap: wrap; }
   .floor-model-note { display: none; }

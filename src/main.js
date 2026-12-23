@@ -33,6 +33,7 @@ const guide = createGuideModal();
 const interior = createInteriorViewer({
   onHoverInst: (inst) => explorer.point(inst?.id ?? null),
   onSelectInst: (inst) => explorer.enterInst(inst),
+  onSelectFloor: (floor) => explorer.open(floor),
 });
 const modal = createInstalasiModal(interior, {
   onToggle: (open) => explorer.setInert(open),

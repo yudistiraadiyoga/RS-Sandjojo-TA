@@ -2,6 +2,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import * as config from '../src/config/projectConfig.js';
+import { BRIDGES } from '../src/data/bridges.js';
 import { concept } from '../src/data/editorial.js';
 import { FLOORS } from '../src/data/index.js';
 import { SECTION_SHAPES } from '../src/data/sectionShapes.js';
@@ -68,10 +69,12 @@ for (const id of config.interiorFloors) {
   );
   if (!inPublic(`/interior/${name}.json`)) continue;
   const { items, walk } = JSON.parse(readFileSync(new URL(`../public/interior/${name}.json`, import.meta.url)));
-  new Set([...Object.keys(items), ...walk.map((w) => w.k)]).forEach((kind) =>
+  new Set([...Object.keys(items), ...walk.flatMap((w) => [w.k, ...(w.push ? [w.push] : [])])]).forEach((kind) =>
     expect(kitParts.has(kind), `Lantai ${id}: alat "${kind}" tidak ada di kit.glb maupun teknik.glb`)
   );
 }
+
+BRIDGES.flatMap((b) => b.floors).forEach((id) => expect(floorIds.includes(id), `bridges.js: lantai "${id}" tidak ada di data`));
 
 if (inPublic(config.model.url)) {
   const nodes = readNodeNames(config.model.url);

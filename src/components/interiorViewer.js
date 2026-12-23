@@ -4,8 +4,9 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { interiorFloors } from '../config/projectConfig.js';
-import { getFloorsByBuilding } from '../data/index.js';
+import { buildings, interiorFloors } from '../config/projectConfig.js';
+import { neighboursOf } from '../data/bridges.js';
+import { getFloorById, getFloorsByBuilding } from '../data/index.js';
 import { onPoint, prefersReducedMotion } from '../utils/dom.js';
 
 const BACKDROP = 0xe9e6df;
@@ -20,6 +21,7 @@ const APPROACH = 0.7;
 const CLICK_SLOP = 5;
 const TINT = 0.34;
 const MAIN_SHARE = 0.75;
+const TOUCHES = 4; // metres between an Instalasi and a bridge for both to stay on show
 const ROOM_TURNS = [0.42, 1.2, -0.42, -1.2];
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
@@ -60,7 +62,7 @@ function roomiest(rings) {
   return best.at;
 }
 
-export function createInteriorViewer({ onHoverInst, onSelectInst }) {
+export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor }) {
   const root = document.createElement('div');
   root.className = 'interior';
   root.innerHTML = '<p class="interior-status" role="status"></p>';
@@ -76,6 +78,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
   let turned = false; // the user has moved the camera since the room came on show
   let section = null; // the Instalasi on show, or null for the whole floor
   let zones = [];
+  let beyond = []; // what the bridges of this floor lead to, in the other building
   let active = null;
   let move = null; // a timed camera move
   let running = false;
@@ -253,6 +256,13 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
       z.mesh.material.opacity += (goal - z.mesh.material.opacity) * (1 - Math.exp(-dt / 0.07));
       z.mesh.visible = z.mesh.material.opacity > 0.004;
     });
+    beyond.forEach((part) => {
+      const open = part.model.uniforms.uOpen;
+      const goal = !section || part.touches(section) ? 1 : 0;
+      open.value += (goal - open.value) * (1 - Math.exp(-dt / 0.18));
+      part.model.group.visible = goal > 0 || open.value > 0.01;
+      part.gate.hidden = Boolean(section);
+    });
     draw();
   }
 
@@ -266,7 +276,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
   function placeLabels() {
     const w = root.clientWidth;
     const h = root.clientHeight;
-    zones.forEach(({ label, spot }) => {
+    [...zones, ...beyond.map(({ gate, spot }) => ({ label: gate, spot }))].forEach(({ label, spot }) => {
       hit.copy(spot).project(camera);
       label.style.transform = `translate(${((hit.x + 1) / 2) * w}px, ${((1 - hit.y) / 2) * h}px) translate(-50%, -50%)`;
     });
@@ -381,6 +391,50 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     }, PREFETCH_AFTER_MS);
   }
 
+  function dropBeyond() {
+    beyond.forEach(({ model: part, gate }) => {
+      scene.remove(part.group);
+      part.dispose();
+      gate.remove();
+    });
+    beyond = [];
+  }
+
+  /** Goes on through the bridges: the near end of the neighbouring building, at its true place and level. */
+  async function joinBeyond(target, mine) {
+    const { loadFloorModel } = await import('../three/interior/floorModel.js');
+    for (const { id, at } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
+      const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at });
+      const [x0, z0] = model?.data.origin ?? [];
+      if (mine !== ticket || !model) {
+        part.dispose();
+        return;
+      }
+      part.group.position.set(part.data.origin[0] - x0, 0, part.data.origin[1] - z0);
+      part.uniforms.uOpen.value = 0;
+      await renderer.compileAsync(part.group, camera, scene);
+      for (const texture of part.textures) {
+        renderer.initTexture(texture);
+        await new Promise((done) => setTimeout(done));
+      }
+      if (mine !== ticket) {
+        part.dispose();
+        return;
+      }
+      scene.add(part.group);
+      const next = getFloorById(id);
+      const gate = document.createElement('button');
+      gate.type = 'button';
+      gate.className = 'interior-gate';
+      gate.textContent = `${buildings.find((b) => b.id === next.building).name} ${next.code}`;
+      gate.addEventListener('click', () => onSelectFloor(next));
+      labels.append(gate);
+      const [x, y] = [at[0] - x0, z0 - at[1]];
+      const touches = (inst) => (model?.data.sections[inst.id] ?? []).some((ring) => covers([ring], x, y) || ring.some((p) => Math.hypot(p[0] - x, p[1] - y) < TOUCHES));
+      beyond.push({ model: part, gate, touches, spot: new THREE.Vector3(x, 3.2, -y) });
+    }
+  }
+
   /** Puts a floor on show. `rise` starts from the view of the plan and lifts the camera out of it. */
   async function show(target, { rise = false } = {}) {
     if (!renderer) start();
@@ -389,6 +443,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     const mine = ticket;
     if (floor !== target) {
       if (model) scene.remove(model.group);
+      dropBeyond();
       model = null;
       zones.forEach(({ mesh }) => scene.remove(mesh));
       zones = [];
@@ -433,6 +488,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst }) {
     // Read by scripts/checkFloors.js.
     root.dataset.shown = target.id;
     if (mine === ticket) prefetchNear(target);
+    if (mine === ticket && !beyond.length) joinBeyond(target, mine).catch((err) => console.error(`Sambungan jembatan ${target.id} gagal dimuat:`, err));
     return mine === ticket;
   }
 
