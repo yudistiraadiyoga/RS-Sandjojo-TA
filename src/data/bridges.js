@@ -7,6 +7,7 @@ export const BRIDGES = [
   { floors: ['L2', 'F2'], at: [26, 31.4] },
   { floors: ['L4', 'F4'], at: [29.9, 43.2] },
   { floors: ['L5', 'F5'], at: [33.9, 31.4] },
+  { floors: ['L2', 'P2'], at: [-7.86, -23] },
   { floors: ['L3', 'P3'], at: [-7.86, -23] },
   { floors: ['L4', 'P4'], at: [-7.86, -23] },
 ];
