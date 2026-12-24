@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import * as config from './src/config/projectConfig.js';
 
@@ -21,12 +21,10 @@ const projectText = {
 
 /** A mark of the content of every file in public/, by its address. See src/utils/assets.js. */
 function assetVersions() {
-  const files = readdirSync('public', { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  // The server builds with Node 18.19, where directory entries have no parentPath yet.
+  const files = readdirSync('public', { recursive: true }).map((file) => `public/${file}`.replaceAll('\\', '/')).filter((path) => statSync(path).isFile());
   return Object.fromEntries(
-    files.map(({ parentPath, name }) => {
-      const path = `${parentPath}/${name}`.replaceAll('\\', '/');
-      return [path.slice('public'.length), createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 8)];
-    })
+    files.map((path) => [path.slice('public'.length), createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 8)])
   );
 }
 
