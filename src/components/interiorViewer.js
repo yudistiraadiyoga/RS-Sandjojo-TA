@@ -13,6 +13,8 @@ const BACKDROP = 0xe9e6df;
 const FOV = 34;
 const MAX_PIXEL_RATIO = 2;
 const MAX_FLOORS = 2; // floors kept on the graphics card
+const HURRY_MS = 350; // floors changed quicker than this are passed by
+const SETTLE_MS = 140; // and the one stopped at starts to load after this pause
 const PREFETCH_AFTER_MS = 1500; // once a floor is on show, so its own opening stays smooth
 const RISE_MS = 1100; // from the view of the plan to the oblique view
 const ENTER_MS = 440;
@@ -21,6 +23,8 @@ const APPROACH = 0.7;
 const CLICK_SLOP = 5;
 const TINT = 0.34;
 const MAIN_SHARE = 0.75;
+const EDGE = 10; // pixels between a bridge button and the edge of the picture
+const RESET_ROW = 46; // height at the bottom taken by the reset button
 const TOUCHES = 4; // metres between an Instalasi and a bridge for both to stay on show
 const ROOM_TURNS = [0.42, 1.2, -0.42, -1.2];
 
@@ -85,7 +89,8 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   let frameId = 0;
   let last = 0;
   let clock = 0;
-  let ticket = 0;
+  let ticket = 0; // tells the latest request for a floor from those it replaced
+  let changedAt = 0;
   let prefetchTimer = 0;
   let home = null; // the view to go back to from an Instalasi
   const scene = new THREE.Scene();
@@ -283,13 +288,20 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   function placeLabels() {
     const { w, h } = frame;
     const snap = (v) => Math.round(v * window.devicePixelRatio) / window.devicePixelRatio;
-    [...zones, ...beyond.map(({ gate, spot }) => ({ label: gate, spot }))].forEach(({ label, spot }) => {
+    [...zones, ...beyond.map(({ gate, spot }) => ({ label: gate, spot, held: true }))].forEach(({ label, spot, held }) => {
       hit.copy(spot).project(camera);
-      const x = ((hit.x + 1) / 2) * w;
+      let x = ((hit.x + 1) / 2) * w;
       let y = ((1 - hit.y) / 2) * h;
       // Labels stay above the note in the corner instead of sliding under it.
       if (x < noteCorner.right && y < h && y > noteCorner.top - 20) y = noteCorner.top - 20;
       if (!label.halfSize?.[0]) label.halfSize = [label.offsetWidth / 2, label.offsetHeight / 2];
+      if (held) {
+        // The way over a bridge stays in reach, at the edge nearest to it, also when the bridge is out of sight.
+        const [halfW, halfH] = label.halfSize;
+        if (hit.z > 1) [x, y] = [w - x, h];
+        x = THREE.MathUtils.clamp(x, halfW + EDGE, Math.max(halfW + EDGE, w - halfW - EDGE));
+        y = THREE.MathUtils.clamp(y, halfH + EDGE, h - halfH - EDGE - RESET_ROW);
+      }
       // Whole pixels keep the text sharp, as each label is a layer of its own.
       const place = `translate(${snap(x - label.halfSize[0])}px, ${snap(y - label.halfSize[1])}px)`;
       if (place === label.place) return;
@@ -378,21 +390,37 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   // --- Floors
   function load(target) {
     if (!cache.has(target.id)) {
+      const work = new AbortController();
       const loading = import('../three/interior/floorModel.js').then(({ loadFloorModel }) =>
-        loadFloorModel(target.id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8 })
+        loadFloorModel(target.id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, signal: work.signal })
       );
-      loading.catch(() => cache.delete(target.id));
-      cache.set(target.id, loading);
+      const entry = { loading, work, ready: false };
+      loading.then(
+        () => { entry.ready = true; },
+        () => { if (cache.get(target.id) === entry) cache.delete(target.id); }
+      );
+      cache.set(target.id, entry);
       // The floor seen longest ago leaves the graphics card.
       if (cache.size > MAX_FLOORS) {
         const oldest = [...cache.keys()].find((id) => id !== target.id && id !== floor?.id);
         if (oldest) {
-          cache.get(oldest).then((m) => m.dispose());
+          cache.get(oldest).loading.then((m) => m.dispose(), () => {});
           cache.delete(oldest);
         }
       }
     }
-    return cache.get(target.id);
+    return cache.get(target.id).loading;
+  }
+
+  /** Stops the work on floors that were passed by before they came on show. */
+  function dropUnfinished(target) {
+    cache.forEach((entry, id) => {
+      if (entry.ready || id === target.id) return;
+      cache.delete(id);
+      entry.work.abort();
+      // One that was past its last check still ends up as a model.
+      entry.loading.then((m) => m.dispose(), () => {});
+    });
   }
 
   /** Fetches the floors above and below ahead, without putting them on the graphics card. */
@@ -464,24 +492,34 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       zones.forEach(({ mesh }) => scene.remove(mesh));
       zones = [];
       labels.replaceChildren();
+      root.querySelectorAll('.interior-still').forEach((el) => el.remove());
       renderer.clear();
     }
+    const hurried = floor !== target && performance.now() - changedAt < HURRY_MS;
+    changedAt = performance.now();
     floor = target;
     section = null;
     active = null;
     root.classList.remove('is-room');
     delete root.dataset.shown;
+    // The cover is opaque, so nothing of another floor shows below the new title.
+    root.classList.toggle('is-loading', !model);
     status.textContent = model ? '' : 'Memuat model lantai';
+    dropUnfinished(target);
     let next;
     try {
+      if (hurried && !cache.has(target.id)) {
+        await new Promise((done) => setTimeout(done, SETTLE_MS));
+        if (mine !== ticket) return false;
+      }
       next = await load(target);
     } catch (err) {
+      if (mine !== ticket) return false;
       console.error(`Model lantai ${target.id} gagal dimuat:`, err);
-      if (mine === ticket) status.textContent = 'Model lantai gagal dimuat. Denah CAD tetap bisa dibuka.';
+      status.textContent = 'Model lantai gagal dimuat. Denah CAD tetap bisa dibuka.';
       return false;
     }
     if (mine !== ticket) return false;
-    status.textContent = '';
     if (model !== next) {
       model = next;
       scene.add(model.group);
@@ -495,12 +533,15 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     setView(rise ? planView() : floorView());
     // Shaders are compiled and textures sent before the first visible frame.
     await renderer.compileAsync(scene, camera);
+    if (mine !== ticket) return false;
     for (const texture of next.textures) {
       renderer.initTexture(texture);
       await new Promise((done) => setTimeout(done));
       if (mine !== ticket) return false;
     }
     draw();
+    status.textContent = '';
+    root.classList.remove('is-loading');
     // Read by scripts/checkFloors.js.
     root.dataset.shown = target.id;
     if (mine === ticket) prefetchNear(target);
@@ -548,7 +589,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
 
   return {
     root,
-    show: (target, options) => (floor && floor !== target ? swap(() => show(target, options)) : show(target, options)),
+    show,
     still,
     placeSection,
     stepSection: (inst) => swap(() => placeSection(inst)),

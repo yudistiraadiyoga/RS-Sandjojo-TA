@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, series } from '../../src/three/shapes.js';
 import { carParts } from '../../src/three/vehicles.js';
-import { LAMP_GRID, seeded } from '../../src/three/textures.js';
+import { LAMP_GRID, seeded } from '../../src/three/surfaceDrawing.js';
 import { Kit, plate, upright } from './kit.mjs';
 import { rooftopParts } from './rooftop.mjs';
 

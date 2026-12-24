@@ -11,6 +11,20 @@
   border-bottom: 1px solid transparent;
   transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
 }
+/* Keeps the menu readable over a bright sky. */
+.topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -16px;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(5, 13, 21, 0.78) 0%, rgba(5, 13, 21, 0.5) 55%, rgba(5, 13, 21, 0) 100%);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+/* Once the page moves, the title of the landing passes below the bar and must not show through. */
+.topbar.is-scrolled { background: rgba(7, 19, 30, 0.96); border-color: var(--border-dark); }
+.topbar.is-scrolled::before,
+.topbar.light-mode::before { opacity: 0; }
 .topbar.light-mode {
   background: var(--paper);
   border-color: var(--border-light);
@@ -282,7 +296,8 @@
   }
   .hero-copy, .hover-card { top: 80px; bottom: auto; width: auto; right: var(--gutter); max-width: 560px; }
   .floor-rail { top: auto; bottom: 16px; right: 0; width: auto; }
-  .rail-list { display: flex; gap: 6px; overflow-x: auto; padding-right: var(--gutter); scrollbar-width: none; }
+  /* Every floor stays in sight: the row wraps instead of running off the screen. */
+  .rail-list { display: flex; flex-wrap: wrap; gap: 6px; padding-right: var(--gutter); }
   .rail-item {
     flex: none;
     width: 48px;
@@ -297,12 +312,13 @@
   .rail-code { min-width: 0; }
   .rail-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .rail-tab { min-height: 44px; }
-  .cam-bar { left: var(--gutter); right: auto; bottom: 128px; max-width: calc(100% - 2 * var(--gutter)); overflow-x: auto; scrollbar-width: none; }
+  .cam-bar { left: var(--gutter); right: auto; bottom: 128px; max-width: calc(100% - 2 * var(--gutter)); flex-wrap: wrap; }
 }
 
 @media (max-width: 640px) {
   .nav-model { display: none; }
   .topnav { gap: 20px; }
+  .cam-bar { bottom: 178px; }
 }
 
 @media (max-height: 700px) and (max-width: 640px) {

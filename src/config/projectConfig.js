@@ -19,7 +19,7 @@ export const project = {
 };
 
 export const labels = {
-  heroHint: 'Klik lantai untuk membuka denah. Seret untuk memutar model.',
+  heroHint: 'Klik lantai untuk membukanya. Seret untuk memutar model.',
   canvas: 'Model 3D rumah sakit dan Gedung FK. Pilih lantai lewat daftar lantai.',
 };
 
@@ -69,9 +69,9 @@ export const drawing = {
  */
 export const floorStack = {
   blocks: [
-    { building: 'parking', label: 'Blok Barat', width: 35, gap: 9, topFloorHeight: 4.2, bridges: { side: 'right', length: 9, floors: ['P2', 'P3', 'P4'] } },
-    { building: 'hospital', label: 'Blok Timur', width: 64, gap: 16, topFloorHeight: 4.2 },
-    { building: 'faculty', label: 'Gedung FK', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F5'] } },
+    { building: 'parking', label: 'Blok Barat', name: 'Gedung Parkir, Blok Barat', width: 35, gap: 9, topFloorHeight: 4.2, bridges: { side: 'right', length: 9, floors: ['P2', 'P3', 'P4'] } },
+    { building: 'hospital', label: 'Blok Timur', name: 'Rumah Sakit, Blok Timur', width: 64, gap: 16, topFloorHeight: 4.2 },
+    { building: 'faculty', label: 'Gedung FK', name: 'Gedung Fakultas Kedokteran', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F5'] } },
   ],
   // Mulai elevasi ini rumah sakit juga menempati blok barat.
   joined: { building: 'hospital', above: 20 },

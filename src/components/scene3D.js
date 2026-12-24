@@ -18,6 +18,7 @@ import { createEnvironment } from '../three/environment.js';
 import { LIVE_LAYER, createLivingSite } from '../three/livingSite.js';
 import { MAX_FLOORS, createMaterials } from '../three/materials.js';
 import { SUN_DIRECTION, createEnvironmentMap, createSky } from '../three/sky.js';
+import { prepareSurfaces } from '../three/textures.js';
 import { breathe } from '../utils/device.js';
 import { whenIdle } from '../utils/dom.js';
 
@@ -115,6 +116,7 @@ export class BuildingScene3D {
     this.restFor = 0;
     this.resting = false;
 
+    prepareSurfaces();
     this._initScene();
     this._initLights();
     this._loadModel();
@@ -199,9 +201,16 @@ export class BuildingScene3D {
   /** Goes in small steps, so the page keeps answering while the scene is being put together. */
   async _loadModel() {
     try {
-      this.materials = await createMaterials(this.reflections);
-      const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await this.modelFile, '');
+      this.materials = createMaterials(this.reflections);
+      this.living = createLivingSite(this.siteLayout, this.camera);
+      this.scene.add(this.living.group);
+      this.compositor = new Compositor(this.renderer, this.scene, this.camera, MAX_FLOORS + 1, this.materials.textures);
+      this._compileAhead();
       await breathe();
+      await this.materials.paint();
+      const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await this.modelFile, '');
+      // The signs are drawn once, so their typeface has to be there; a slow font server is not waited for.
+      await Promise.race([document.fonts.load('600 58px "Plus Jakarta Sans"').catch(() => {}), new Promise((done) => setTimeout(done, 800))]);
       await this._build(scene);
       await breathe();
       await this._prepare();
@@ -214,6 +223,20 @@ export class BuildingScene3D {
     this.onLoaded?.();
     await whenIdle();
     this._prepareXray();
+  }
+
+  /**
+   * Hands the shaders to the graphics driver first, as it needs seconds for them and works on its
+   * own threads. The model is prepared in the meantime. Asking whether they are ready would make the
+   * page wait for the driver, so nobody does before `_prepare`.
+   */
+  _compileAhead() {
+    const { renderer, scene, camera, compositor } = this;
+    const samples = this.materials.samples();
+    renderer.setRenderTarget(compositor.motion);
+    [samples, this.sky, this.living.group].forEach((o) => renderer.compile(o, camera, scene));
+    compositor.compile();
+    renderer.setRenderTarget(null);
   }
 
   async _build(model) {
@@ -242,13 +265,12 @@ export class BuildingScene3D {
   /** Compiles and times everything while the loading screen still covers the canvas. */
   async _prepare() {
     const { renderer, scene, camera } = this;
-    this.compositor = new Compositor(renderer, scene, camera, MAX_FLOORS + 1, this.materials.textures);
     this._resize();
     this.travel.jump(this._presetView());
     // The browser compiles shaders side by side this way, instead of one after the other.
     renderer.setRenderTarget(this.compositor.motion);
     const compile = (o) => renderer.compileAsync(o, camera, scene);
-    const shown = [this.sky, ...this.building.solids, ...(this.environment ? [this.environment.group] : [])];
+    const shown = [this.sky, this.living.group, ...this.building.solids, ...(this.environment ? [this.environment.group] : [])];
     await Promise.all(shown.map(compile));
     this.renderer.shadowMap.needsUpdate = true;
     this.compositor.highlighting = true;
@@ -299,8 +321,6 @@ export class BuildingScene3D {
     const standing = [...this.floors].filter(([name]) => this.underground.has(name)).flatMap(([, f]) => f.targets);
     this.environment = createEnvironment(this.siteLayout, this.materials, standing);
     node.add(this.environment.group);
-    this.living = createLivingSite(this.siteLayout, this.camera);
-    this.scene.add(this.living.group);
   }
 
   _addFloor(node) {

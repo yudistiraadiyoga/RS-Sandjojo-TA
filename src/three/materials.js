@@ -7,12 +7,8 @@
  */
 
 import * as THREE from 'three';
-import { breathe } from '../utils/device.js';
 import { fineShadow, shadowTurn } from './shadows.js';
-import {
-  asphaltTexture, concreteTexture, deckTexture, grassTexture, houseTexture, lampPoolTexture, 
-  leafTexture, louvreTexture, pavingTexture, textureLayers, timberTexture,
-} from './textures.js';
+import { houseTexture, leafTexture, surfaceLayers } from './textures.js';
 
 /** Writes UVs in metres: seen from above on flat faces, along the wall on upright ones. */
 export function projectUVs(geometry, { storey = false } = {}) {
@@ -88,6 +84,7 @@ const FINISHES = {
   softLamp: { color: 0xffb060, glow: 2.6 },
 };
 
+const TURF_SCALE = '7.3';
 const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre', 'pools'];
 
 /**
@@ -173,12 +170,22 @@ export function setSeeThrough(material, on) {
 
 /** Reads the texture layer and the glow that `finish` wrote into the vertices. */
 const patchSurface = (layers) => (shader) => {
-  shader.uniforms.uLayers = { value: layers.texture };
-  shader.uniforms.uRepeat = { value: layers.repeat };
+  shader.uniforms.uLayers = layers.texture;
+  shader.uniforms.uRepeat = layers.repeat;
   shader.vertexShader = `attribute vec2 surface;\nuniform vec2 uRepeat[ ${LAYERS.length} ];\nvarying vec3 vLayer;\nvarying float vGlow;\n${shader.vertexShader}`;
   after(shader, 'vertexShader', 'begin_vertex', 'vLayer = vec3( uv * uRepeat[ int( surface.x + 0.5 ) ], surface.x );\nvGlow = surface.y;');
   shader.fragmentShader = `uniform sampler2DArray uLayers;\nvarying vec3 vLayer;\nvarying float vGlow;\n${shader.fragmentShader}`;
-  after(shader, 'fragmentShader', 'color_fragment', 'vec3 grain = texture( uLayers, vec3( vLayer.xy, floor( vLayer.z + 0.5 ) ) ).rgb;\ndiffuseColor.rgb *= grain;');
+  after(shader, 'fragmentShader', 'color_fragment', `
+  vec3 grain = texture( uLayers, vec3( vLayer.xy, floor( vLayer.z + 0.5 ) ) ).rgb;
+  // Lawns repeat their blades at a finer scale and vary over tens of metres, so they are sharp up close and show no tiles.
+  vec2 dx = dFdx( vLayer.xy ) * ${TURF_SCALE};
+  vec2 dy = dFdy( vLayer.xy ) * ${TURF_SCALE};
+  if ( abs( vLayer.z - ${LAYERS.indexOf('grass')}.0 ) < 0.5 ) {
+    vec3 blades = textureGrad( uLayers, vec3( vLayer.yx * ${TURF_SCALE} + 0.37, ${LAYERS.indexOf('grass')}.0 ), dx.yx, dy.yx ).rgb;
+    vec3 patches = textureLod( uLayers, vec3( vLayer.xy * 0.137, ${LAYERS.indexOf('grass')}.0 ), 5.0 ).rgb;
+    grain *= blades * 1.85 * mix( vec3( 1.0 ), patches * 1.75, 0.8 );
+  }
+  diffuseColor.rgb *= grain;`);
   // Grain, joints and sheen are only worked out for the picture at rest: the lightness of the
   // texture is read as height, and smooth spots mirror the evening sky at a flat angle.
   after(shader, 'fragmentShader', 'normal_fragment_maps', `
@@ -351,19 +358,10 @@ function floorDepth(opacities, name, params) {
 /**
  * @param {THREE.Texture} reflections prefiltered sky for glass and water
  */
-export async function createMaterials(reflections) {
-  // Same order as LAYERS.
-  const drawn = [null];
-  for (const draw of [
-    concreteTexture, asphaltTexture, pavingTexture, grassTexture, timberTexture, deckTexture,
-    louvreTexture, lampPoolTexture,
-  ]) {
-    await breathe();
-    drawn.push(draw());
-  }
-  await breathe();
-  const layers = textureLayers(drawn);
-  await breathe();
+export function createMaterials(reflections) {
+  // Filled by `paint`: the graphics card compiles the shaders while the textures are still being drawn.
+  const layers = { texture: { value: null }, repeat: { value: LAYERS.map(() => new THREE.Vector2(1, 1)) } };
+  const textures = [];
   const leafMap = leafTexture();
   const ground = { map: { value: null }, box: { value: new THREE.Vector4(0, 0, 1, 1) } };
   const opacities = { value: new Array(MAX_FLOORS).fill(1) };
@@ -415,5 +413,26 @@ export async function createMaterials(reflections) {
   const sign = (map) =>
     build(new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 1.3 }), 'plain', patchSite);
 
-  return { building, site, sign, ground, textures: [layers.texture, leafMap], opacities: opacities.value };
+  async function paint() {
+    const { texture, repeat } = await surfaceLayers();
+    layers.texture.value = texture;
+    layers.repeat.value = repeat;
+    textures.push(texture, leafMap);
+  }
+
+  /** Small stand-ins that need the same shaders as the real scene. */
+  function samples() {
+    const group = new THREE.Group();
+    const shape = new THREE.PlaneGeometry();
+    const { solid } = building;
+    [solid.surface, solid.glass, solid.leaf, building.clear, site.surface, site.ground, site.water].forEach((m) => group.add(new THREE.Mesh(shape, m)));
+    [[site.surface], [site.surface, true], [site.leaf, true], [site.palm, true], [site.house]].forEach(([m, tinted]) => {
+      const many = new THREE.InstancedMesh(shape, m, 1);
+      if (tinted) many.setColorAt(0, new THREE.Color());
+      group.add(many);
+    });
+    return group;
+  }
+
+  return { building, site, sign, ground, textures, opacities: opacities.value, paint, samples };
 }

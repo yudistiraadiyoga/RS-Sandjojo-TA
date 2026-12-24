@@ -80,7 +80,7 @@ export function createWalkers(allWalks, standing, parts, prepare) {
 
   // Wheelchairs and stretchers go ahead of the person who pushes them.
   const pushed = routes.filter((r) => r.push);
-  const plain = pushed.length || drives.length ? prepare(new THREE.MeshLambertMaterial({ vertexColors: true })) : null;
+  const plain = pushed.length ? prepare(new THREE.MeshLambertMaterial({ vertexColors: true })) : null;
   pushed.forEach((r) => {
     r.load = new THREE.InstancedMesh(parts.get(r.push), plain, 1);
     r.load.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -92,7 +92,9 @@ export function createWalkers(allWalks, standing, parts, prepare) {
     const points = p.map(([x, y, z]) => new THREE.Vector3(x, z, -y));
     const ends = [0];
     for (let j = 1; j < points.length; j += 1) ends.push(ends[j - 1] + points[j].distanceTo(points[j - 1]));
-    const mesh = new THREE.InstancedMesh(parts.get(k), plain, 1);
+    // One material each: a vehicle fades in and out at its own time.
+    const paint = prepare(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }));
+    const mesh = new THREE.InstancedMesh(parts.get(k), paint, 1);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     group.add(mesh);
@@ -102,7 +104,7 @@ export function createWalkers(allWalks, standing, parts, prepare) {
   const on = new THREE.Vector3();
   const fore = new THREE.Vector3();
   const aft = new THREE.Vector3();
-  const grow = new THREE.Vector3();
+  const grow = new THREE.Vector3(1, 1, 1);
   const turn = new THREE.Quaternion();
   const pitch = new THREE.Quaternion();
   const SIDE = new THREE.Vector3(0, 0, 1);
@@ -165,7 +167,9 @@ export function createWalkers(allWalks, standing, parts, prepare) {
       fore.sub(aft);
       turn.setFromAxisAngle(UP, Math.atan2(-fore.z, fore.x));
       turn.multiply(pitch.setFromAxisAngle(SIDE, Math.atan2(fore.y, Math.hypot(fore.x, fore.z))));
-      r.mesh.setMatrixAt(0, m.compose(on, turn, grow.setScalar(Math.max(seen, 1e-4))));
+      r.mesh.setMatrixAt(0, m.compose(on, turn, grow.set(1, 1, 1)));
+      r.mesh.material.opacity = seen;
+      r.mesh.visible = seen > 0.004;
       r.mesh.instanceMatrix.needsUpdate = true;
       on.y += 0.015;
       shadows.setMatrixAt(n, m.compose(on, turn, grow.set(r.wide[0] * seen, 1, r.wide[1] * seen)));
@@ -175,5 +179,5 @@ export function createWalkers(allWalks, standing, parts, prepare) {
   }
   update(0);
 
-  return { group, update, disposables: [material, blob, blob.map, plane, shadows, ...kinds.flatMap((k) => [k.geometry, k.mesh]), ...pushed.map((r) => r.load), ...vehicles.map((v) => v.mesh), ...(plain ? [plain] : [])] };
+  return { group, update, disposables: [material, blob, blob.map, plane, shadows, ...kinds.flatMap((k) => [k.geometry, k.mesh]), ...pushed.map((r) => r.load), ...vehicles.flatMap((v) => [v.mesh, v.mesh.material]), ...(plain ? [plain] : [])] };
 }

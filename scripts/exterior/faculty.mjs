@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block } from '../../src/three/shapes.js';
 import { carParts } from '../../src/three/vehicles.js';
-import { seeded } from '../../src/three/textures.js';
+import { seeded } from '../../src/three/surfaceDrawing.js';
 import { Kit, louvre, plate, upright } from './kit.mjs';
 
 const PLAN = JSON.parse(readFileSync(new URL('./faculty.json', import.meta.url)));

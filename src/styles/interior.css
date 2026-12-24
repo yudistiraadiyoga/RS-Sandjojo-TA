@@ -82,10 +82,15 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  background: #e9e6df;
+  font-size: 14px;
   color: #4a5561;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.26s ease-out;
 }
+/* Covers at once and only fades on the way out. */
+.interior.is-loading .interior-status { opacity: 1; transition: none; }
 
 .interior-labels {
   position: absolute;

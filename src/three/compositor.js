@@ -378,6 +378,19 @@ export class Compositor {
     this.quad = new FullScreenQuad();
   }
 
+  /** Asks for the shaders of all passes at once, long before the first of them is drawn. */
+  compile() {
+    const { renderer } = this;
+    const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const shape = new THREE.PlaneGeometry(2, 2);
+    const ask = (materials, target) => {
+      renderer.setRenderTarget(target);
+      materials.forEach((m) => renderer.compile(new THREE.Mesh(shape, m), flat));
+    };
+    ask([this.occlusion, this.blur, this.bright, this.average, this.carry, this.keep], this.fine);
+    ask([this.final], null);
+  }
+
   /** Size in device pixels. */
   setSize(w, h) {
     this.w = w;
@@ -426,7 +439,7 @@ export class Compositor {
       return performance.now() - start;
     };
     timed(() => this.drawStill());
-    const still = Math.min(...[0, 1].map(() => timed(() => this.drawStill())));
+    const still = timed(() => this.drawStill());
     const spare = MAX_PIXEL_RATIO / this.renderer.getPixelRatio();
     if (still < FAST_STILL && spare > 1) {
       this.stillScale = Math.min(spare, still < FAST_STILL / 2 ? 2 : 1.5);
@@ -434,7 +447,7 @@ export class Compositor {
     }
     this.hold();
     timed(() => this.drawMotion());
-    const measure = () => Math.min(...[0, 1, 2, 3].map(() => timed(() => this.drawMotion())));
+    const measure = () => Math.min(...[0, 1, 2].map(() => timed(() => this.drawMotion())));
     const moving = measure();
     if (moving > budget) {
       this.motionScale = LEAST_SAMPLES;

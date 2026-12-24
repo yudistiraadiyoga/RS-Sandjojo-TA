@@ -18,9 +18,10 @@ export function renderFloorStack(container, { blocks, joined }, getFloors) {
   const y = (m) => ((top - m) / (top - bottom)) * 100;
   const x = (m) => (m / span) * 100;
 
-  // The first block goes on top of the bars that reach over it from the second one.
-  const bars = placed.toReversed().flatMap((b) =>
-    b.floors.map((f, i) => {
+  // Narrow screens show the blocks as lists below each other, each under its own heading.
+  const bars = placed.flatMap((b) => [
+    `<h3 class="stack-group">${b.name}</h3>`,
+    ...b.floors.map((f, i) => {
       const base = metres(f);
       const ceiling = i > 0 ? metres(b.floors[i - 1]) : base + b.topFloorHeight;
       const from = b.building === joined.building && base > joined.above ? 0 : b.left;
@@ -31,8 +32,8 @@ export function renderFloorStack(container, { blocks, joined }, getFloors) {
         <span class="stack-name">${f.title}</span>
         <span class="stack-elev">${f.elevation}</span>
       </button>`;
-    })
-  );
+    }),
+  ]);
 
   const bridges = placed.flatMap((b) =>
     b.floors

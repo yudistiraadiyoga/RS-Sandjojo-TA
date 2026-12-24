@@ -23,8 +23,8 @@ const gltf = new GLTFLoader().setDRACOLoader(draco);
 const kits = new Map();
 
 const LIGHTS = ['floor', 'wall'];
-// Files of floors that may be opened next, held until then.
-const ahead = new Map();
+// Files on their way or not used yet, so no file is ever asked for twice at the same time.
+const files = new Map();
 
 /** Lets the page draw a frame between two heavy steps. */
 const breathe = () => new Promise((done) => setTimeout(done));
@@ -45,22 +45,18 @@ async function download(file, options, attempt = 0) {
   throw new Error(`${file}: ${response.status}`);
 }
 
-/** The file fetched ahead, or a new download when there is none or it failed. */
-function take(file) {
-  const waiting = ahead.get(file);
-  ahead.delete(file);
-  return waiting ? waiting.catch(() => download(file)) : download(file);
+const filesOf = (id) => [`${id}.glb`, `${id}.json`, ...LIGHTS.map((name) => `${id}_${name}.webp`)];
+
+function request(file, options) {
+  if (!files.has(file)) {
+    const waiting = download(file, options);
+    waiting.catch(() => files.delete(file));
+    files.set(file, waiting);
+  }
+  return files.get(file);
 }
 
-export function prefetchFloor(floorId) {
-  const id = floorId.toLowerCase();
-  [`${id}.glb`, `${id}.json`, ...LIGHTS.map((name) => `${id}_${name}.webp`)].forEach((file) => {
-    if (ahead.has(file)) return;
-    const waiting = download(file, { priority: 'low' });
-    waiting.catch(() => {});
-    ahead.set(file, waiting);
-  });
-}
+export const prefetchFloor = (floorId) => filesOf(floorId.toLowerCase()).forEach((file) => request(file, { priority: 'low' }));
 
 function loadKit(name) {
   if (!kits.has(name)) {
@@ -151,12 +147,21 @@ function placements(rows) {
   );
 }
 
-/** With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades. */
-export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null }) {
+/**
+ * With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades.
+ * `signal` stops the work for a floor nobody waits for any more. Its downloads go on and are kept, so
+ * coming back to that floor never fetches a file again.
+ */
+export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null, signal }) {
   const id = floorId.toLowerCase();
+  const step = async (work) => {
+    const done = await work;
+    signal?.throwIfAborted();
+    return done;
+  };
   const map = async (name) => {
     // An image element would be decoded on the main thread at the first draw, during the flight to the floor.
-    const picture = await createImageBitmap(await take(`${id}_${name}.webp`), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const picture = await createImageBitmap(await step(request(`${id}_${name}.webp`)), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const texture = new THREE.Texture(picture);
     texture.needsUpdate = true;
     texture.flipY = false;
@@ -166,15 +171,16 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     return texture;
   };
   loadKit('kit').catch(() => {});
-  const plan = take(`${id}.json`).then((file) => file.text()).then(JSON.parse);
+  const plan = step(request(`${id}.json`)).then((file) => file.text()).then(JSON.parse);
   const [parts, { scene }, data, floorLight, wallLight] = await Promise.all([
     plan.then(loadParts),
-    take(`${id}.glb`).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
+    step(request(`${id}.glb`)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
     plan,
     ...LIGHTS.map(map),
   ]);
 
-  await breathe();
+  await step(breathe());
+  filesOf(id).forEach((file) => files.delete(file));
   const box = new THREE.Box2().setFromPoints(data.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
   const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 4;
   const corner = new THREE.Vector4((box.min.x + box.max.x - size) / 2, (box.min.y + box.max.y - size) / 2, size, size);
@@ -216,7 +222,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
 
   const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
   disposables.push(solid);
-  await breathe();
+  await step(breathe());
   const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
   const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS;
   Object.entries(data.items).forEach(([kind, all]) => {

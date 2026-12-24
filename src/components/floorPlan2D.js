@@ -474,6 +474,11 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     }
 
     const img = next.el.querySelector('.cad-img');
+    // A sheet that still has to come over the network must not leave the last floor below the new title.
+    if (shown && !img.complete) {
+      dismiss(shown);
+      shown = null;
+    }
     try {
       await img.decode();
     } catch {

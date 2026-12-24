@@ -73,7 +73,7 @@ const scene = new BuildingScene3D(byId('scene3d'), {
     rail.highlight(floor?.id ?? null);
     explorer.warm(floor);
   },
-  onSelectFloor: explorer.open,
+  onSelectFloor: (floor) => explorer.open(floor),
   onPreset: (id) => cameraBar.mark(id),
 });
 
@@ -88,7 +88,7 @@ const rail = createFloorRail(
     buildings,
     getFloors: getFloorsByBuilding,
     onPointFloor: (floor) => scene.highlightFloorFromUI(floor?.meshName ?? null),
-    onSelectFloor: explorer.open,
+    onSelectFloor: (floor) => explorer.open(floor),
     onSelectBuilding: (building) => cameraBar.select(building.camera),
   }
 );
@@ -99,9 +99,15 @@ async function fetchAhead() {
   await whenIdle();
   const { warmUp } = await import('./three/interior/floorModel.js');
   await warmUp(model.floorsAhead);
+  // As images, so a sheet the page shows in the meantime shares the download.
   for (const src of new Set(FLOORS.map((f) => f.planImage))) {
     await whenIdle();
-    await fetch(src, { priority: 'low' }).then((r) => r.blob()).catch(() => {});
+    await new Promise((done) => {
+      const img = new Image();
+      img.onload = img.onerror = done;
+      img.fetchPriority = 'low';
+      img.src = src;
+    });
   }
 }
 
@@ -116,13 +122,16 @@ new IntersectionObserver(([entry]) => {
 }).observe(hero);
 
 document.addEventListener('click', (e) => {
-  const id = e.target.closest('[data-jump-floor]')?.dataset.jumpFloor;
-  if (id) explorer.open(getFloorById(id));
+  const button = e.target.closest('[data-jump-floor]');
+  if (button) explorer.open(getFloorById(button.dataset.jumpFloor), { view: button.dataset.jumpView });
 });
 
 window.addEventListener(
   'scroll',
-  () => topbar.classList.toggle('light-mode', window.scrollY > window.innerHeight - topbar.offsetHeight),
+  () => {
+    topbar.classList.toggle('is-scrolled', window.scrollY > 4);
+    topbar.classList.toggle('light-mode', window.scrollY > window.innerHeight - topbar.offsetHeight);
+  },
   { passive: true }
 );
 

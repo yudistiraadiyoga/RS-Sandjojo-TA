@@ -111,6 +111,7 @@
   text-underline-offset: 5px;
   white-space: nowrap;
 }
+.ed-links { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .ed-link-btn:hover { text-decoration-thickness: 2px; }
 
 /* Floor stack, drawn to the FFL elevations */
@@ -118,7 +119,7 @@
 
 .stack {
   position: relative;
-  height: clamp(480px, 66vh, 700px);
+  height: clamp(600px, 72vh, 760px);
 }
 .stack::before {
   content: '';
@@ -130,8 +131,8 @@
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 16px;
+  gap: 10px;
+  padding: 0 12px;
   border: 1px solid var(--ink);
   margin-bottom: -1px;
   background: #fff;
@@ -141,7 +142,8 @@
   overflow: hidden;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
-.stack-floor.is-parking { background: #eceff0; }
+/* The hospital's upper floors reach behind the parking block. */
+.stack-floor.is-parking { z-index: 1; background: #eceff0; }
 .stack-floor.is-faculty { background: #f7f1e6; }
 .stack-floor:hover,
 .stack-floor:focus-visible {
@@ -156,10 +158,11 @@
 .stack-name {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 1.15;
+  text-wrap: balance;
 }
+.stack-group { display: none; }
 .stack-elev {
   font-family: var(--f-mono);
   font-size: 13px;
@@ -243,13 +246,22 @@
   .ed-header, .ed-feature { grid-template-columns: 1fr; }
   .ed-row { grid-template-columns: 1fr; gap: 10px; }
   .facts { grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .stack { display: flex; flex-direction: column; height: auto; }
+  .stack::before, .stack-bridge, .stack-names { display: none; }
+  .stack-floor { position: static; gap: 14px; min-height: 48px; padding: 8px 14px; }
+  .stack-name { font-size: 14px; line-height: 1.3; text-wrap: pretty; }
+  .stack-group {
+    display: block;
+    margin: 32px 0 12px;
+    font-family: var(--f-serif);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .stack-group:first-child { margin-top: 0; }
 }
 
 @media (max-width: 640px) {
   .ed-plan { aspect-ratio: 4 / 3; }
-  .stack-floor { gap: 6px; padding: 0 8px; }
-  .stack-floor.is-parking .stack-name { display: none; }
-  .stack-elev { display: none; }
-  .stack-name { white-space: normal; font-size: 13px; line-height: 1.2; }
   .footer-inner { flex-direction: column; align-items: start; }
 }

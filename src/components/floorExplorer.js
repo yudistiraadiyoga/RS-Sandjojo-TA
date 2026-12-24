@@ -38,14 +38,16 @@ export function createFloorExplorer(interior, { onEnter, onCovered, onLeave, onS
   let zoomingTo = null; // the Instalasi the plan is moving in on, before its detail opens
   let opener = null;
   let warming = null;
-  let wanted = 'model'; // the presenter's choice, kept across floors
+  let wanted = 'model'; // the presenter's choice, kept across floors until the view is closed
   let view = 'cad'; // what is on show: floors without a model fall back to the plan
 
   const isOpen = () => phase !== 'closed';
 
-  async function open(target) {
+  /** Coming from the page a floor always starts in 3D, unless the button asks for the plan with `view: 'cad'`. */
+  async function open(target, { view: asked } = {}) {
     if (phase === 'entering') return;
     const wasOpen = isOpen();
+    wanted = asked ?? (wasOpen ? wanted : 'model');
     if (!wasOpen) opener = document.activeElement;
     zoomingTo = null;
     floor = target;
