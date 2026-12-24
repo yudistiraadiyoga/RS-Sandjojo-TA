@@ -81,8 +81,9 @@ export async function writeGlb(meshes, nodes = [], extras = {}) {
       const { out: data, stride } = packed(a, size, count, Type, 1, norm);
       const acc = { bufferView: view(data, stride, count, 'ATTRIBUTES'), componentType, count, type: `VEC${size}`.replace('VEC1', 'SCALAR'), ...(norm && { normalized: true }) };
       if (as === 'position') {
-        acc.min = lo.map((v, k) => (v - centre[k]) / scale);
-        acc.max = hi.map((v, k) => (v - centre[k]) / scale);
+        // In stored integers, as the glTF format asks; the loader derives the bounds for picking from these.
+        acc.min = lo.map((v, k) => Math.round(((v - centre[k]) / scale) * norm));
+        acc.max = hi.map((v, k) => Math.round(((v - centre[k]) / scale) * norm));
       }
       out[name] = accessor(acc);
     });

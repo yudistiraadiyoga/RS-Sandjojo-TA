@@ -38,6 +38,20 @@ page.on('request', (r) => {
 await page.goto(base);
 await page.locator('#loader3d.hidden').waitFor({ state: 'attached', timeout: 60000 });
 
+// Lantai juga harus bisa dipilih langsung pada gedungnya, bukan hanya lewat daftar.
+opening = 'klik pada gedung';
+await page.mouse.move(900, 330);
+await page.locator('#hoverCard.visible').waitFor({ timeout: 5000 }).catch(() => report('lantai tidak tersorot'));
+const pointed = await page.locator('#hcCode').textContent();
+await page.mouse.click(900, 330);
+await page.locator('#planOverlay.open').waitFor({ timeout: 8000 }).catch(() => report('lantai tidak terbuka'));
+const clicked = await page.locator('#poCode').textContent();
+if (!pointed || pointed !== clicked) report(`tersorot ${pointed}, terbuka ${clicked}`);
+else console.log(`Klik pada gedung membuka ${clicked}`);
+await page.waitForTimeout(1500);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(1500);
+
 let opened = 0;
 for (const building of buildings) {
   const floors = getFloorsByBuilding(building.id).filter((f) => !only.length || only.includes(f.id));
