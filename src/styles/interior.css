@@ -108,6 +108,8 @@
   font-family: var(--f-mono);
   font-size: 12px;
   pointer-events: auto;
+  /* A layer of its own: moving it with the camera then needs no repaint. */
+  will-change: transform;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 .interior-num:hover,
@@ -126,6 +128,7 @@
   font-size: 12px;
   white-space: nowrap;
   pointer-events: auto;
+  will-change: transform;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 .interior-gate:hover { background: var(--navy-deep); color: #fff; }

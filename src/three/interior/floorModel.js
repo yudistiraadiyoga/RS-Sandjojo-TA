@@ -15,6 +15,8 @@ const MASK_SIZE = 512;
 // Metres round a bridge within which the building at its other end is shown, and from where it fades.
 const REACH = 30;
 const REACH_FULL = 12;
+// From here on the mask has flattened and faded the furniture, so it is not worth drawing.
+const REACH_ITEMS = 23.5;
 
 const draco = new DRACOLoader(new THREE.LoadingManager().setURLModifier(asset)).setDecoderPath('/draco/');
 const gltf = new GLTFLoader().setDRACOLoader(draco);
@@ -203,6 +205,8 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
         color: old.color, map: old.map, vertexColors: isWall, lightMap: isWall ? wallLight : floorLight, lightMapIntensity: LIGHT_SCALE,
       });
     }
+    // Furniture first, then walls, then floors: what they hide is then never shaded.
+    if (name === 'Walls' || name === 'Caps') o.renderOrder = -1;
     focusable(o.material, uniforms);
     o.matrixAutoUpdate = false;
     disposables.push(o.geometry, o.material);
@@ -214,13 +218,14 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   disposables.push(solid);
   await breathe();
   const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
-  const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH;
+  const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS;
   Object.entries(data.items).forEach(([kind, all]) => {
     const rows = all.filter(isNear);
     if (!rows.length) return;
     const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
     placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.frustumCulled = false;
+    mesh.renderOrder = -2;
     group.add(mesh);
     disposables.push(mesh);
   });

@@ -127,12 +127,14 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     }).observe(root);
   }
 
+  const frame = { w: 1, h: 1 };
   const noteCorner = { right: 0, top: Infinity };
 
   function resize() {
     const w = root.clientWidth;
     const h = root.clientHeight;
     if (!w || !h) return;
+    Object.assign(frame, { w, h });
     const note = root.parentElement?.querySelector('.floor-model-note');
     noteCorner.right = note ? note.offsetLeft + note.offsetWidth : 0;
     noteCorner.top = note?.offsetWidth ? note.offsetTop : Infinity;
@@ -279,15 +281,20 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   }
 
   function placeLabels() {
-    const w = root.clientWidth;
-    const h = root.clientHeight;
+    const { w, h } = frame;
+    const snap = (v) => Math.round(v * window.devicePixelRatio) / window.devicePixelRatio;
     [...zones, ...beyond.map(({ gate, spot }) => ({ label: gate, spot }))].forEach(({ label, spot }) => {
       hit.copy(spot).project(camera);
       const x = ((hit.x + 1) / 2) * w;
       let y = ((1 - hit.y) / 2) * h;
       // Labels stay above the note in the corner instead of sliding under it.
       if (x < noteCorner.right && y < h && y > noteCorner.top - 20) y = noteCorner.top - 20;
-      label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      if (!label.halfSize?.[0]) label.halfSize = [label.offsetWidth / 2, label.offsetHeight / 2];
+      // Whole pixels keep the text sharp, as each label is a layer of its own.
+      const place = `translate(${snap(x - label.halfSize[0])}px, ${snap(y - label.halfSize[1])}px)`;
+      if (place === label.place) return;
+      label.place = place;
+      label.style.transform = place;
     });
   }
 
