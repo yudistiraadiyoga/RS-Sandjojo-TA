@@ -127,10 +127,15 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     }).observe(root);
   }
 
+  const noteCorner = { right: 0, top: Infinity };
+
   function resize() {
     const w = root.clientWidth;
     const h = root.clientHeight;
     if (!w || !h) return;
+    const note = root.parentElement?.querySelector('.floor-model-note');
+    noteCorner.right = note ? note.offsetLeft + note.offsetWidth : 0;
+    noteCorner.top = note?.offsetWidth ? note.offsetTop : Infinity;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -278,7 +283,11 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     const h = root.clientHeight;
     [...zones, ...beyond.map(({ gate, spot }) => ({ label: gate, spot }))].forEach(({ label, spot }) => {
       hit.copy(spot).project(camera);
-      label.style.transform = `translate(${((hit.x + 1) / 2) * w}px, ${((1 - hit.y) / 2) * h}px) translate(-50%, -50%)`;
+      const x = ((hit.x + 1) / 2) * w;
+      let y = ((1 - hit.y) / 2) * h;
+      // Labels stay above the note in the corner instead of sliding under it.
+      if (x < noteCorner.right && y < h && y > noteCorner.top - 20) y = noteCorner.top - 20;
+      label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
     });
   }
 
