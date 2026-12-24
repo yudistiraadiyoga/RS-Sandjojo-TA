@@ -55,7 +55,7 @@ export const buildings = [
 ];
 
 // Lantai yang punya model potongan di public/interior/. Lantai lain langsung menampilkan denah.
-export const interiorFloors = ['GF', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'RF', 'B1', 'SB', 'PSB', 'PG', 'P1', 'P2', 'P3', 'P4', 'F1'];
+export const interiorFloors = ['GF', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'RF', 'B1', 'SB', 'PSB', 'PG', 'P1', 'P2', 'P3', 'P4', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'FG', 'FSB', 'FR'];
 
 export const drawing = {
   source: '61200528_GAMBAR KERJA.pdf',

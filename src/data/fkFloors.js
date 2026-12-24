@@ -17,7 +17,7 @@ export const FK_FLOORS = [
     planImage: '/denah/denah_FRF.webp',
     summary: 'Atap di atas auditorium 6F, dak datar di kedua ujung, serta tangki dan pompa air di sisi barat.',
     description:
-      'Atap lebar menutup tiga auditorium tanpa kolom tengah pada bentang utamanya. Tangga darurat timur dan barat naik sampai dak ini, lalu atap lift berada pada elevasi +37,36 m.',
+      'Atap miring berangka baja menutup tiga auditorium, naik dari sisi utara ke selatan. Tangga darurat timur dan barat naik sampai dak ini, lalu atap lift berada pada elevasi +37,36 m.',
     installations: [
       {
         id: 'fr-atap',
