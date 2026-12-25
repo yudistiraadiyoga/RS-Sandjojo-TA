@@ -3,16 +3,17 @@
  * model potongan diperiksa lewat denahnya. Jalankan setelah `npm run build`:
  *   npm run check:floors                                   memeriksa folder dist/
  *   npm run check:floors -- https://rsa-sandjojo.my.id     memeriksa situs yang sudah tayang
- * Id lantai boleh ditambahkan untuk memeriksa sebagian saja, misalnya `-- L3 B1`.
+ * Id lantai boleh ditambahkan untuk memeriksa sebagian saja, misalnya `-- L3 B1` atau `-- potongan`.
  */
 
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { buildings, interiorFloors } from '../src/config/projectConfig.js';
-import { getFloorsByBuilding } from '../src/data/index.js';
+import { cutaways } from '../src/data/cutaways.js';
+import { getFloorById, getFloorsByBuilding } from '../src/data/index.js';
 
 const FLOOR_TIMEOUT_MS = 20000;
-const HEAVY_ASSET = /^\/(denah|draco|interior|models)\//;
+const HEAVY_ASSET = /^\/(denah|draco|interior|models|potongan)\//;
 
 const args = process.argv.slice(2);
 const site = args.find((a) => a.startsWith('http'));
@@ -80,6 +81,36 @@ for (const building of buildings) {
     await page.keyboard.press('Escape');
     await page.locator('#hero:not(.is-entered)').waitFor({ state: 'attached' });
     await page.waitForTimeout(700);
+  }
+}
+
+// Setiap potongan harus tampil, dan setiap lantai di gambarnya membuka lantai yang benar.
+if (!only.length || only.includes('potongan')) {
+  await page.evaluate(() => document.querySelector('.cut-bar').scrollIntoView());
+  for (const { id, sheet } of cutaways) {
+    opening = `Potongan ${id}`;
+    const started = Date.now();
+    await page.locator(`[data-cut="${id}"]`).click();
+    const image = page.locator('.cut-sheet.is-shown .cut-img');
+    const ready = () => image.evaluate((img) => img.decode().then(() => img.naturalWidth, () => 0));
+    if (!(await ready())) report('gambar tidak tampil');
+    else console.log(`${opening}: gambar tampil dalam ${Date.now() - started} ms`);
+    if (sheet) {
+      await page.locator('[data-kind="sheet"]').click();
+      if (!(await ready())) report('lembar 2D tidak tampil');
+      await page.locator('[data-kind="cut"]').click();
+    }
+    const [zone] = await page.locator('.cut-sheet.is-shown .cut-zone').all();
+    const wanted = await zone.getAttribute('data-floor');
+    await zone.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#planOverlay.open').waitFor({ timeout: 8000 }).catch(() => report('lantai tidak terbuka'));
+    const code = await page.locator('#poCode').textContent();
+    if (code !== getFloorById(wanted).code) report(`memilih ${wanted}, terbuka ${code}`);
+    await page.waitForTimeout(800);
+    await page.keyboard.press('Escape');
+    await page.locator('#hero:not(.is-entered)').waitFor({ state: 'attached' });
+    await page.waitForTimeout(500);
   }
 }
 

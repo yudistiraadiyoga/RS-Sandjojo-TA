@@ -2,9 +2,11 @@
 
 import { buildings, cameraPresets, floorStack, model } from './config/projectConfig.js';
 import * as siteContext from './config/siteContext.js';
+import { cutaways, cutawaySection } from './data/cutaways.js';
 import { concept, stackSection } from './data/editorial.js';
 import { FLOORS, getFloorById, getFloorByMeshName, getFloorsByBuilding } from './data/index.js';
 import { createCameraBar } from './components/cameraBar.js';
+import { createCutawayViewer } from './components/cutawayViewer.js';
 import { renderConcept, renderStackSection } from './components/editorial.js';
 import { createFloorExplorer } from './components/floorExplorer.js';
 import { createFloorRail } from './components/floorRail.js';
@@ -27,6 +29,13 @@ const hero = byId('hero');
 renderConcept(byId('conceptContent'), concept);
 renderStackSection(byId('stackContent'), stackSection);
 renderFloorStack(byId('floorStack'), floorStack, getFloorsByBuilding);
+
+createCutawayViewer(byId('cutawayContent'), {
+  section: cutawaySection,
+  drawings: cutaways,
+  getFloor: getFloorById,
+  onSelectFloor: (floor) => explorer.open(floor),
+});
 
 const hoverCard = createHoverCard();
 const guide = createGuideModal();

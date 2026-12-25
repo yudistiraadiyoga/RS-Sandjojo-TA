@@ -316,7 +316,7 @@
 }
 
 @media (max-width: 640px) {
-  .nav-model { display: none; }
+  .nav-model, .nav-more { display: none; }
   .topnav { gap: 20px; }
   .cam-bar { bottom: 178px; }
 }

@@ -29,7 +29,8 @@ Font dimuat dari Google Fonts. Tanpa internet, halaman tetap berjalan dengan fon
 ```
 public/
   models/   model 3D (.glb)
-  denah/    lembar denah CAD (.webp)
+  denah/    lembar denah CAD (.webp), dan `_hd.webp` untuk diperbesar
+  potongan/ gambar potongan 3D dan lembar potongan 2D (.webp)
   renders/  hasil render instalasi
   interior/ model potongan lantai dan ruang (.glb), peta cahaya (.webp), dan letak perabot serta orang (.json)
   draco/    pembaca kompresi untuk isi interior/
@@ -48,6 +49,8 @@ src/
     parkingFloors.js  dek dan instalasi parkir
     fkFloors.js       lantai dan ruang Gedung FK
     sectionShapes.js  kontur ruang di atas denah
+    cutaways.js       daftar dan teks potongan 3D
+    cutawayShapes.js  letak setiap lantai pada gambar potongan
     editorial.js      teks halaman di bawah model 3D
     index.js          penggabung data dan fungsi pencarian lantai
   components/         satu berkas untuk satu bagian tampilan
@@ -63,8 +66,9 @@ Tampilan luar ketiga gedung digambar oleh `npm run build:exterior`, yang menulis
 
 1. Ubah sumbernya di `scripts/exterior/`:
    - `hospital.json`: kontur, dinding luar, kolom, teras, dan ramp tiap lantai RS dan parkir, dibaca dari denah. Satuannya meter, dengan sumbu yang sama seperti di `siteContext.js`.
-   - `hospital.mjs`: elevasi lantai dari potongan A-A, lalu tirai sirip, panel, pita, dan huruf dari gambar tampak.
+   - `hospital.mjs`: elevasi lantai dari potongan A-A, lalu dek parkir split-level dengan rampnya.
    - `faculty.mjs`: Gedung FK dan jembatannya.
+   - `skin.bin` dan `skin.json`: fasad kedua gedung dari model SketchUp arsitek, dengan tinggi yang sudah dicocokkan ke elevasi DWG.
 2. Jalankan `npm run build:exterior`, lalu `npm run check`. Pemeriksaan ini menyebut nama lantai yang tidak ada di model. Nama lantainya tetap: `Hospital_B1` sampai `Hospital_RF`, `Parking_SB` sampai `Parking_L4`, dan `FK_SB` sampai `FK_RF`.
 3. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
 4. Jalankan `npm run build`, `npm run poster`, lalu `npm run build` lagi, supaya gambar halaman pertama ikut baru.
@@ -73,11 +77,15 @@ Ekspor `.glb` langsung dari SketchUp tidak bisa dipasang di sini, karena halaman
 
 ## Mengganti denah
 
-1. Simpan lembar sebagai WebP lossless berukuran 2770 × 1742 piksel ke `public/denah/`, misalnya `denah_GF.webp`.
+1. Simpan lembar sebagai WebP lossless berukuran 2770 × 1742 piksel ke `public/denah/`, misalnya `denah_GF.webp`. Simpan juga gambar yang sama berukuran 5540 × 3484 piksel dengan akhiran `_hd`, misalnya `denah_GF_hd.webp`; berkas ini baru diunduh saat denah diperbesar.
 2. Bila nama berkasnya baru, ubah `planImage` pada lantai terkait.
 3. Bila batas ruang bergeser, ubah koordinatnya di `sectionShapes.js`. Satuannya piksel pada lembar denah, sehingga posisi kursor di aplikasi gambar bisa langsung dipakai.
 
 Ukuran lembar tercatat di `drawing.sheet`, dan skala tiap gedung di `buildings` (`pxPerMetre`), keduanya di `projectConfig.js`.
+
+## Mengganti potongan 3D
+
+Setiap gambar punya dua berkas di `public/potongan/`: `<id>.webp` selebar 1800 piksel, dan `<id>_hd.webp` untuk diperbesar. Lembar potongan 2D memakai akhiran `_2d` dan `_2d_hd`. Bila sudut pandangnya berubah, `cutawayShapes.js` harus ikut diganti, karena berkas itu mencatat letak lantai yang bisa diklik.
 
 ## Model 3D lantai dan ruangan
 

@@ -175,6 +175,8 @@
 .stack-elev {
   font-family: var(--f-mono);
   font-size: 13px;
+  line-height: 1.25;
+  text-align: right;
   white-space: nowrap;
 }
 .stack-bridge {

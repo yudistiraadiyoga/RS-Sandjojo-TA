@@ -3,6 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as config from '../src/config/projectConfig.js';
 import { BRIDGES } from '../src/data/bridges.js';
+import { cutaways } from '../src/data/cutaways.js';
+import { CUTAWAY_SHAPES } from '../src/data/cutawayShapes.js';
 import { concept } from '../src/data/editorial.js';
 import { FLOORS } from '../src/data/index.js';
 import { SECTION_SHAPES } from '../src/data/sectionShapes.js';
@@ -42,8 +44,8 @@ checkUnique(instIds, 'Id instalasi');
 for (const f of FLOORS) {
   FLOOR_FIELDS.forEach((key) => expect(f[key], `Lantai ${f.id}: "${key}" kosong`));
   expect(buildingIds.includes(f.building), `Lantai ${f.id}: gedung "${f.building}" tidak ada di projectConfig.js`);
-  expect(/^[+\-−]?\d+,\d+ m$/.test(f.elevation), `Lantai ${f.id}: elevasi "${f.elevation}" harus seperti "+7,00 m"`);
-  expect(inPublic(f.planImage), `Lantai ${f.id}: berkas public${f.planImage} tidak ditemukan`);
+  expect(/^[+\-−]?\d+,\d+( \/ [+\-−]?\d+,\d+)? m$/.test(f.elevation), `Lantai ${f.id}: elevasi "${f.elevation}" harus seperti "+7,00 m", atau "+7,00 / +3,90 m" untuk dek split-level`);
+  [f.planImage, f.planImage.replace('.webp', '_hd.webp')].forEach((image) => expect(inPublic(image), `Lantai ${f.id}: berkas public${image} tidak ditemukan`));
 }
 for (const i of installations) {
   INST_FIELDS.forEach((key) => expect(i[key], `Instalasi ${i.id}: "${key}" kosong`));
@@ -75,6 +77,12 @@ for (const id of config.interiorFloors) {
 }
 
 BRIDGES.flatMap((b) => b.floors).forEach((id) => expect(floorIds.includes(id), `bridges.js: lantai "${id}" tidak ada di data`));
+
+for (const { id, sheet } of cutaways) {
+  [id, ...(sheet ? [`${id}_2d`] : [])].flatMap((file) => [`${file}.webp`, `${file}_hd.webp`]).forEach((file) => expect(inPublic(`/potongan/${file}`), `Potongan ${id}: berkas public/potongan/${file} tidak ditemukan`));
+  expect(CUTAWAY_SHAPES[id], `Potongan ${id}: letak lantai tidak ada di cutawayShapes.js`);
+  Object.keys(CUTAWAY_SHAPES[id]?.floors ?? {}).forEach((floor) => expect(floorIds.includes(floor), `cutawayShapes.js: lantai "${floor}" tidak ada di data`));
+}
 
 if (inPublic(config.model.url)) {
   const nodes = readNodeNames(config.model.url);

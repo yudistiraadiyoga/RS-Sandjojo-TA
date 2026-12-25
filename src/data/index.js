@@ -6,6 +6,8 @@ import { asset } from '../utils/assets.js';
 export const FLOORS = [...HOSPITAL_FLOORS, ...PARKING_FLOORS, ...FK_FLOORS].map((floor) => ({
   ...floor,
   planImage: asset(floor.planImage),
+  // The same sheet at twice the size, fetched once a visitor zooms in.
+  planImageLarge: asset(floor.planImage.replace('.webp', '_hd.webp')),
   installations: floor.installations.map((i) => ({ ...i, renderImage: i.renderImage && asset(i.renderImage) })),
 }));
 

@@ -7,14 +7,14 @@ export const PARKING_FLOORS = [
     code: 'P4',
     shortLabel: 'Parkir 4F',
     title: 'Parkir 24 Mobil dan 30 Motor',
-    elevation: '+19,60 m',
+    elevation: '+19,60 / +17,50 m',
     area: '1.330 m²',
     zone: 'Jembatan ke Poliklinik BPJS',
     zoneColor: '#3f729b',
     planImage: '/denah/denah_L4.webp',
     summary: '24 slot mobil dan 30 slot motor, dengan jembatan ke lantai 4 rumah sakit.',
     description:
-      'Dek parkir teratas. Connecting Bridge melintasi University Access Road dan tiba di area komersial serta Poliklinik BPJS.',
+      'Dek parkir teratas, terbagi dua dengan beda tinggi 2,10 m dan disambung dua ramp pendek. Connecting Bridge melintasi University Access Road dan tiba di area komersial serta Poliklinik BPJS.',
     installations: [
       {
         id: 'p4-car',
@@ -27,7 +27,7 @@ export const PARKING_FLOORS = [
         section: { x: 12.1, y: 20.3, w: 20.9, h: 32.5 },
         renderImage: null,
         suggestedFile: 'public/renders/render_parking_deck.jpg',
-        description: 'Dua puluh empat slot mobil berada satu elevasi dengan lantai 4 rumah sakit. Jembatan di tepi dek mengarah ke area komersial dan Poliklinik BPJS.',
+        description: 'Dua puluh empat slot mobil terbagi di dua separuh dek. Separuh atas satu elevasi dengan lantai 4 rumah sakit, separuh bawah 2,10 m lebih rendah. Jembatan di tepi dek mengarah ke area komersial dan Poliklinik BPJS.',
         circulation: 'Pengunjung parkir, melewati resepsionis, lalu menyeberang tanpa memakai lift.',
         academicRole: 'Jembatan membuat hubungan antara parkir dan lantai poliklinik mudah dijelaskan pada potongan bangunan.',
         specs: [
@@ -64,14 +64,14 @@ export const PARKING_FLOORS = [
     code: 'P3',
     shortLabel: 'Parkir 3F',
     title: 'Parkir 24 Mobil dan 30 Motor',
-    elevation: '+15,40 m',
+    elevation: '+15,40 / +13,30 m',
     area: '1.330 m²',
     zone: 'Jembatan ke layanan terapi',
     zoneColor: '#4c7ea8',
     planImage: '/denah/denah_L3.webp',
     summary: '24 slot mobil dan 30 slot motor, dengan jembatan ke lantai 3 rumah sakit.',
     description:
-      'Pasien hemodialisis, kemoterapi, dan rehabilitasi dapat parkir lalu berjalan datar ke lantai terapi. Mereka tidak perlu turun ke lobby lebih dahulu.',
+      'Dua separuh dek berbeda tinggi 2,10 m dan disambung dua ramp pendek. Pasien hemodialisis, kemoterapi, dan rehabilitasi yang parkir di separuh atas berjalan datar ke lantai terapi, tanpa turun ke lobby.',
     installations: [
       {
         id: 'p3-car',
@@ -84,7 +84,7 @@ export const PARKING_FLOORS = [
         section: { x: 12.1, y: 20.3, w: 20.9, h: 32.5 },
         renderImage: null,
         suggestedFile: 'public/renders/render_parking_deck.jpg',
-        description: 'Dua puluh empat slot mobil berada satu elevasi dengan lantai 3 rumah sakit. Jembatan di tepi dek mengarah ke hemodialisis dan rehabilitasi medik.',
+        description: 'Dua puluh empat slot mobil terbagi di dua separuh dek. Separuh atas satu elevasi dengan lantai 3 rumah sakit, separuh bawah 2,10 m lebih rendah. Jembatan di tepi dek mengarah ke hemodialisis dan rehabilitasi medik.',
         circulation: 'Pengunjung parkir, melewati pos keamanan, lalu menyeberang tanpa memakai lift.',
         academicRole: 'Jembatan membuat hubungan antara parkir dan lantai terapi mudah dijelaskan pada potongan bangunan.',
         specs: [
@@ -121,14 +121,14 @@ export const PARKING_FLOORS = [
     code: 'P2',
     shortLabel: 'Parkir 2F',
     title: 'Parkir 24 Mobil dan 30 Motor',
-    elevation: '+11,20 m',
+    elevation: '+11,20 / +9,10 m',
     area: '1.330 m²',
     zone: 'Jembatan ke ICU Visitor Lobby',
     zoneColor: '#568bb5',
     planImage: '/denah/denah_L2.webp',
     summary: '24 slot mobil dan 30 slot motor, dengan jembatan ke lantai 2 rumah sakit.',
     description:
-      'Keluarga pasien intensif menyeberang dari dek ini ke ruang tunggu ICU. Jalurnya melewati pos keamanan dan tidak memotong area kamar operasi.',
+      'Dua separuh dek berbeda tinggi 2,10 m dan disambung dua ramp pendek. Keluarga pasien intensif menyeberang dari separuh atas ke ruang tunggu ICU. Jalurnya melewati pos keamanan dan tidak memotong area kamar operasi.',
     installations: [
       {
         id: 'p2-car',
@@ -141,7 +141,7 @@ export const PARKING_FLOORS = [
         section: { x: 12.1, y: 20.3, w: 20.9, h: 32.5 },
         renderImage: null,
         suggestedFile: 'public/renders/render_parking_deck.jpg',
-        description: 'Dua puluh empat slot mobil berada satu elevasi dengan lantai 2 rumah sakit. Jembatan di tepi dek mengarah ke ICU Visitor Lobby.',
+        description: 'Dua puluh empat slot mobil terbagi di dua separuh dek. Separuh atas satu elevasi dengan lantai 2 rumah sakit, separuh bawah 2,10 m lebih rendah. Jembatan di tepi dek mengarah ke ICU Visitor Lobby.',
         circulation: 'Pengunjung parkir, melewati pos keamanan, lalu menyeberang tanpa memakai lift.',
         academicRole: 'Jembatan membuat hubungan antara parkir dan lantai perawatan intensif mudah dijelaskan pada potongan bangunan.',
         specs: [
@@ -178,14 +178,14 @@ export const PARKING_FLOORS = [
     code: 'P1',
     shortLabel: 'Parkir 1F',
     title: 'Parkir 27 Mobil dan 30 Motor',
-    elevation: '+7,00 m',
+    elevation: '+7,00 / +3,90 m',
     area: '1.330 m²',
     zone: 'Parkir umum dan mahasiswa',
     zoneColor: '#6297c2',
     planImage: '/denah/denah_L1.webp',
     summary: '27 slot mobil dan 30 slot motor, dengan Student Access di salah satu core.',
     description:
-      'Dek ini tidak memiliki jembatan ke rumah sakit, sehingga pengunjung berpindah lantai lewat lift. Mahasiswa memakai Student Access di core yang berseberangan.',
+      'Dua separuh dek berbeda tinggi 3,10 m karena lantai dasar lebih tinggi. Dek ini tidak memiliki jembatan ke rumah sakit, sehingga pengunjung berpindah lantai lewat lift. Mahasiswa memakai Student Access di core yang berseberangan.',
     installations: [
       {
         id: 'p1-car',
@@ -298,7 +298,7 @@ export const PARKING_FLOORS = [
         circulation: 'Teknisi masuk dari area parkir staf ke pump room.',
         academicRole: 'Kapasitas ground water tank berjumlah 412 m³ dan dapat dipakai saat membahas cadangan air rumah sakit.',
         specs: [
-          'Elevasi dasar -12,20 m',
+          'Elevasi dasar -8,00 m',
           '2 tangki 86 m³ dan 2 tangki 120 m³',
           'Storage air hujan',
           'Pump room',

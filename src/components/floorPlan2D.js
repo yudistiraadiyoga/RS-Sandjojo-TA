@@ -157,6 +157,19 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     layer.width = SHEET.w * layer.now.k;
     layer.sheetEl.style.width = `${layer.width}px`;
     place();
+    if (layer.width * window.devicePixelRatio > SHEET.w * 1.05) enlarge(layer);
+  }
+
+  /** Puts the large sheet in place of the small one, which it matches line for line. */
+  function enlarge(target) {
+    if (target.large) return;
+    target.large = true;
+    const img = new Image();
+    img.src = target.floor.planImageLarge;
+    img.decode().then(
+      () => { target.el.querySelector('.cad-img').src = img.src; },
+      () => { target.large = false; }
+    );
   }
 
   function tick(time) {
@@ -444,7 +457,7 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
       nums: shapes.map(({ inst }, i) => ({ el: numEls[i], x: (inst.hx / 100) * SHEET.w, y: (inst.hy / 100) * SHEET.h })),
       frame: floor.frame ?? frameOf(shapes),
       pxPerMetre: buildings.find((b) => b.id === floor.building).pxPerMetre,
-      fit: 1, width: SHEET.w, touched: false, failed: false,
+      fit: 1, width: SHEET.w, touched: false, failed: false, large: false,
       now: { k: 1, x: 0, y: 0 },
       goal: { k: 1, x: 0, y: 0 },
     };
@@ -541,6 +554,9 @@ export function renderSectionFloorPlan(container, floor, inst, { blueprint = blu
       <path class="section-zone active" d="${path}" fill-rule="evenodd" />
     </svg>
   `;
+  const large = new Image();
+  large.src = floor.planImageLarge;
+  large.decode().then(() => container.querySelector('.cad-img')?.setAttribute('href', large.src), () => {});
 }
 
 /** Fills an empty render slot with the room's own outline, at its true proportions. */

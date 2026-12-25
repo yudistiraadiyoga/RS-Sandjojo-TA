@@ -75,7 +75,7 @@ export const floorStack = {
   ],
   // Struktur di bawah lantai terendah. Pelat bawahnya diberi elevasi; tombolnya membuka lantai tempat instalasi itu digambar.
   pits: [
-    { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-12,20 m', height: 4.8, floor: 'PSB' },
+    { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-8,00 m', height: 4.8, floor: 'PSB' },
     { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1' },
   ],
   // Mulai elevasi ini rumah sakit juga menempati blok barat.

@@ -1,6 +1,9 @@
 /** Reads a data elevation such as "+7,00 m" as a number of metres. */
 const metres = (floor) => parseFloat(floor.elevation.replace(',', '.').replace('−', '-'));
 
+/** A split-level deck carries two levels, which stand below each other to leave its name room. */
+const levels = (floor) => floor.elevation.replace(' / ', ' m<br>');
+
 /** Draws the buildings side by side to their FFL elevations. Every bar carries `data-jump-floor`. */
 export function renderFloorStack(container, { blocks, joined, pits = [] }, getFloors) {
   let edge = 0;
@@ -11,9 +14,9 @@ export function renderFloorStack(container, { blocks, joined, pits = [] }, getFl
     return { ...block, floors, left, right: left + block.width };
   });
   const span = edge;
-  const levels = [...placed.flatMap((b) => b.floors), ...pits].map(metres);
+  const bases = [...placed.flatMap((b) => b.floors), ...pits].map(metres);
   const top = Math.max(...placed.map((b) => metres(b.floors[0]) + b.topFloorHeight));
-  const bottom = Math.min(...levels);
+  const bottom = Math.min(...bases);
 
   const y = (m) => ((top - m) / (top - bottom)) * 100;
   const x = (m) => (m / span) * 100;
@@ -30,7 +33,7 @@ export function renderFloorStack(container, { blocks, joined, pits = [] }, getFl
         style="top:${y(ceiling)}%; bottom:${100 - y(base)}%; left:${x(from)}%; right:${100 - x(b.right)}%;">
         <span class="stack-code">${f.code}</span>
         <span class="stack-name">${f.title}</span>
-        <span class="stack-elev">${f.elevation}</span>
+        <span class="stack-elev">${levels(f)}</span>
       </button>`;
     }),
     ...pits.filter((p) => p.building === b.building).map((p) => {

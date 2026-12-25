@@ -14,6 +14,7 @@ import { carParts } from '../../src/three/vehicles.js';
 import { seeded } from '../../src/three/surfaceDrawing.js';
 import { Kit, plate, upright } from './kit.mjs';
 import { rooftopParts } from './rooftop.mjs';
+import { skin } from './skin.mjs';
 
 const PLAN = JSON.parse(readFileSync(new URL('./hospital.json', import.meta.url)));
 
@@ -92,108 +93,17 @@ function walls(kit, id, { ward = false } = {}) {
   });
 }
 
-/* Curtain of fins before the podium. Heights of its lower edge are read off the two elevations. */
+/* Point of the green screen at the street corner, which the roof over the entrance follows. */
 
 const NORTH = -34.2; // over the planted strip of the site plan, 2.8 m before the glass
 const EAST = 58.6;
 const TIP = [60.6, -38];
 const FLARE = [3, -2.7]; // how much further the point reaches at the foot than from 2F up
-const KNEE = 11.25;
-const FOOT = 6;
-
-const steps = (points) => (u) => {
-  const i = points.findIndex(([p]) => p >= u);
-  if (i < 1) return points[i < 0 ? points.length - 1 : 0][1];
-  const [[p, a], [q, b]] = [points[i - 1], points[i]];
-  return lerp(a, b, (u - p) / (q - p));
-};
-const northFoot = steps([[-10.7, 8.6], [-8, 4.5], [-7.65, 5.5], [-6.2, 2.4], [-5.4, 1.9], [-3.6, 2.5], [-3.3, 0.85], [2, 0.85], [2.1, 5.1], [5.5, 5.35], [8.9, 5.1], [9, 0.85], [46.3, 0.85], [48.5, 1.5], [50.6, 3.7], [53, 5.7], [60, 5.8]]);
-const eastFoot = steps([[-40, 5.7], [-26.8, 5.5], [-20.3, 0.9], [-15.6, 0.85], [-15.5, 3.2], [12, 3.2]]);
-const northHead = (x) => (x > 27.1 ? 16.9 : 22.25);
-
 const bend = ([p, c, q], t) => [0, 1].map((k) => (1 - t) ** 2 * p[k] + 2 * t * (1 - t) * c[k] + t ** 2 * q[k]);
 const BENDS = {
   north: [[54, NORTH], [58.3, NORTH], TIP],
   east: [[EAST, -31.6], [EAST, -35], TIP],
 };
-
-/** Fins as { x, z, nx, nz, t, foot, head }; t runs from 0 on the straight part to 1 at the point. */
-const FINS = (() => {
-  const out = [];
-  const straight = (list, make) => list.forEach((u) => out.push(make(u)));
-  const north = (x) => ({ x, z: NORTH, nx: 0, nz: -1, t: 0, foot: northFoot(x), head: northHead(x) });
-  straight(series(-10.7, -3.5, 0.335), north);
-  straight(series(-3.2, 2, 0.305), north);
-  straight(series(2.2, 53.9, 0.525), north);
-  const east = (z) => ({ x: EAST, z, nx: 1, nz: 0, t: 0, foot: eastFoot(z), head: 17.05 });
-  straight(series(-31.4, -20.2, 0.53), east);
-  straight(series(-19.7, 10.3, 1.063), east);
-  Object.entries(BENDS).forEach(([name, curve]) => {
-    const n = name === 'north' ? 18 : 15;
-    for (let i = 0; i <= n; i += 1) {
-      const t = i / n;
-      const [x, z] = bend(curve, t);
-      const [xb, zb] = bend(curve, Math.min(1, t + 0.01));
-      const [xa, za] = bend(curve, Math.max(0, t - 0.01));
-      const l = Math.hypot(xb - xa, zb - za);
-      const s = name === 'north' ? 1 : -1;
-      out.push({ x, z, nx: (s * (zb - za)) / l, nz: (-s * (xb - xa)) / l, t, foot: 5.75, head: 16.95 });
-    }
-  });
-  return out;
-})();
-
-/** Moves everything below the knee outwards, most of all at the point. */
-function flare(geometry, t) {
-  const p = geometry.attributes.position;
-  for (let i = 0; i < p.count; i += 1) {
-    const k = Math.max(0, (KNEE - p.getY(i)) / (KNEE - FOOT)) * t ** 1.6;
-    p.setX(i, p.getX(i) + FLARE[0] * k);
-    p.setZ(i, p.getZ(i) + FLARE[1] * k);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function curtain(kit, id) {
-  const [low, high] = id === 'GF' ? [0, band(id)[1]] : band(id);
-  FINS.forEach(({ x, z, nx, nz, t, foot, head }) => {
-    // Upper and lower fins stand side by side and overlap a little, as on the elevations.
-    [[foot, KNEE + 0.3, 0], [KNEE - 0.1, head, 0.115]].forEach(([from, to, shift]) => {
-      const y0 = Math.max(from, low);
-      const y1 = Math.min(to, high);
-      if (y1 - y0 < 0.05) return;
-      const g = new THREE.BoxGeometry(0.055, y1 - y0, 0.3, 1, 1, 1).toNonIndexed().rotateY(Math.atan2(nx, nz));
-      kit.add('mat_podium_fin', flare(g.translate(x - nz * shift, (y0 + y1) / 2, z + nx * shift), t));
-    });
-  });
-  // Rails tie the fins together, and arms carry them from the floors behind.
-  const rail = (y, from, to) => {
-    if (y < low || y >= high) return;
-    kit.box('metal', from, to, y - 0.035, y + 0.035, NORTH + 0.2, NORTH + 0.28);
-  };
-  rail(6.9, -4, 54);
-  rail(KNEE, -10.8, 54);
-  rail(16.7, -10.8, 54);
-  rail(22, -10.8, 27.2);
-  [6.9, KNEE, 16.7].filter((y) => y >= low && y < high).forEach((y) => {
-    kit.box('metal', EAST - 0.28, EAST - 0.2, y - 0.035, y + 0.035, -31.6, 10.4);
-    Object.values(BENDS).forEach((curve) => {
-      for (let i = 0; i < 8; i += 1) {
-        const [a, b] = [bend(curve, i / 8), bend(curve, (i + 1) / 8)];
-        const s = side(a, b);
-        const inner = curve === BENDS.north ? 1 : -1;
-        kit.add('metal', flare(s.box(0, s.length, 0.2 * -inner, 0.28 * -inner, y - 0.035, y + 0.035), (i + 0.5) / 8));
-      }
-    });
-  });
-  const y = LEVELS[id] - 0.3;
-  if (['L1', 'L2', 'L3', 'L4'].includes(id)) {
-    const wall = { L1: -31.4, L2: -31.4, L3: -29.24, L4: -27.4 }[id];
-    [-3.5, 0.5, 8.5, 16.5, 24.5, 32.5, 40.5, 47].filter((x) => id !== 'L4' || x < 27).forEach((x) => kit.box('metal', x - 0.04, x + 0.04, y - 0.12, y, NORTH + 0.25, wall));
-    if (id !== 'L4') series(-21, 10, 8).forEach((z) => kit.box('metal', 56.9, EAST - 0.3, y - 0.12, y, z - 0.04, z + 0.04));
-  }
-}
 
 /** Roof over the main entrance, inside the curtain where that opens out. */
 function porte(kit) {
@@ -223,51 +133,6 @@ function doorstep(kit) {
     kit.add('metal', s.box(u - 1.1, u + 1.1, -0.2, 0.12, y + 2.5, y + 2.75));
     [-1.1, 0, 1.1].forEach((o) => kit.add('metal', s.box(u + o - 0.05, u + o + 0.05, -0.2, 0.12, y, y + 2.5)));
     [-0.14, 0.14].forEach((o) => kit.add('steel', s.box(u + o - 0.02, u + o + 0.02, 0.12, 0.17, y + 0.8, y + 1.5)));
-  });
-}
-
-/* White panels of the upper floors. */
-
-const PITCH = 2.54;
-const WIDTH = 2.05;
-/** Heights of neighbouring panels rise and fall in steps of half a metre, as on the elevation. */
-const wave = (i) => {
-  const k = ((i % 10) + 10) % 10;
-  return (Math.abs(k - 5) - 2) * 0.508;
-};
-/** Panels that run on over all floors, before the stair and lift cores: [x0, x1]. */
-const CORES = [[-3.4, 2.9], [-28.4, -22.2]];
-
-function panels(kit, id) {
-  const [low, high] = band(id);
-  const [d0, d1] = [0.5, 0.62];
-  sidesOf(id).forEach((s) => {
-    if (s.length < 2.5) return;
-    const slanted = Math.abs(s.nx) > 0.2 && Math.abs(s.nz) > 0.2;
-    const front = s.nz < -0.9;
-    // Places are counted along the street, so panels stand above each other on every floor.
-    const [axis, anchor, pitch, rows] = slanted ? [null, 1.27, PITCH, 4] : Math.abs(s.nz) > 0.9 ? [0, 46.67, PITCH, 0] : [1, 30.25, 2.65, 2];
-    const place = (u) => (axis === null ? u : s.at(u)[axis]);
-    const [p0, p1] = [place(0), place(s.length)].sort((a, b) => a - b);
-    const put = (a, b, y0, y1) => {
-      const [u0, u1] = axis === null ? [a, b] : [a, b].map((v) => (v - s.a[axis]) / (s.b[axis] - s.a[axis]) * s.length).sort((m, n) => m - n);
-      const [from, to] = [Math.max(y0, low), Math.min(y1, high)];
-      if (to - from > 0.3) kit.add('white', s.box(u0, u1, d0, d1, from, to));
-    };
-    const cores = front ? CORES.filter(([a, b]) => a > p0 - 0.6 && b < p1 + 0.6) : [];
-    cores.forEach(([a, b]) => put(a, b, 23.1, 37.42));
-    for (let i = Math.ceil((p0 - anchor) / pitch - 0.35); anchor + i * pitch <= p1 + 0.35 * pitch; i += 1) {
-      const c = anchor + i * pitch;
-      const a = Math.max(p0, c - WIDTH / 2);
-      const b = Math.min(p1, c + WIDTH / 2);
-      if (b - a < 0.7 || cores.some(([m, n]) => b > m - 0.2 && a < n + 0.2)) continue;
-      const top = 28.2 + (axis === 1 ? 0.8 : 0) + wave(-i + rows);
-      // The podium curtain hides 4F on the street up to x 27; elsewhere the lower row starts there.
-      const base = front && c < 27 ? 23.1 : 19.2;
-      if (id !== 'L4') put(a, b, base, top);
-      else put(a, b, base, high);
-      put(a, b, top + 1.52, top + 8.72);
-    }
   });
 }
 
@@ -338,16 +203,6 @@ function parkingBridge(kit, id) {
   });
 }
 
-/** Plates cut out of an elevation, [[across, y] rings with holes], standing `out` before a side. */
-function cutout(kit, finish, shapes, along, from, to) {
-  shapes.forEach(([ring, holes]) => {
-    const shape = new THREE.Shape(ring.map(([u, y]) => new THREE.Vector2(u, y)));
-    shape.holes = holes.map((h) => new THREE.Path(h.map(([u, y]) => new THREE.Vector2(u, y))));
-    const g = new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false });
-    kit.add(finish, along === 'x' ? g.translate(0, 0, from) : g.rotateY(-Math.PI / 2).translate(to, 0, 0));
-  });
-}
-
 function hospitalFloor(id) {
   const kit = new Kit();
   const rand = seeded(300 + IDS.indexOf(id) * 7);
@@ -371,6 +226,7 @@ function hospitalFloor(id) {
   }
 
   if (id === 'RF') {
+    skin(kit, 'Hospital_RF');
     deck(kit, id, { out: 0.3 });
     PLAN.RF.plate.forEach(([ring]) => {
       kit.add('mat_parking_slab', plate(inset(ring, 0.1), y - 0.02, y + 0.02));
@@ -408,24 +264,12 @@ function hospitalFloor(id) {
   }
   walls(kit, id, { ward });
   (PLAN[id].stilts ?? []).forEach((c) => column(kit, 'mat_upper_wall', c, id === 'GF' ? 0 : y - 0.05, LEVELS[next(id)] - 0.05));
-  curtain(kit, id);
-  if (['L4', 'L5', 'L6', 'L7'].includes(id)) panels(kit, id);
+  skin(kit, `Hospital_${id}`);
   if (['L2', 'L3', 'L4'].includes(id)) parkingBridge(kit, id);
-  // Panel with the letters over the emergency entrance, and the band below it.
-  if (id === 'L2') {
-    kit.box('white', EAST - 0.6, EAST, 10.8, 15.4 - DECK, 10.6, 27.2);
-  }
-  if (id === 'L3') {
-    kit.box('white', EAST - 0.6, EAST, 15.4 - DECK, 17.15, 10.6, 27.2);
-    cutout(kit, 'signRed', PLAN.ugd, 'z', EAST + 0.02, EAST + 0.2);
-  }
+  // Wall behind the letters over the emergency entrance.
+  const [from, to] = { L2: [10.8, 15.4 - DECK], L3: [15.4 - DECK, 19.6 - DECK], L4: [19.6 - DECK, 21] }[id] ?? [];
+  if (from) kit.box('white', EAST - 0.6, EAST + 0.42, from, to, 10.6, 27.2);
   if (id === 'L1') kit.box('white', EAST - 1.65, EAST + 1.4, 6.05, 8.4, 10.6, 27.2);
-  // The sides without an elevation carry the same fins before their glazing.
-  if (['L1', 'L2', 'L3'].includes(id)) {
-    sidesOf(id).filter((s) => (s.nz > 0.9 || s.nx < -0.9) && s.length > 6).forEach((s) => s.runs.filter(([k, a, b]) => k !== 'c' && b - a > 2).forEach(([, a, b]) => {
-      for (let u = a + 0.3; u < b - 0.1; u += 0.62) kit.add('mat_podium_fin', s.box(u - 0.028, u + 0.028, 0.12, 0.4, y, LEVELS[next(id)] - DECK));
-    }));
-  }
   return kit;
 }
 
@@ -434,16 +278,36 @@ const area = (ring) => ring.reduce((sum, [x, z], i) => {
   return sum + (x * nz - nx * z) / 2;
 }, 0);
 
-/* Car park: open decks between white bands, with the ribbon of the elevation on the street side. */
+/*
+ * Car park. Section C-C draws it in half storeys: the half on Jl. H. Subeno stands on the levels of
+ * the hospital, the half on the side of Gedung FK 3.1 m lower on 1F and 2.1 m lower above that.
+ * In the west bay a ramp climbs from the low half to the high half of the same floor, in the east bay
+ * from the high half below to the low half.
+ */
 
-const BANDS = { PG: [], P1: [[6.2, 8.6]], P2: [[11, 13.3]], P3: [[13.8, 15.7], [16.2, 18.5]], P4: [[20.1, 21.7]] };
+const LOW = { PG: 0.8, P1: 3.9, P2: 9.1, P3: 13.3, P4: 17.5 };
+const SPLIT = -8.955; // the wall between the halves
+const BAY = [-14.51, -3.51];
+const WEST = [-51.3, -43.98];
+const EASTBAY = [-26.98, -19.68];
+const SLAB = 0.15;
+
+/** The part of an outline on one side of the wall between the halves. */
+const half = (ring, south) => {
+  const keep = (z) => (south ? z >= SPLIT : z <= SPLIT);
+  return ring.flatMap(([x, z], i) => {
+    const [px, pz] = ring.at(i - 1);
+    const cross = keep(z) !== keep(pz) ? [[px + ((x - px) * (SPLIT - pz)) / (z - pz), SPLIT]] : [];
+    return keep(z) ? [...cross, [x, z]] : cross;
+  });
+};
 
 function parkingFloor(pid) {
   const id = PARKING[pid];
   const kit = new Kit();
   const rand = seeded(800 + pid.charCodeAt(1));
   const y = LEVELS[id];
-  const { plate: plates, holes = [], cols, cars = [], ramps = [] } = PLAN[pid];
+  const { plate: plates, holes = [], cols, cars = [] } = PLAN[pid];
 
   if (pid === 'PSB') {
     plates.forEach(([ring]) => {
@@ -458,53 +322,61 @@ function parkingFloor(pid) {
     return kit;
   }
 
-  const top = LEVELS[next(id)] - 0.45;
-  plates.forEach(([ring]) => kit.add('mat_parking_slab', plate(ring, pid === 'PG' ? 0.05 : y - 0.45, y, holes)));
-  plates.forEach(([ring]) => kit.add('hallFloor', plate(inset(ring, 0.4), y, y + 0.03, holes)));
-  cols.forEach((c) => column(kit, 'mat_parking_slab', c, y, top));
+  const pids = Object.keys(LOW);
+  const above = pids[pids.indexOf(pid) + 1];
+  const low = LOW[pid];
+  const levels = [[false, y, LEVELS[next(id)] - SLAB], [true, low, (above ? LOW[above] : LEVELS.L5) - SLAB]];
+  const bays = [WEST, EASTBAY].slice(0, pid === 'PG' ? 1 : 2);
+  // The hall of 1F has a void, the third hole of its plan.
+  const voids = holes.slice(2);
+  levels.forEach(([south, floor]) => {
+    const [z0, z1] = south ? [SPLIT, BAY[1]] : [BAY[0], SPLIT];
+    const open = bays.map(([a, b]) => [[a, z0 + 0.01], [b, z0 + 0.01], [b, z1 - 0.01], [a, z1 - 0.01]]);
+    plates.forEach(([ring]) => {
+      const part = half(ring, south);
+      const cuts = [...open, ...(south ? [] : voids)];
+      kit.add('mat_parking_slab', plate(part, pid === 'PG' ? 0.05 : floor - SLAB, floor, cuts));
+      kit.add('hallFloor', plate(inset(part, 0.4), floor, floor + 0.03, cuts));
+    });
+  });
+  cols.forEach((c) => {
+    const [, floor, top] = levels[c[1] > SPLIT ? 1 : 0];
+    column(kit, 'mat_parking_slab', c, floor, top);
+  });
+  // Parapets on both sides of the wall between the halves, and beside the ramps.
+  if (pid !== 'PG') kit.box('mat_parking_slab', WEST[1], EASTBAY[0], low, y + 1.1, SPLIT - 0.075, SPLIT + 0.075);
+  const slope = ([a, b], z0, y0, z1, y1) => kit.add('mat_parking_slab', upright([[z0, y0], [z1, y1], [z1, y1 - 0.2], [z0, y0 - 0.2]], a, b));
+  if (pid === 'PG') slope(WEST, BAY[1], LEVELS.SB, BAY[0], y);
+  else {
+    slope(WEST, BAY[1], low, BAY[0], y);
+    slope(EASTBAY, BAY[1], low, BAY[0], LEVELS[PARKING[pids[pids.indexOf(pid) - 1]]]);
+  }
   // Lift and stair cores, from the walls of the plan.
-  kit.box('mat_parking_core', -51.7, -43.9, y, top, 1.9, 8.3);
-  kit.box('mat_parking_core', -43.7, -35.8, y, top, -31.2, -25.2);
+  const [[, , northTop], [, , southTop]] = levels;
+  kit.box('mat_parking_core', -51.7, -43.9, low, southTop, 1.9, 8.3);
+  kit.box('mat_parking_core', -43.7, -35.8, y, northTop, -31.2, -25.2);
   // Glazed lobby on the street side.
   if (pid !== 'PG') kit.box('metal', -35.2, -19.4, y - 0.46, y, -31.62, -31.46);
-  kit.box('glass', -35.2, -19.5, y + 0.03, top, -31.4, -31.34);
-  series(-35.2, -19.4, 1.3).forEach((x) => kit.box('metal', x - 0.018, x + 0.018, y, top, -31.45, -31.33));
-  kit.box('glass', -35.6, -19.6, y + 0.03, top, -25.05, -25);
-
-  const outside = [
-    [[-43.95, -32.5], [-52.9, -32.5]], [[-52.9, -32.5], [-52.9, 9.4]], [[-52.9, 9.4], [-43.6, 9.4]], [[-43.6, 8.4], [-19.15, 8.4]], [[-18.3, 7.4], [-18.3, -24.4]],
-  ];
-  BANDS[pid].forEach(([y0, y1]) => outside.forEach(([a, b], i) => {
-    if (i === 4 && ['P2', 'P3', 'P4'].includes(pid)) b = [-18.3, -23.6];
-    // Seen from above these sides run the other way round, so outwards is on the right.
-    const s = side(b, a);
-    kit.add('white', s.box(-0.1, s.length + 0.1, -0.22, 0, y0, y1));
-  }));
-  // Arms and railings behind the bands.
-  plates.forEach(([ring]) => ring.forEach((a, i) => {
-    const s = side(a, ring[(i + 1) % ring.length]);
-    if (s.length < 3 || pid === 'PG') return;
-    const inner = area(ring) > 0 ? -1 : 1;
-    [0.4, 0.75, 1.1].forEach((h) => kit.add('steel', s.box(0, s.length, inner * 0.12 - 0.025, inner * 0.12 + 0.025, y + h - 0.025, y + h + 0.025)));
-    series(0.5, s.length - 0.3, 2.4).forEach((u) => kit.add('steel', s.box(u - 0.03, u + 0.03, inner * 0.12 - 0.03, inner * 0.12 + 0.03, y, y + 1.1)));
-  }));
-  if (PLAN.ribbon[pid]) {
-    cutout(kit, 'white', PLAN.ribbon[pid], 'x', -32.5, -32.26);
-    series(-42.5, -16.5, 4.3).forEach((x) => kit.box('metal', x - 0.05, x + 0.05, y + 0.1, y + 0.2, -32.3, -31.4));
-  }
-  if (pid === 'P2') {
-    cutout(kit, 'sign', PLAN.poliklinik, 'x', -32.72, -32.52);
-    // Letters over the opening of the ribbon hold on to a rail.
-    kit.box('metal', -28, -24, 11.85, 11.93, -32.54, -32.5);
-  }
-  // Ramps between the decks.
-  if (pid !== 'P4') {
-    const up = LEVELS[next(id)];
-    [[-51.3, -44.05], [-26.95, -19.7]].forEach(([a, b]) => kit.add('mat_parking_slab', upright([[-3.6, y], [-14.48, up], [-14.48, up - 0.3], [-4.4, y]], a, b)));
-  }
+  kit.box('glass', -35.2, -19.5, y + 0.03, northTop, -31.4, -31.34);
+  series(-35.2, -19.4, 1.3).forEach((x) => kit.box('metal', x - 0.018, x + 0.018, y, northTop, -31.45, -31.33));
+  kit.box('glass', -35.6, -19.6, y + 0.03, northTop, -25.05, -25);
+  // Rails along the open sides of each half.
+  if (pid !== 'PG') levels.forEach(([south, floor]) => plates.forEach(([ring]) => half(ring, south).forEach((a, i, part) => {
+    const b = part[(i + 1) % part.length];
+    const s = side(a, b);
+    if (s.length < 3 || (a[1] === SPLIT && b[1] === SPLIT)) return;
+    const inner = area(part) > 0 ? -1 : 1;
+    [0.4, 0.75, 1.1].forEach((h) => kit.add('steel', s.box(0, s.length, inner * 0.12 - 0.025, inner * 0.12 + 0.025, floor + h - 0.025, floor + h + 0.025)));
+    series(0.5, s.length - 0.3, 2.4).forEach((u) => kit.add('steel', s.box(u - 0.03, u + 0.03, inner * 0.12 - 0.03, inner * 0.12 + 0.03, floor, floor + 1.1)));
+  })));
+  skin(kit, `Parking_${pid}`);
   const [stepX, stepZ] = LAMP_GRID;
-  for (let x = -8.5 * stepX; x < -21; x += stepX) for (let z = -3.5 * stepZ; z < 6; z += stepZ) kit.box('led', x - 0.07, x + 0.07, top - 0.12, top - 0.05, z - 0.8, z + 0.8);
-  const parked = cars.map(([x, z, turn]) => ({ x, y: y + 0.03, z, turn: THREE.MathUtils.degToRad(turn) }));
+  for (let x = -8.5 * stepX; x < -21; x += stepX) for (let z = -3.5 * stepZ; z < 6; z += stepZ) {
+    const top = levels[z > SPLIT ? 1 : 0][2];
+    kit.box('led', x - 0.07, x + 0.07, top - 0.12, top - 0.05, z - 0.8, z + 0.8);
+  }
+  // The plan also draws the cars of the lifts; those stay inside the core.
+  const parked = cars.filter(([x, z]) => x > -43.9 || z < 1.9).map(([x, z, turn]) => ({ x, y: (z > SPLIT ? low : y) + 0.03, z, turn: THREE.MathUtils.degToRad(turn) }));
   const { body, dark } = carParts(parked, rand);
   if (body) {
     kit.add('paint', body);
