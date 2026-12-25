@@ -30,7 +30,7 @@ const BASE_ASPECT = 1.6;
 const WIDE_LAYOUT = 980;
 
 const HAZE = 0xe8ecef;
-const FOG_DENSITY = 0.00125;
+const FOG_DENSITY = 0.0006;
 
 // Milliseconds a moving frame may take, which leaves room for the browser at 60 frames a second.
 const FRAME_BUDGET = 13;

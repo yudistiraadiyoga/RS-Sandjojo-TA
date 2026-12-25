@@ -67,9 +67,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(243, 245, 247, 0.8) 0%, rgba(243, 245, 247, 0) 15%),
-    linear-gradient(90deg, rgba(243, 245, 247, 0.9) 0%, rgba(243, 245, 247, 0.72) 14%, rgba(243, 245, 247, 0) 34%),
-    radial-gradient(ellipse 46% 42% at 8% 100%, rgba(243, 245, 247, 0.92) 0%, rgba(243, 245, 247, 0.7) 45%, rgba(243, 245, 247, 0) 100%);
+    linear-gradient(180deg, rgba(243, 245, 247, 0.6) 0%, rgba(243, 245, 247, 0) 11%),
+    radial-gradient(ellipse 40% 34% at 10% 92%, rgba(243, 245, 247, 0.8) 0%, rgba(243, 245, 247, 0.56) 50%, rgba(243, 245, 247, 0) 100%);
 }
 
 .hero-poster {
@@ -280,9 +279,20 @@
 .is-entered .floor-rail,
 .is-entered .cam-bar { opacity: 0; }
 
+/* The list has its own ground, as the camera bar does, so the picture beside it needs no veil. */
+@media (min-width: 981px) {
+  .floor-rail {
+    width: max-content;
+    margin-left: -16px;
+    padding: 4px 16px 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.88);
+  }
+}
+
 @media (max-width: 980px) {
   .hero-scrim {
-    background: linear-gradient(180deg, rgba(243, 245, 247, 0.94) 0%, rgba(243, 245, 247, 0.8) 22%, rgba(243, 245, 247, 0) 42%, rgba(243, 245, 247, 0) 62%, rgba(243, 245, 247, 0.9) 100%);
+    background: linear-gradient(180deg, rgba(243, 245, 247, 0.86) 0%, rgba(243, 245, 247, 0.66) 20%, rgba(243, 245, 247, 0) 32%, rgba(243, 245, 247, 0) 74%, rgba(243, 245, 247, 0.6) 100%);
   }
   .hero-copy, .hover-card { top: 80px; bottom: auto; width: auto; right: var(--gutter); max-width: 560px; }
   .floor-rail { top: auto; bottom: 16px; right: 0; width: auto; }
