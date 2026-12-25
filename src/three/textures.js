@@ -38,22 +38,8 @@ export async function surfaceLayers() {
   return { texture, repeat: metres.map(([x, y]) => new THREE.Vector2(1 / x, 1 / y)) };
 }
 
-/** Lit windows for the neighbouring houses: black except for two or three openings. */
-export function houseTexture() {
-  const [canvas, ctx] = canvasOf(128, 64);
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 128, 64);
-  [[16, 24, 18, 18, 0.9], [54, 18, 14, 38, 0.35], [92, 24, 18, 18, 0.6]].forEach(([x, y, w, h, v]) => {
-    ctx.fillStyle = `rgb(${255 * v},${226 * v},${180 * v})`;
-    ctx.fillRect(x, y, w, h);
-  });
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 /**
- * Map of the site seen from above, painted with `draw`. Red is contact shade, green lamplight.
+ * Map of the site seen from above, painted with `draw`. Red is contact shade.
  * `box` is [x0, z0, x1, z1] in metres and becomes the drawing area of the canvas.
  */
 export function groundMap(box, size, draw) {
@@ -61,7 +47,6 @@ export function groundMap(box, size, draw) {
   const [canvas, ctx] = canvasOf(size, size);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, size, size);
-  // Shade and light share the canvas, one colour channel each.
   ctx.globalCompositeOperation = 'lighter';
   ctx.setTransform(size / (x1 - x0), 0, 0, size / (z1 - z0), (-x0 * size) / (x1 - x0), (-z0 * size) / (z1 - z0));
   draw(ctx, size / (x1 - x0));
@@ -79,11 +64,11 @@ export function leafTexture() {
   for (let i = 0; i < 420; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = Math.sqrt(rand()) * size * 0.43;
-    const shade = 0.62 + rand() * 0.38;
+    const shade = 0.8 + rand() * 0.2;
     ctx.save();
     ctx.translate(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r);
     ctx.rotate(rand() * Math.PI);
-    ctx.fillStyle = `rgb(${Math.round(222 * shade)},${Math.round(240 * shade)},${Math.round(178 * shade)})`;
+    ctx.fillStyle = `rgb(${Math.round(246 * shade)},${Math.round(250 * shade)},${Math.round(238 * shade)})`;
     ctx.beginPath();
     ctx.ellipse(0, 0, 9 + rand() * 7, 3.4 + rand() * 2.4, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -91,7 +76,7 @@ export function leafTexture() {
   }
   const { data } = ctx.getImageData(0, 0, size, size);
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 12) data.set([170, 186, 134, 0], i);
+    if (data[i + 3] < 12) data.set([198, 202, 190, 0], i);
   }
   const tex = new THREE.DataTexture(new Uint8Array(data.buffer), size, size);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -102,7 +87,7 @@ export function leafTexture() {
   return tex;
 }
 
-/** Illuminated sign: light letters on a dark or coloured panel. */
+/** Sign: light letters on a coloured panel. */
 export function signTexture(text, background) {
   const [canvas, ctx] = canvasOf(512, 96);
   ctx.fillStyle = background;

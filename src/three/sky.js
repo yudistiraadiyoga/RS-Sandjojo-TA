@@ -1,4 +1,4 @@
-/** Late-afternoon sky over Mijen, also used as the reflection environment. */
+/** Pale, hazy daylight sky over Mijen, also used as the reflection environment. */
 
 import * as THREE from 'three';
 
@@ -20,8 +20,8 @@ export function direction(bearing, elevation) {
     .normalize();
 }
 
-/** Low western sun: rakes along the street facade and leaves the ambulance side in cool shade. */
-export const SUN_DIRECTION = direction(288, 21);
+/** High and slightly to the west, so the street facade is lit and shadows stay short. */
+export const SUN_DIRECTION = direction(302, 47);
 
 const vertexShader = /* glsl */ `
 varying vec3 vDir;
@@ -33,7 +33,6 @@ void main() {
 }`;
 
 const fragmentShader = /* glsl */ `
-uniform vec3 uSun;
 uniform vec3 uSouth;
 varying vec3 vDir;
 
@@ -53,43 +52,31 @@ void main() {
   vec3 d = normalize( vDir );
   float h = d.y;
   vec2 flatDir = normalize( d.xz + 1e-5 );
-  float toSun = dot( flatDir, normalize( uSun.xz ) ) * 0.5 + 0.5;
-
-  if ( h < -0.17 ) { gl_FragColor = vec4( 0.010, 0.022, 0.036, 0.0 ); return; }
-
-  vec3 zenith = vec3( 0.014, 0.042, 0.110 );
-  vec3 middle = vec3( 0.085, 0.160, 0.275 );
-  vec3 low = mix( vec3( 0.400, 0.255, 0.165 ), vec3( 0.950, 0.440, 0.150 ), pow( toSun, 1.6 ) );
-
-  vec3 col = mix( low, middle, smoothstep( 0.0, 0.20, h ) );
-  col = mix( col, zenith, smoothstep( 0.16, 0.85, h ) );
-  col += vec3( 1.0, 0.52, 0.20 ) * pow( max( dot( d, uSun ), 0.0 ), 18.0 ) * 0.55;
-
-  // Thin stretched cloud, lit from below on the sunset side.
-  vec2 plane = d.xz / max( h + 0.10, 0.05 );
-  float cloud = smoothstep( 0.50, 0.82, fbm( plane * vec2( 0.9, 2.1 ) ) ) * smoothstep( 0.02, 0.16, h );
-  col = mix( col, mix( vec3( 0.30, 0.27, 0.32 ), vec3( 0.95, 0.52, 0.30 ), toSun ), cloud * 0.45 );
+  // #F3F5F7 overhead, #E8ECEF along the horizon.
+  vec3 zenith = vec3( 0.896, 0.913, 0.930 );
+  vec3 low = vec3( 0.807, 0.839, 0.863 );
+  vec3 col = mix( low, zenith, smoothstep( 0.0, 0.34, h ) );
+  // Broad, barely visible cloud.
+  vec2 plane = d.xz / max( h + 0.16, 0.06 );
+  float cloud = smoothstep( 0.42, 0.86, fbm( plane * vec2( 0.5, 0.9 ) ) ) * smoothstep( 0.03, 0.3, h );
+  col = mix( col, vec3( 0.955, 0.960, 0.965 ), cloud * 0.6 );
 
   // Mount Ungaran stands to the south, about seven degrees high seen from Mijen.
   float az = atan( dot( flatDir, vec2( -uSouth.z, uSouth.x ) ), dot( flatDir, uSouth.xz ) );
   float ridge = 0.112 * exp( -pow( abs( az + 0.03 ) / 0.23, 1.35 ) ) + 0.052 * exp( -pow( ( az - 0.34 ) / 0.17, 2.0 ) );
-  ridge += 0.010 * noise( vec2( az * 26.0, 3.0 ) ) + 0.004 * noise( vec2( az * 90.0, 9.0 ) );
-  vec3 haze = mix( low, vec3( 0.150, 0.190, 0.280 ), 0.72 );
-  col = mix( col, mix( low * 0.85, haze, smoothstep( 0.0, 0.07, h ) ), 1.0 - smoothstep( ridge - 0.0015, ridge + 0.0015, h ) );
-
-  // Below the horizon: dark, so X-ray mode keeps its contrast.
-  col = mix( col, vec3( 0.010, 0.022, 0.036 ), smoothstep( 0.0, -0.16, h ) );
-  col += ( hash( gl_FragCoord.xy ) - 0.5 ) * 0.006;
+  ridge += 0.006 * noise( vec2( az * 26.0, 3.0 ) );
+  vec3 far = mix( low, vec3( 0.690, 0.735, 0.770 ), smoothstep( 0.0, 0.10, h ) );
+  col = mix( col, far, 1.0 - smoothstep( ridge - 0.0015, ridge + 0.0015, h ) );
 
   // Alpha holds a floor number in the compositor; the sky belongs to none.
-  gl_FragColor = vec4( max( col, 0.0 ), 0.0 );
+  gl_FragColor = vec4( col, 0.0 );
 }`;
 
 export function createSky(radius) {
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(radius, 48, 32),
     new THREE.ShaderMaterial({
-      uniforms: { uSun: { value: SUN_DIRECTION }, uSouth: { value: NORTH.clone().negate() } },
+      uniforms: { uSouth: { value: NORTH.clone().negate() } },
       vertexShader,
       fragmentShader,
       side: THREE.BackSide,
@@ -106,7 +93,7 @@ export function createSky(radius) {
 export function createEnvironmentMap(renderer) {
   const scene = new THREE.Scene();
   const sky = createSky(50);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(49, 32), new THREE.MeshBasicMaterial({ color: 0x3a352f }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(49, 32), new THREE.MeshBasicMaterial({ color: 0xd5d1c8 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -2.5;
   scene.add(sky, ground);

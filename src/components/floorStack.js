@@ -2,7 +2,7 @@
 const metres = (floor) => parseFloat(floor.elevation.replace(',', '.').replace('−', '-'));
 
 /** Draws the buildings side by side to their FFL elevations. Every bar carries `data-jump-floor`. */
-export function renderFloorStack(container, { blocks, joined }, getFloors) {
+export function renderFloorStack(container, { blocks, joined, pits = [] }, getFloors) {
   let edge = 0;
   const placed = blocks.map((block) => {
     const floors = getFloors(block.building);
@@ -11,7 +11,7 @@ export function renderFloorStack(container, { blocks, joined }, getFloors) {
     return { ...block, floors, left, right: left + block.width };
   });
   const span = edge;
-  const levels = placed.flatMap((b) => b.floors.map(metres));
+  const levels = [...placed.flatMap((b) => b.floors), ...pits].map(metres);
   const top = Math.max(...placed.map((b) => metres(b.floors[0]) + b.topFloorHeight));
   const bottom = Math.min(...levels);
 
@@ -33,6 +33,16 @@ export function renderFloorStack(container, { blocks, joined }, getFloors) {
         <span class="stack-elev">${f.elevation}</span>
       </button>`;
     }),
+    ...pits.filter((p) => p.building === b.building).map((p) => {
+      const base = metres(p);
+      return `
+      <button type="button" class="stack-floor is-pit" data-jump-floor="${p.floor}"
+        style="top:${y(base + p.height)}%; bottom:${100 - y(base)}%; left:${x(b.left)}%; right:${100 - x(b.right)}%;">
+        <span class="stack-code">${p.code}</span>
+        <span class="stack-name">${p.name}</span>
+        <span class="stack-elev">${p.elevation}</span>
+      </button>`;
+    }),
   ]);
 
   const bridges = placed.flatMap((b) =>
@@ -45,7 +55,7 @@ export function renderFloorStack(container, { blocks, joined }, getFloors) {
   );
 
   container.innerHTML = `
-    <div class="stack" style="--ground:${y(0)}%;">${[...bars, ...bridges].join('')}</div>
+    <div class="stack" style="--ground:${y(0)}%;">${[...bars, ...bridges].join('')}<span class="stack-ground" style="left:calc(${x(placed.find((b) => b.building === joined.building).right)}% + 10px);">±0,00 m</span></div>
     <div class="stack-names" aria-hidden="true">
       ${placed.map((b) => `<span style="left:${x(b.left)}%;">${b.label}</span>`).join('')}
     </div>`;

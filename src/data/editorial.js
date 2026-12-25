@@ -4,7 +4,7 @@ export const concept = {
   title: 'Pelayanan medis dan pendidikan dalam satu bangunan',
   lead: [
     'Rancangan ini memakai pendekatan Integrated Academic-Medical Design dan Cross-Programming. Blok Timur, 64 × 62 m, menampung rumah sakit. Blok Barat, 35 × 38 m, menampung parkir, lalu berubah menjadi rawat inap dan kantor manajemen mulai lantai 5. Gedung Fakultas Kedokteran, 57 × 26 m, berdiri di selatan rumah sakit.',
-    'University Access Road melintas di antara Blok Barat dan Blok Timur. Jembatan di lantai 1, 2, 4, dan 5 menghubungkan rumah sakit dengan Gedung FK.',
+    'University Access Road melintas di antara Blok Barat dan Blok Timur. Jembatan di lantai 1, 2, 4, dan 6 menghubungkan rumah sakit dengan Gedung FK.',
   ],
   feature: {
     title: 'Tiga pintu untuk tiga pengguna',
@@ -21,7 +21,7 @@ export const concept = {
     },
     {
       title: 'Dua blok menyatu mulai lantai 5',
-      text: 'Lantai 5 dan 6 berisi 147 tempat tidur rawat inap dengan akses ke Roof Garden. Lantai 7 berisi kantor manajemen, auditorium 50 dan 25 kursi, serta taman.',
+      text: 'Lantai 5 dan 6 berisi 151 tempat tidur rawat inap dengan akses ke Roof Garden. Lantai 7 berisi kantor manajemen, auditorium 50 dan 25 kursi, ruang kelas, ruang OSCE, serta taman.',
       floor: 'L7',
       place: 'lantai 7',
     },
@@ -48,7 +48,7 @@ export const stackSection = {
   facts: [
     { value: '43,80 m', label: 'Selisih elevasi Basement ke atap' },
     { value: '8,00 m', label: 'Modul grid struktur' },
-    { value: '147', label: 'Tempat tidur rawat inap di lantai 5 dan 6' },
+    { value: '151', label: 'Tempat tidur rawat inap di lantai 5 dan 6' },
     { value: '144 dan 120', label: 'Slot mobil dan motor di dek GF sampai 4F' },
   ],
 };

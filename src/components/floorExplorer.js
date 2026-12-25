@@ -240,10 +240,14 @@ export function createFloorExplorer(interior, { onEnter, onCovered, onLeave, onS
     leaveInst,
     point,
     enterInst,
-    /** Decodes the sheet of a floor the visitor points at, which is the one likely to open next. */
+    /** Fetches the floor the visitor points at, which is the one likely to open next. */
     warm(target) {
       clearTimeout(warming);
-      if (target && !isOpen()) warming = setTimeout(() => planView.keepReady([target.planImage]), 90);
+      if (!target || isOpen()) return;
+      warming = setTimeout(() => {
+        planView.keepReady([target.planImage]);
+        interior.fetchFloor(target);
+      }, 90);
     },
     isCovering: () => phase === 'covering',
     /** Keeps keyboard focus out of the explorer while the modal covers it. */

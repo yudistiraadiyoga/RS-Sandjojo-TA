@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masterPlan } from '../config/masterPlan.js';
-import { campusParts, facultyLot } from './campus.js';
+import { campusParts, facultyLot, sportsField } from './campus.js';
 import { finish, setSeeThrough } from './materials.js';
-import { block, grow, series, slab, weld } from './shapes.js';
+import { block, boxRing, grow, series, slab, weld } from './shapes.js';
 import { groundMap, seeded, signTexture } from './textures.js';
 import { neighbours, terrainGeometry } from './terrain.js';
 import { broadTrees, farTrees, palms, scatter, shrubs, vary } from './vegetation.js';
@@ -23,9 +23,9 @@ function streetMarkings(asphalt) {
     const to = Math.min(alongX ? x1 : z1, 320);
     const put = (a, b, at, w) => line(alongX ? [a, at - w, b, at + w] : [at - w, a, at + w, b]);
     const [near, far] = alongX ? [z0, z1] : [x0, x1];
-    put(from, to, near + 0.45, 0.07);
-    put(from, to, far - 0.45, 0.07);
-    lanes.forEach((at) => series(from, to - 4, 8).forEach((s) => put(s, s + 4, at, 0.08)));
+    put(from, to, near + 0.45, 0.05);
+    put(from, to, far - 0.45, 0.05);
+    lanes.forEach((at) => series(from, to - 4, 8).forEach((s) => put(s, s + 4, at, 0.055)));
   });
   // Zebra crossings at the lobby and between the hospital and FK on Jl. Perkebunan.
   series(41, 45.6, 0.95).forEach((x) => line([x - 0.25, -52.5, x + 0.25, -47.2]));
@@ -40,8 +40,8 @@ function streetMarkings(asphalt) {
 function siteMarkings() {
   const parts = [];
   const line = (box) => parts.push(block(box, 0.172, 0.012));
-  series(-53, -21, 2.6).forEach((x) => line([x - 0.05, -33.6, x + 0.05, -29.2]));
-  series(-18, 12, 3.4).forEach((z) => line([62.4, z - 0.05, 64.8, z + 0.05]));
+  series(-53, -21, 2.6).forEach((x) => line([x - 0.035, -33.6, x + 0.035, -29.2]));
+  series(-18, 12, 3.4).forEach((z) => line([62.4, z - 0.035, 64.8, z + 0.035]));
   series(4, 44, 13).forEach((x) => {
     line([x, -37.05, x + 2.4, -36.9]);
     [-1, 1].forEach((s) => {
@@ -70,8 +70,8 @@ function plantingPlaces(clumps) {
       ...row(-38, -20.4, 1.8, (z) => [66.4, z]),
       ...row(-11.4, 0.8, 1.8, (z) => [66.4, z]),
       ...row(16.2, 28.6, 1.8, (z) => [66.4, z]),
-      ...row(11.4, 44.8, 1.6, (x) => [x, -34.75]),
-      ...row(-16.6, -2.4, 1.6, (z) => [60.4, z]),
+      ...row(9.6, 44, 1.6, (x) => [x, -34.75]),
+      ...row(-17.4, -2.9, 1.6, (z) => [59.3, z]),
       [59.4, -34], [58.8, -33], [59.8, -32.6],
       ...row(-27, 62, 3.1, (x) => [x, -55.4]),
       ...row(14.4, 35, 2.1, (z) => [1.4, z]),
@@ -104,19 +104,17 @@ function lampPlaces() {
       ...row(20, 38, 4.5, (x) => ({ x, z: 39, y: 0.94 })),
       ...row(15, 43, 5.6, (x) => ({ x, z: 80.4, y: 0.94 })),
     ],
-    // Light spilling from the lobby, the emergency entrance and the parking hall.
-    spill: [{ x: 51, z: -33, r: 17 }, { x: 61, z: 13, r: 15 }, { x: 24, z: -33, r: 9 }, { x: -37, z: -30, r: 13 }, { x: 28, z: 77, r: 15 }],
   };
 }
 
-const LIT_BOX = [-330, -100, 110, 340];
+const SHADE_BOX = [-330, -100, 110, 340];
 
 /**
- * Paints contact shade and lamplight into one map, which costs a single texture read per pixel on
- * screen instead of a stack of see-through discs.
+ * Paints contact shade into one map, which costs a single texture read per pixel on screen instead
+ * of a stack of see-through discs.
  */
-function paintGround({ standing, rings, trees, hedges, cars, lamps, roads }) {
-  return groundMap(LIT_BOX, 2048, (ctx, scale) => {
+function paintGround({ standing, rings, trees, hedges, cars }) {
+  return groundMap(SHADE_BOX, 2048, (ctx, scale) => {
     const blur = (metres) => {
       ctx.filter = `blur(${metres * scale}px)`;
     };
@@ -144,15 +142,6 @@ function paintGround({ standing, rings, trees, hedges, cars, lamps, roads }) {
       blur(r);
       ctx.fill(shape);
     });
-    // Dust and wear along kerbs and between the wheels.
-    blur(0.45);
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgb(74,0,0)';
-    roads.forEach(({ box }) => {
-      ctx.beginPath();
-      rect(box);
-      ctx.stroke();
-    });
     blur(0.7);
     ctx.fillStyle = 'rgb(105,0,0)';
     ctx.beginPath();
@@ -160,24 +149,14 @@ function paintGround({ standing, rings, trees, hedges, cars, lamps, roads }) {
     ctx.fill();
     ctx.filter = 'none';
 
-    const spot = (x, z, r, channel, value) => {
+    const spot = (x, z, r, value) => {
       const g = ctx.createRadialGradient(x, z, 0, x, z, r);
-      const rgba = (k) => (channel === 'r' ? `rgba(${value},0,0,${k})` : `rgba(0,${value},0,${k})`);
-      [[0, 1], [0.22, 0.62], [0.5, 0.2], [1, 0]].forEach(([at, k]) => g.addColorStop(at, rgba(k)));
+      [[0, 1], [0.22, 0.62], [0.5, 0.2], [1, 0]].forEach(([at, k]) => g.addColorStop(at, `rgba(${value},0,0,${k})`));
       ctx.fillStyle = g;
       ctx.fillRect(x - r, z - r, r * 2, r * 2);
     };
-    trees.forEach(({ x, z, h, w }) => spot(x, z, h * w * 0.5, 'r', 130));
-    hedges.forEach(({ x, z, h, w }) => spot(x, z, h * w * 0.95, 'r', 120));
-    lamps.posts.forEach(({ x, z, turn }) => spot(x + Math.cos(turn) * 1.4, z - Math.sin(turn) * 1.4, 11, 'g', 150));
-    lamps.bollards.forEach(({ x, z }) => spot(x, z, 3.6, 'g', 170));
-    lamps.spill.forEach(({ x, z, r }) => spot(x, z, r, 'g', 130));
-    // A faint band of light in front of the glazed ground floor.
-    blur(2.4);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgb(0,34,0)';
-    ctx.stroke(shape);
-    ctx.filter = 'none';
+    trees.forEach(({ x, z, h, w }) => spot(x, z, h * w * 0.5, 130));
+    hedges.forEach(({ x, z, h, w }) => spot(x, z, h * w * 0.95, 120));
   });
 }
 
@@ -203,9 +182,10 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
 
   // Ground, streets and paving
   const { asphalt } = layout.roads;
-  const campus = campusParts(masterPlan, layout.masses);
+  const campus = campusParts(masterPlan, layout.masses, layout.field);
+  const field = sportsField(layout.field);
   const lot = facultyLot(masterPlan);
-  const drawn = (name) => [...campus.parts[name], ...lot.parts[name]];
+  const drawn = (name) => [campus, lot, field].flatMap(({ parts }) => parts[name] ?? []);
   const walks = [
     [-330, -46.6, 70.4, -44.4], [68.6, -44.4, 70.4, 330], [86, -65, 88.4, 330],
     [-330, -77.4, 330, -75],
@@ -213,17 +193,16 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
   const { hospital, ...others } = layout.parcels;
   const ramp = layout.basementRamp;
   const [rx0, rz0, rx1, rz1] = ramp.box;
-  const corners = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const incline = new THREE.Shape([[-rz0, ramp.from], [-rz1, ramp.to], [-rz1, ramp.to - 0.3], [-rz0, ramp.from - 0.3]].map(([a, b]) => new THREE.Vector2(a, b)));
   const flatGround = finished([
     ['asphalt', [
       ...asphalt.map((r) => block(r.box, -0.36, 0.4)), ...drawn('asphalt'),
       new THREE.ExtrudeGeometry(incline, { depth: rx1 - rx0, bevelEnabled: false }).rotateY(Math.PI / 2).translate(rx0, 0, 0),
     ]],
-    ['marking', [...streetMarkings(asphalt), ...siteMarkings()]],
+    ['marking', [...streetMarkings(asphalt), ...siteMarkings(), ...drawn('marking')]],
     ['paving', [
       ...[...Object.values(others), ...walks].map((b) => block(b, -0.3, 0.3 + CURB)),
-      slab(corners(hospital), -0.3, CURB, [corners(ramp.box)]),
+      slab(boxRing(hospital), -0.3, CURB, [boxRing(ramp.box)]),
       ...drawn('paving'),
     ]],
     ['lane', [...layout.lanes.map((l) => (l.ring ? slab(l.ring, -0.2, CURB + 0.03) : block(l.box, -0.2, 0.2 + CURB + 0.035, l.radius))), ...drawn('lane')]],
@@ -233,6 +212,7 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
       ...[rx0 - 0.2, rx1].map((x) => block([x, rz0 + 1.6, x + 0.2, rz1], ramp.to, 0.85 - ramp.to)),
     ]],
     ['grass', [...layout.greens.map((g) => block(grow(g.box, -0.22), 0, 0.33, Math.max(0.2, g.radius - 0.22))), ...drawn('grass')]],
+    ['turf', drawn('turf')],
   ]);
   // Drawn after the building and the site, so hidden ground is never shaded.
   add(mergeGeometries([flatGround, weld(terrainGeometry())]), site.ground).renderOrder = 1;
@@ -249,6 +229,7 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
     ...vary(places.court, { h: 7, spread: 0.36, w: 0.95, seed: 33 }),
     ...vary(campus.trees, { h: 9, spread: 0.55, seed: 35 }),
     ...vary(lot.trees, { h: 5.2, spread: 0.4, w: 0.9, seed: 36 }),
+    ...vary(field.trees, { h: 7.6, spread: 0.22, w: 0.95, seed: 38 }),
   ];
   const hedges = [
     ...vary(places.hedge, { h: 1.15, spread: 0.5, w: 1.25, seed: 41 }),
@@ -256,14 +237,13 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
   ];
   group.add(...broadTrees(trees, site), ...palms(vary(places.palms, { h: 8.5, seed: 37 }), site), shrubs(hedges, site));
 
-  // Lamps: the bright heads feed the bloom, their light on the ground is painted into the ground map.
   const lamps = lampPlaces();
   const { posts, bollards } = lamps;
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const tube = (top, foot, h) => new THREE.CylinderGeometry(top, foot, h, 8);
   const post = finished([
     ['pole', [
-      tube(0.06, 0.1, 7).translate(0, 3.5, 0), tube(0.17, 0.2, 0.5).translate(0, 0.25, 0),
+      tube(0.045, 0.07, 7).translate(0, 3.5, 0), tube(0.12, 0.14, 0.4).translate(0, 0.25, 0),
       box(1.8, 0.08, 0.1).rotateZ(0.06).translate(0.82, 6.97, 0), box(0.76, 0.09, 0.32).translate(1.42, 7, 0),
     ]],
     ['lamp', [box(0.64, 0.04, 0.24).translate(1.42, 6.93, 0)]],
@@ -288,11 +268,10 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
   });
 
   ground.map.value = paintGround({
-    standing, hedges, cars, lamps, trees,
+    standing, hedges, cars, trees,
     rings: [...masterPlan.buildings.map((b) => b.ring), layout.masses.hall.ring],
-    roads: [...asphalt, ...layout.lanes].filter((l) => l.box),
   });
-  ground.box.value.set(LIT_BOX[0], LIT_BOX[1], LIT_BOX[2] - LIT_BOX[0], LIT_BOX[3] - LIT_BOX[1]);
+  ground.box.value.set(SHADE_BOX[0], SHADE_BOX[1], SHADE_BOX[2] - SHADE_BOX[0], SHADE_BOX[3] - SHADE_BOX[1]);
 
   const materials = new Set();
   const casters = [];

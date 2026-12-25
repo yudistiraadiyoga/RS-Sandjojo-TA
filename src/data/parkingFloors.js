@@ -298,6 +298,7 @@ export const PARKING_FLOORS = [
         circulation: 'Teknisi masuk dari area parkir staf ke pump room.',
         academicRole: 'Kapasitas ground water tank berjumlah 412 m³ dan dapat dipakai saat membahas cadangan air rumah sakit.',
         specs: [
+          'Elevasi dasar -12,20 m',
           '2 tangki 86 m³ dan 2 tangki 120 m³',
           'Storage air hujan',
           'Pump room',

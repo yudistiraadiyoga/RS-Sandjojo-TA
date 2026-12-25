@@ -96,7 +96,7 @@ void main() {
   gl_FragColor = c;
 }`;
 
-/** Keeps only what is brighter than white: lamps, lit rooms and the sun side of the sky. */
+/** Keeps only what is brighter than white: beacons and sun on polished parts. */
 const brightShader = /* glsl */ `
 uniform sampler2D uMap;
 uniform vec2 uTexel;
@@ -105,7 +105,7 @@ vec3 tap( vec2 o ) { return min( texture2D( uMap, vUv + o * uTexel ).rgb, vec3( 
 void main() {
   vec3 c = ( tap( vec2( -1.0 ) ) + tap( vec2( 1.0, -1.0 ) ) + tap( vec2( -1.0, 1.0 ) ) + tap( vec2( 1.0 ) ) ) * 0.25;
   float peak = max( c.r, max( c.g, c.b ) );
-  gl_FragColor = vec4( c * smoothstep( 0.85, 1.6, peak ), 1.0 );
+  gl_FragColor = vec4( c * smoothstep( 1.5, 2.6, peak ), 1.0 );
 }`;
 
 const averageShader = /* glsl */ `
@@ -157,7 +157,7 @@ void main() {
   vec2 uv = cell * uTexel;
   vec4 here = texture2D( uMap, uFresh ? vUv : uv );
   // The contact shade is rough in each frame and smoothed along with the edges.
-  float shade = mix( 0.26, 1.0, texture2D( uShade, vUv ).r );
+  float shade = mix( 0.5, 1.0, texture2D( uShade, vUv ).r );
   here.rgb *= shade;
   gl_FragColor = here;
   if ( uFresh ) return;
@@ -208,7 +208,7 @@ vec3 picture() {
     vec3 room = 1.0 - ( high - low ) / ( high + low + 0.02 );
     c = clamp( c + ( c * 4.0 - n - s - e - w ) * uSharp * room, low * 0.92, high * 1.06 );
   }
-  if ( uContact > 0.0 ) c *= mix( 0.26, 1.0, texture2D( uShade, vUv ).r );
+  if ( uContact > 0.0 ) c *= mix( 0.5, 1.0, texture2D( uShade, vUv ).r );
   c += texture2D( uGlowNear, vUv ).rgb * 0.16 + texture2D( uGlowFar, vUv ).rgb * 0.2;
   return uBlend < 1.0 ? mix( texture2D( uHeld, vUv ).rgb, c, uBlend ) : c;
 }`;
@@ -268,21 +268,19 @@ void main() {
     float line = peak > 0.0 ? 4.0 * around.y * ( peak - around.y ) / peak : 0.0;
 
     float lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-    c = mix( c, vec3( 0.012, 0.018, 0.028 ) + min( lum, 0.6 ) * vec3( 0.14, 0.18, 0.23 ), m.x );
-    c = mix( c, c * vec3( 1.25, 1.06, 0.76 ) + vec3( 0.26, 0.16, 0.055 ), m.y * 0.85 );
-    c = mix( c, vec3( 1.7, 1.42, 0.98 ), line * 0.8 );
+    c = mix( c, vec3( 0.70, 0.715, 0.725 ) + min( lum, 1.0 ) * vec3( 0.16 ), m.x );
+    c = mix( c, c * vec3( 0.98, 0.72, 0.42 ) + vec3( 0.04, 0.02, 0.0 ), m.y * 0.8 );
+    c = mix( c, vec3( 0.30, 0.19, 0.09 ), line * 0.75 );
   }
 
-  // Cool shadows against warm light, then a slight falloff towards the corners.
-  float light = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-  c *= mix( vec3( 0.95, 1.0, 1.08 ), vec3( 1.03, 1.0, 0.96 ), smoothstep( 0.01, 0.30, light ) );
-  vec2 q = vUv - 0.5;
-  c *= 1.0 - dot( q, q ) * 0.34;
+  // Colours stay as they are given; only what nears white is rolled off.
+  float peak = max( c.r, max( c.g, c.b ) );
+  const float START = 0.8;
+  if ( peak > START ) c *= ( 1.0 - ( 1.0 - START ) * ( 1.0 - START ) / ( peak + 1.0 - 2.0 * START ) ) / peak;
 
   gl_FragColor = vec4( c, 1.0 );
-  #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  // One step of noise hides banding in the evening sky.
+  // One step of noise hides banding in the sky.
   gl_FragColor.rgb += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0;
 }`;
 

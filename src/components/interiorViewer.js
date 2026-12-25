@@ -9,7 +9,7 @@ import { neighboursOf } from '../data/bridges.js';
 import { getFloorById, getFloorsByBuilding } from '../data/index.js';
 import { onPoint, prefersReducedMotion } from '../utils/dom.js';
 
-const BACKDROP = 0xe9e6df;
+const BACKDROP = 0xeceeef;
 const FOV = 34;
 const MAX_PIXEL_RATIO = 2;
 const MAX_FLOORS = 2; // floors kept on the graphics card
@@ -19,6 +19,7 @@ const PREFETCH_AFTER_MS = 1500; // once a floor is on show, so its own opening s
 const RISE_MS = 1100; // from the view of the plan to the oblique view
 const ENTER_MS = 440;
 const LEAVE_MS = 520;
+const STAND_S = 0.16; // time constant for the furniture to stand up once it has arrived
 const APPROACH = 0.7;
 const CLICK_SLOP = 5;
 const TINT = 0.34;
@@ -263,6 +264,10 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       clock += dt;
       model.update(clock);
     }
+    if (model.furnished) {
+      const stand = model.uniforms.uStand;
+      stand.value = prefersReducedMotion() ? 1 : 1 - (1 - stand.value) * Math.exp(-dt / STAND_S);
+    }
     zones.forEach((z) => {
       const goal = !section && z.inst.id === active ? TINT : 0;
       z.mesh.material.opacity += (goal - z.mesh.material.opacity) * (1 - Math.exp(-dt / 0.07));
@@ -447,15 +452,21 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   /** Goes on through the bridges: the near end of the neighbouring building, at its true place and level. */
   async function joinBeyond(target, mine) {
     const { loadFloorModel } = await import('../three/interior/floorModel.js');
-    for (const { id, at } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
+    for (const { id, at, rise } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
       const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at });
       const [x0, z0] = model?.data.origin ?? [];
       if (mine !== ticket || !model) {
         part.dispose();
         return;
       }
-      part.group.position.set(part.data.origin[0] - x0, 0, part.data.origin[1] - z0);
+      part.group.position.set(part.data.origin[0] - x0, rise, part.data.origin[1] - z0);
       part.uniforms.uOpen.value = 0;
+      part.uniforms.uStand.value = 1;
+      await part.furnish(() => {});
+      if (mine !== ticket) {
+        part.dispose();
+        return;
+      }
       await renderer.compileAsync(part.group, camera, scene);
       for (const texture of part.textures) {
         renderer.initTexture(texture);
@@ -477,6 +488,23 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       const touches = (inst) => (model?.data.sections[inst.id] ?? []).some((ring) => covers([ring], x, y) || ring.some((p) => Math.hypot(p[0] - x, p[1] - y) < TOUCHES));
       beyond.push({ model: part, gate, touches, spot: new THREE.Vector3(x, 3.2, -y) });
     }
+  }
+
+  /** Brings the furniture onto the floor on show, without holding up its first picture. */
+  async function furnish(target, mine) {
+    const shown = model;
+    if (!shown.furnishing) {
+      shown.furnishing = shown.furnish((inside) => renderer.compileAsync(inside, camera, scene)).then(
+        () => { shown.furnished = true; },
+        (err) => {
+          shown.furnishing = null;
+          throw err;
+        }
+      );
+    }
+    await shown.furnishing;
+    // Read by scripts/checkFloors.js.
+    if (mine === ticket) root.dataset.furnished = target.id;
   }
 
   /** Puts a floor on show. `rise` starts from the view of the plan and lifts the camera out of it. */
@@ -502,6 +530,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     active = null;
     root.classList.remove('is-room');
     delete root.dataset.shown;
+    delete root.dataset.furnished;
     // The cover is opaque, so nothing of another floor shows below the new title.
     root.classList.toggle('is-loading', !model);
     status.textContent = model ? '' : 'Memuat model lantai';
@@ -544,8 +573,11 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     root.classList.remove('is-loading');
     // Read by scripts/checkFloors.js.
     root.dataset.shown = target.id;
-    if (mine === ticket) prefetchNear(target);
-    if (mine === ticket && !beyond.length) joinBeyond(target, mine).catch((err) => console.error(`Sambungan jembatan ${target.id} gagal dimuat:`, err));
+    prefetchNear(target);
+    furnish(target, mine)
+      .catch((err) => console.error(`Perabot lantai ${target.id} gagal dimuat:`, err))
+      .then(() => mine === ticket && !beyond.length && joinBeyond(target, mine))
+      .catch((err) => console.error(`Sambungan jembatan ${target.id} gagal dimuat:`, err));
     return mine === ticket;
   }
 
@@ -605,6 +637,11 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     reset: () => {
       turned = false;
       return flyTo(section ? roomView(section) : floorView(), LEAVE_MS, section ? 1 : 0);
+    },
+    async fetchFloor(target) {
+      if (!hasInterior(target) || cache.has(target.id) || navigator.connection?.saveData) return;
+      const { prefetchFloor } = await import('../three/interior/floorModel.js');
+      prefetchFloor(target.id);
     },
     isReady: (target) => Boolean(model) && floor === target,
     setActive(id) {

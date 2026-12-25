@@ -65,9 +65,9 @@ function walls(kit, runs, y0, y1, { glassFrom = SILL, head = HEAD } = {}) {
       const panes = Math.max(1, Math.round((b - a) / 0.8));
       for (let i = 0; i <= panes; i += 1) {
         const u = a + ((b - a) * i) / panes;
-        put('metal', u - 0.03, u + 0.03, -0.06, 0.06, sill, top);
+        put('metal', u - 0.016, u + 0.016, -0.05, 0.05, sill, top);
       }
-      put('metal', a, b, -0.06, 0.06, top - 0.06, top);
+      put('metal', a, b, -0.05, 0.05, top - 0.03, top);
       put('white', a - 0.04, b + 0.04, -WALL / 2 - 0.05, WALL / 2 + 0.05, sill - 0.05, sill);
     });
   });
@@ -79,14 +79,14 @@ const BLADE = {
   north: [[55.55, 14.8], [55.3, 19.6], [54.95, 24], [54.35, 28], [53.4, 32], [52.6, 34.42], [51.8, 34.35], [53, 30.2], [54, 25.6], [54.5, 21.6], [54.8, 14.8]],
 };
 /**
- * Bridges to the hospital, from the site plans of 1F, 2F, 4F and 5F: [x0, x1] and the z where they
+ * Bridges to the hospital, from the site plans of 1F, 2F and 4F, and from the hospital plan of 6F: [x0, x1] and the z where they
  * start. The one on 4F is the open garden walk, the others are glazed.
  */
 const BRIDGES = {
   L1: { x: [16.95, 27.4], z: [31.5, 55.4] },
   L2: { x: [24.4, 27.6], z: [31.5, 55.4] },
   L4: { x: [27.7, 32.1], z: [39, 55.5], open: true },
-  L5: { x: [32.3, 35.5], z: [31.5, 56.7] },
+  L6: { x: [32.14, 35.05], z: [38, 54.45] },
 };
 
 function bridge(kit, id) {
@@ -102,7 +102,7 @@ function bridge(kit, id) {
       const end = i ? z1 : 51.5;
       const inner = i ? [a - 0.75, a] : [b, b + 0.75];
       kit.box('railGlass', a + 0.05, b - 0.05, y, y + 1.1, z0, end);
-      kit.box('metal', a, b, y + 1.1, y + 1.15, z0, end);
+      kit.box('metal', a + 0.04, b - 0.04, y + 1.1, y + 1.13, z0, end);
       kit.box('white', ...inner, y, y + 0.45, z0 + 0.3, end - 0.4);
       for (let z = z0 + 0.8; z < end - 0.6; z += 0.95) kit.shrubs.push([(inner[0] + inner[1]) / 2, z, y + 0.4]);
     });
@@ -114,10 +114,10 @@ function bridge(kit, id) {
   kit.box('white', x0 - 0.1, x1 + 0.1, head, head + 0.4, z0, z1);
   sides.forEach(([a, b]) => {
     kit.box('glass', (a + b) / 2 - 0.02, (a + b) / 2 + 0.02, y, head, z0, z1);
-    kit.box('metal', a, b, y + 1.05, y + 1.11, z0, z1);
+    kit.box('metal', a + 0.03, b - 0.03, y + 1.05, y + 1.08, z0, z1);
     for (let i = 0; i <= bays; i += 1) {
       const z = z0 + ((z1 - z0 - 0.1) * i) / bays;
-      kit.box('metal', a, b, y, head, z, z + 0.08);
+      kit.box('metal', a + 0.02, b - 0.02, y, head, z, z + 0.04);
     }
   });
   // Lights along the ceiling.
@@ -154,8 +154,8 @@ function floorOf(id) {
     const from = y0 + LEDGE[id][0];
     fins.forEach(([x, z, along]) => kit.add('fkLouvre', louvre(x, z, from, to, along)));
     screens.forEach(([x, z]) => {
-      for (let i = 0; i < 6; i += 1) kit.box('fkLouvre', x - 0.55 + i * 0.2, x - 0.45 + i * 0.2, from, to, z - 0.05, z + 0.05);
-      [0.3, 0.7].forEach((t) => kit.box('metal', x - 0.56, x + 0.56, from + (to - from) * t - 0.03, from + (to - from) * t + 0.03, z - 0.06, z + 0.06));
+      for (let i = 0; i < 6; i += 1) kit.box('fkLouvre', x - 0.53 + i * 0.2, x - 0.47 + i * 0.2, from, to, z - 0.05, z + 0.05);
+      [0.3, 0.7].forEach((t) => kit.box('metal', x - 0.56, x + 0.56, from + (to - from) * t - 0.015, from + (to - from) * t + 0.015, z - 0.05, z + 0.05));
     });
     // Frames around the outdoor units at both ends of the corridor.
     const frames = id === 'L1' || id === 'L2' ? [53.8, 65.95, 69.3] : [65.95, 69.3];
@@ -270,6 +270,7 @@ function floorOf(id) {
   if (id === 'L6') {
     kit.add('white', plate([[0.5, 55.55], [4.5, 55.55], [4.5, 56.75], [8.5, 56.75], [8.5, 54.1], [40, 54.1], [40, 56.75], [45.3, 56.75], [45.3, 55.55], [49.3, 55.55], [49.3, 56.75], [57.15, 56.75], [57.15, 72.95], [0.5, 72.95]], y0 - 0.55, y0));
     ledge(LEDGES.L6);
+    bridge(kit, id);
     louvres(LEVELS.RF - 0.55);
     // Rooms on both sides under the flat roof.
     const low = LEVELS.RF - 0.5;
@@ -285,7 +286,8 @@ function floorOf(id) {
     side(8.45);
     side(39.85);
     kit.box('fkLouvre', 8.5, 40, y0, 34.45, 54.1, 54.3);
-    for (let x = 8.9; x < 39.8; x += 0.42) kit.box('fkLouvre', x, x + 0.12, y0 + 0.1, 34.35, 53.95, 54.1);
+    const [b0, b1] = BRIDGES.L6.x;
+    for (let x = 8.9; x < 39.8; x += 0.42) kit.box('fkLouvre', x, x + 0.12, x > b0 - 0.2 && x < b1 + 0.1 ? y0 + 3.5 : y0 + 0.1, 34.35, 53.95, 54.1);
     kit.box('white', 5.7, 49.1, 29.3, STAGE, 72.8, 75.4);
     walls(kit, runs.filter(([axis, at]) => axis === 'x' && at === 75.3).map(([axis, at, list]) => [axis, at, list.filter(([, a]) => a < 40)]), STAGE, roofUnder(75.4), { head: 3 });
     kit.box('fkWall', 40, 49.1, STAGE, low, 75.22, 75.37);
@@ -293,7 +295,8 @@ function floorOf(id) {
     planter(74.75, 49.6, 58.4);
     // Blades that start on the ledge of this floor.
     [5.8, 8.3, 24.6, 32.5].forEach((x) => kit.add('white', upright(cut(BLADE.south, 29).concat([[74.9, 27.4], [75.9, 27.4]]), x - 0.3, x + 0.3)));
-    [16.7, 24.6, 32.5, 39.7].forEach((x) => kit.add('white', upright(cut(BLADE.north, 28).concat([[54.1, 27.4], [54.6, 27.4]]), x - 0.25, x + 0.25)));
+    kit.add('white', upright(cut(BLADE.north, 31.5), 32.25, 32.75)); // starts above the bridge
+    [16.7, 24.6, 39.7].forEach((x) => kit.add('white', upright(cut(BLADE.north, 28).concat([[54.1, 27.4], [54.6, 27.4]]), x - 0.25, x + 0.25)));
     return kit;
   }
 

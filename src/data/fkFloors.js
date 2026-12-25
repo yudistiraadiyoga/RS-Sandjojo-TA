@@ -91,7 +91,7 @@ export const FK_FLOORS = [
     frame: { x: 473.6, y: 796.8, w: 1814.4, h: 675.2 },
     summary: 'Tiga auditorium berjajar untuk 100, 200, dan 100 orang, pre-function, serta empat ruang diskusi.',
     description:
-      'Partisi lipat memisahkan ketiga auditorium, sehingga ruang dapat dibuka menjadi satu untuk kuliah umum. Lantai tribun naik dari +28,00 m sampai +30,16 m. Koridor kaca di sisi selatan menghubungkan pre-function dengan kedua ujung gedung.',
+      'Partisi lipat memisahkan ketiga auditorium, sehingga ruang dapat dibuka menjadi satu untuk kuliah umum. Lantai tribun naik dari +28,00 m sampai +30,16 m. Koridor kaca di sisi selatan menghubungkan pre-function dengan kedua ujung gedung. Jembatan tertutup di sisi utara menuju lantai 6 rumah sakit.',
     installations: [
       {
         id: 'f6-aud200',
@@ -182,7 +182,7 @@ export const FK_FLOORS = [
     planImage: '/denah/denah_F5.webp',
     summary: 'Ruang kerja 90 dosen, kantor dekan dan wakil dekan, kantor program studi, serta dua ruang rapat.',
     description:
-      'Ruang dosen mengisi sisi selatan sepanjang enam bentang. Kantor dekanat berada di ujung timur dengan ruang tunggu sendiri. Jembatan tertutup di lantai ini menuju lantai 5 rumah sakit, sehingga dosen dapat berpindah ke bangsal rawat inap tanpa turun.',
+      'Ruang dosen mengisi sisi selatan sepanjang enam bentang. Kantor dekanat berada di ujung timur dengan ruang tunggu sendiri. Dosen naik satu lantai untuk memakai jembatan ke bangsal rawat inap rumah sakit.',
     installations: [
       {
         id: 'f5-dosen',
@@ -215,7 +215,7 @@ export const FK_FLOORS = [
         suggestedFile: 'public/renders/render_f5_dekanat.jpg',
         description: 'Ruang dekan, tiga ruang wakil dekan, administrasi dekan, dan ruang tunggu tamu.',
         circulation: 'Tamu dari lift publik masuk ke ruang tunggu lebih dahulu.',
-        academicRole: 'Pimpinan fakultas berada satu lantai dengan jembatan ke rumah sakit pendidikan.',
+        academicRole: 'Pimpinan fakultas berada satu lantai di bawah jembatan ke rumah sakit pendidikan.',
         specs: [
           '1 ruang dekan',
           '3 ruang wakil dekan',
@@ -269,11 +269,11 @@ export const FK_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_f5_rapat.jpg',
         description: 'Dua ruang rapat bersebelahan dengan partisi lipat, dapat digabung menjadi satu.',
-        circulation: 'Masuk dari koridor tengah, dekat ujung jembatan.',
-        academicRole: 'Rapat bersama staf rumah sakit dapat berlangsung di sini karena jembatan tiba di dekatnya.',
+        circulation: 'Masuk dari koridor tengah, dekat tangga utama.',
+        academicRole: 'Dosen dan staf rumah sakit dapat rapat bersama di sini, satu lantai di bawah jembatan.',
         specs: [
           'Partisi lipat',
-          'Dekat jembatan ke RS lantai 5',
+          'Dekat tangga utama',
         ],
       },
     ],

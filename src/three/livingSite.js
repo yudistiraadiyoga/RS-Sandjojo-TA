@@ -18,7 +18,7 @@ const ROAD = 0.12;
 const STRIDE = 1.5; // metres for two steps
 // The day starts with the ambulance on its way in.
 const FIRST_SECOND = 24;
-const CLOTHES = [0xd9d3c7, 0x55707c, 0x93877a, 0xb39a78, 0x6f8b8a, 0x3f464e, 0xa3705a, 0xc7c9c6];
+const CLOTHES = [0xe3ddd2, 0x8d9fa6, 0xa99e92, 0xbda88c, 0x94a69f, 0x787d80, 0xb8998a, 0xd3d3cf];
 const COAT = 0xf1efe9;
 const VAN = 0xf0eee8;
 
@@ -69,7 +69,7 @@ function solidMaterial(uniforms) {
 
 /** The figure laid flat along the sunlight, drawn only where the sun reaches the ground. */
 function shadowMaterial(uniforms) {
-  const material = new THREE.ShadowMaterial({ color: 0x0a1020 });
+  const material = new THREE.ShadowMaterial({ color: 0x4a4c50 });
   // Overlapping parts darken the ground once.
   Object.assign(material, { stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp, depthWrite: false });
   material.onBeforeCompile = (shader) => {
@@ -92,62 +92,37 @@ function shadowMaterial(uniforms) {
   return material;
 }
 
-function effectMaterial(uniforms) {
+function contactMaterial(uniforms) {
   return new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    // Light adds, shade covers: both in one draw call.
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
     attribute vec2 corner;
-    attribute vec3 spread;
-    attribute vec4 light;
     attribute float shade;
     varying vec2 vCorner;
-    varying vec4 vLight;
     varying float vShade;
     varying float vDistance;
     void main() {
       vCorner = corner;
-      vLight = light;
       vShade = shade;
-      vec3 p = position;
-      if ( spread.z > 0.5 ) p.xz += corner * spread.xy;
-      vec4 mv = viewMatrix * instanceMatrix * vec4( p, 1.0 );
-      float size = length( instanceMatrix[ 0 ].xyz );
-      if ( spread.z < 0.5 ) {
-        mv.xy += corner * spread.xy * size;
-        // Lamps shine forward: seen from the side or from behind only a little is left.
-        vec3 ahead = normalize( ( viewMatrix * instanceMatrix * vec4( position.x, 0.0, 0.0, 0.0 ) ).xyz + 1e-5 );
-        vLight.rgb *= smoothstep( -0.1, 0.9, ahead.z );
-        mv.z += 0.4;
-      }
+      vec4 mv = viewMatrix * instanceMatrix * vec4( position, 1.0 );
       vDistance = - mv.z;
       gl_Position = projectionMatrix * mv;
     }`,
     fragmentShader: /* glsl */ `
     uniform float uOpacity;
     varying vec2 vCorner;
-    varying vec4 vLight;
     varying float vShade;
     varying float vDistance;
     ${sceneDepth}
     void main() {
       if ( hidden( vDistance ) ) discard;
-      float r = length( vCorner );
-      float soft = 1.0 - smoothstep( 0.0, 1.0, r );
-      float mask = soft * soft;
-      if ( vLight.a > 0.5 && vLight.a < 1.5 ) {
-        // A beam widens and thins out ahead of the lamps.
-        float ahead = vCorner.x * 0.5 + 0.5;
-        float wide = mix( 0.35, 1.0, ahead );
-        mask = smoothstep( 0.0, 0.12, ahead ) * pow( 1.0 - ahead, 1.6 ) * ( 1.0 - smoothstep( 0.2, 1.0, abs( vCorner.y ) / wide ) );
-      }
-      gl_FragColor = vec4( vLight.rgb * mask, vShade * ( 1.0 - smoothstep( 0.35, 1.0, r ) ) ) * uOpacity;
+      gl_FragColor = vec4( vec3( 0.0 ), vShade * ( 1.0 - smoothstep( 0.35, 1.0, length( vCorner ) ) ) ) * uOpacity;
     }`,
   });
 }
@@ -225,8 +200,8 @@ export function createLivingSite({ traffic, walks, people }, camera) {
     });
   }
 
-  const [solid, shadow, effect] = [solidMaterial(uniforms), shadowMaterial(uniforms), effectMaterial(uniforms)];
-  const crowds = Object.entries(FIGURES).map(([kind, { shape, effects }]) => {
+  const [solid, shadow, contact] = [solidMaterial(uniforms), shadowMaterial(uniforms), contactMaterial(uniforms)];
+  const crowds = Object.entries(FIGURES).map(([kind, { shape, ground }]) => {
     const members = cast.filter((c) => c.kind === kind);
     const n = members.length;
     const geometry = shape();
@@ -246,8 +221,8 @@ export function createLivingSite({ traffic, walks, people }, camera) {
       group.add(mesh);
     };
     add(body, 2);
-    if (effects) {
-      [[effects(), effect, 0], [geometry, shadow, 1]].forEach(([g, material, order]) => {
+    if (ground) {
+      [[ground(), contact, 0], [geometry, shadow, 1]].forEach(([g, material, order]) => {
         const mesh = new THREE.InstancedMesh(g, material, 0);
         // All three follow the same places.
         mesh.instanceMatrix = body.instanceMatrix;
@@ -288,7 +263,7 @@ export function createLivingSite({ traffic, walks, people }, camera) {
       // Bright paint stands out more than the ground it drives on, so it fades further.
       const share = value ** 1.6;
       solid.opacity = share;
-      shadow.opacity = 0.5 * share;
+      shadow.opacity = 0.3 * share;
       uniforms.uOpacity.value = share;
     },
     /** Draws on a clear ground, leaving out whatever stands behind something nearer in `depth`. */

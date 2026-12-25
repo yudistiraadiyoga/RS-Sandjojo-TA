@@ -29,7 +29,7 @@ function crownGeometry({ clumps, cards, card, seed }) {
       b.crossVectors(face, a);
       const s = card * (0.75 + rand() * 0.5);
       const out = c.clone().sub(centre).normalize().addScaledVector(n, 0.8).normalize();
-      const shade = 0.5 + 0.5 * THREE.MathUtils.clamp((c.y - 0.36) / 0.6, 0, 1);
+      const shade = 0.72 + 0.28 * THREE.MathUtils.clamp((c.y - 0.36) / 0.6, 0, 1);
       [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(([u, v]) => {
         p.copy(c).addScaledVector(a, u * s).addScaledVector(b, v * s);
         positions.push(p.x, p.y, p.z);
@@ -81,7 +81,7 @@ function palmGeometry() {
       const t0 = i / 5;
       const t1 = (i + 1) / 5;
       [-1, 1].forEach((side) => {
-        c.set(0x6d8a3c).multiplyScalar(0.65 + 0.35 * t1 + rand() * 0.12);
+        c.set(0x8ea07e).multiplyScalar(0.65 + 0.35 * t1 + rand() * 0.12);
         quad([at(t0, 0), at(t0, side), at(t1, side), at(t1, 0)], c);
       });
     }
@@ -138,8 +138,8 @@ export function scatter(geometry, material, items, { cast = true } = {}) {
   return mesh;
 }
 
-// Leaf colours from deep mango green to the yellow of young leaves.
-const GREENS = [0x55732f, 0x6b8638, 0x446430, 0x7d8f3f, 0x4f6d3c, 0x8b9440, 0x3d5a2e, 0x9c9440];
+// Sage, olive and eucalyptus.
+const GREENS = [0x8ea07e, 0xa6b296, 0x76896a, 0x98a888, 0x83957a, 0xb0b79a, 0x7e9078, 0xa3a884];
 
 /** Fills in size, turn and leaf colour for a list of [x, z, y] places. */
 export function vary(places, { h, spread = 0.25, w = 1, seed }) {
@@ -150,7 +150,7 @@ export function vary(places, { h, spread = 0.25, w = 1, seed }) {
     h: h * (1 - spread / 2 + rand() * spread),
     w: w * (0.86 + rand() * 0.28),
     turn: rand() * Math.PI * 2,
-    color: tint.set(GREENS[Math.floor(rand() ** 1.2 * GREENS.length)]).offsetHSL((rand() - 0.5) * 0.025, 0, (rand() - 0.5) * 0.07).getHex(),
+    color: tint.set(GREENS[Math.floor(rand() ** 1.2 * GREENS.length)]).offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.05).getHex(),
     kind: rand(),
   }));
 }

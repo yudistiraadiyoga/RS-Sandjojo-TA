@@ -71,7 +71,12 @@ export const floorStack = {
   blocks: [
     { building: 'parking', label: 'Blok Barat', name: 'Gedung Parkir, Blok Barat', width: 35, gap: 9, topFloorHeight: 4.2, bridges: { side: 'right', length: 9, floors: ['P2', 'P3', 'P4'] } },
     { building: 'hospital', label: 'Blok Timur', name: 'Rumah Sakit, Blok Timur', width: 64, gap: 16, topFloorHeight: 4.2 },
-    { building: 'faculty', label: 'Gedung FK', name: 'Gedung Fakultas Kedokteran', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F5'] } },
+    { building: 'faculty', label: 'Gedung FK', name: 'Gedung Fakultas Kedokteran', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F6'] } },
+  ],
+  // Struktur di bawah lantai terendah. Pelat bawahnya diberi elevasi; tombolnya membuka lantai tempat instalasi itu digambar.
+  pits: [
+    { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-12,20 m', height: 4.8, floor: 'PSB' },
+    { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1' },
   ],
   // Mulai elevasi ini rumah sakit juga menempati blok barat.
   joined: { building: 'hospital', above: 20 },

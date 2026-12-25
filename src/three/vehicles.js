@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const PAINT = [0xd9d9d6, 0x2b2f33, 0x8b9096, 0x6b2420, 0x2b3f55, 0xe9e7e1];
+export const PAINT = [0xf1efea, 0xa9adae, 0xcfd2d1, 0xb59a8a, 0x94a3ac, 0xe4dfd4];
 
 let shared;
 export function carGeometries() {

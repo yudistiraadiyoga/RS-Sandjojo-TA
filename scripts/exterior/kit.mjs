@@ -31,7 +31,7 @@ export function upright(points, a0, a1, axis = 'x') {
 }
 
 /** Slim louvre with a pointed oval section, standing from y0 to y1. */
-export function louvre(x, z, y0, y1, along, { deep = 0.215, thick = 0.05 } = {}) {
+export function louvre(x, z, y0, y1, along, { deep = 0.2, thick = 0.032 } = {}) {
   const g = new THREE.CylinderGeometry(1, 1, y1 - y0, 6, 1, true).toNonIndexed();
   const [sx, sz] = along ? [deep, thick] : [thick, deep];
   return g.rotateY(along ? Math.PI / 2 : 0).scale(sx, 1, sz).translate(x, (y0 + y1) / 2, z).deleteAttribute('normal') && fresh(g);

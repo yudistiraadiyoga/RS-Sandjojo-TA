@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, series } from '../../src/three/shapes.js';
 import { carParts } from '../../src/three/vehicles.js';
-import { LAMP_GRID, seeded } from '../../src/three/surfaceDrawing.js';
+import { seeded } from '../../src/three/surfaceDrawing.js';
 import { Kit, plate, upright } from './kit.mjs';
 import { rooftopParts } from './rooftop.mjs';
 
@@ -24,6 +24,8 @@ const PARKING = { PSB: 'SB', PG: 'GF', P1: 'L1', P2: 'L2', P3: 'L3', P4: 'L4' };
 const LIFT_ROOF = 39.7;
 const DECK = 0.6;
 const GROUND = 0.05;
+/** Spacing of the lamps in the parking decks, along x and z. */
+const LAMP_GRID = [5.8, 6.2];
 /** Sides of the vehicle ramp to the semi-basement. */
 const RAMP = [0.94, 8.14];
 const next = (id) => IDS[IDS.indexOf(id) + 1];
@@ -61,10 +63,10 @@ function walls(kit, id, { ward = false } = {}) {
       const n = Math.max(1, Math.round((u1 - u0) / (ward ? 1.25 : 1.35)));
       for (let i = 0; i <= n; i += 1) {
         const u = lerp(u0 + 0.03, u1 - 0.03, i / n);
-        put('metal', u - 0.03, u + 0.03, -0.17, -0.02, sill, lintel);
+        put('metal', u - 0.018, u + 0.018, -0.17, -0.05, sill, lintel);
       }
-      if (lintel - sill > 3) put('metal', u0, u1, -0.17, -0.03, sill + 2.6, sill + 2.66);
-      put('metal', u0, u1, -0.17, -0.03, sill, sill + 0.07);
+      if (lintel - sill > 3) put('metal', u0, u1, -0.17, -0.06, sill + 2.6, sill + 2.63);
+      put('metal', u0, u1, -0.17, -0.05, sill, sill + 0.04);
     };
     s.runs.forEach(([kind, u0, u1]) => {
       if (kind === 'c') put('mat_upper_wall', u0, u1, -0.4, 0.03, y0, top);
@@ -161,35 +163,35 @@ function curtain(kit, id) {
       const y0 = Math.max(from, low);
       const y1 = Math.min(to, high);
       if (y1 - y0 < 0.05) return;
-      const g = new THREE.BoxGeometry(0.1, y1 - y0, 0.34, 1, 1, 1).toNonIndexed().rotateY(Math.atan2(nx, nz));
+      const g = new THREE.BoxGeometry(0.055, y1 - y0, 0.3, 1, 1, 1).toNonIndexed().rotateY(Math.atan2(nx, nz));
       kit.add('mat_podium_fin', flare(g.translate(x - nz * shift, (y0 + y1) / 2, z + nx * shift), t));
     });
   });
   // Rails tie the fins together, and arms carry them from the floors behind.
   const rail = (y, from, to) => {
     if (y < low || y >= high) return;
-    kit.box('metal', from, to, y - 0.09, y + 0.09, NORTH + 0.2, NORTH + 0.36);
+    kit.box('metal', from, to, y - 0.035, y + 0.035, NORTH + 0.2, NORTH + 0.28);
   };
   rail(6.9, -4, 54);
   rail(KNEE, -10.8, 54);
   rail(16.7, -10.8, 54);
   rail(22, -10.8, 27.2);
   [6.9, KNEE, 16.7].filter((y) => y >= low && y < high).forEach((y) => {
-    kit.box('metal', EAST - 0.36, EAST - 0.2, y - 0.09, y + 0.09, y < KNEE - 1 ? -31.6 : -31.6, 10.4);
+    kit.box('metal', EAST - 0.28, EAST - 0.2, y - 0.035, y + 0.035, -31.6, 10.4);
     Object.values(BENDS).forEach((curve) => {
       for (let i = 0; i < 8; i += 1) {
         const [a, b] = [bend(curve, i / 8), bend(curve, (i + 1) / 8)];
         const s = side(a, b);
         const inner = curve === BENDS.north ? 1 : -1;
-        kit.add('metal', flare(s.box(0, s.length, 0.2 * -inner, 0.34 * -inner, y - 0.09, y + 0.09), (i + 0.5) / 8));
+        kit.add('metal', flare(s.box(0, s.length, 0.2 * -inner, 0.28 * -inner, y - 0.035, y + 0.035), (i + 0.5) / 8));
       }
     });
   });
   const y = LEVELS[id] - 0.3;
   if (['L1', 'L2', 'L3', 'L4'].includes(id)) {
     const wall = { L1: -31.4, L2: -31.4, L3: -29.24, L4: -27.4 }[id];
-    [-3.5, 0.5, 8.5, 16.5, 24.5, 32.5, 40.5, 47].filter((x) => id !== 'L4' || x < 27).forEach((x) => kit.box('metal', x - 0.08, x + 0.08, y - 0.2, y, NORTH + 0.3, wall));
-    if (id !== 'L4') series(-21, 10, 8).forEach((z) => kit.box('metal', 56.9, EAST - 0.3, y - 0.2, y, z - 0.08, z + 0.08));
+    [-3.5, 0.5, 8.5, 16.5, 24.5, 32.5, 40.5, 47].filter((x) => id !== 'L4' || x < 27).forEach((x) => kit.box('metal', x - 0.04, x + 0.04, y - 0.12, y, NORTH + 0.25, wall));
+    if (id !== 'L4') series(-21, 10, 8).forEach((z) => kit.box('metal', 56.9, EAST - 0.3, y - 0.12, y, z - 0.04, z + 0.04));
   }
 }
 
@@ -301,7 +303,7 @@ function terraces(kit, id, rand) {
     const inside = (e) => areas.some((ring) => contains(ring, e.at(e.length / 2, -0.25)));
     if (!inside(s)) s = side(b, line[i]);
     kit.add('railGlass', s.box(0.04, s.length - 0.04, -0.12, -0.09, y, y + 1.05));
-    kit.add('metal', s.box(0, s.length, -0.14, -0.07, y + 1.05, y + 1.1));
+    kit.add('metal', s.box(0, s.length, -0.125, -0.085, y + 1.05, y + 1.08));
     const deep = [1.3, 0.75].find((d) => [0.25, 0.5, 0.75].every((t) => areas.some((ring) => contains(ring, s.at(s.length * t, -(d + 1.5))))));
     if (deep && s.length > 3) for (let u = 0.6; u < s.length - 2.4; u += 8) bed(s, u, Math.min(u + 6.6, s.length - 0.6), deep);
   }));
@@ -330,7 +332,7 @@ function parkingBridge(kit, id) {
       if (Math.abs(s.nx) > 0.97 || s.length < 0.3) return;
       kit.add('glass', s.box(0, s.length, -0.1, -0.06, y, head));
       const n = Math.max(1, Math.round(s.length / 1.5));
-      for (let k = 0; k <= n; k += 1) kit.add('metal', s.box(lerp(0.03, s.length - 0.03, k / n) - 0.03, lerp(0.03, s.length - 0.03, k / n) + 0.03, -0.12, 0.02, y, head));
+      for (let k = 0; k <= n; k += 1) kit.add('metal', s.box(lerp(0.03, s.length - 0.03, k / n) - 0.018, lerp(0.03, s.length - 0.03, k / n) + 0.018, -0.12, 0, y, head));
       kit.add('metal', s.box(0, s.length, -0.12, 0, y + 1.05, y + 1.1));
     });
   });
@@ -421,7 +423,7 @@ function hospitalFloor(id) {
   // The sides without an elevation carry the same fins before their glazing.
   if (['L1', 'L2', 'L3'].includes(id)) {
     sidesOf(id).filter((s) => (s.nz > 0.9 || s.nx < -0.9) && s.length > 6).forEach((s) => s.runs.filter(([k, a, b]) => k !== 'c' && b - a > 2).forEach(([, a, b]) => {
-      for (let u = a + 0.3; u < b - 0.1; u += 0.62) kit.add('mat_podium_fin', s.box(u - 0.05, u + 0.05, 0.12, 0.42, y, LEVELS[next(id)] - DECK));
+      for (let u = a + 0.3; u < b - 0.1; u += 0.62) kit.add('mat_podium_fin', s.box(u - 0.028, u + 0.028, 0.12, 0.4, y, LEVELS[next(id)] - DECK));
     }));
   }
   return kit;
@@ -466,7 +468,7 @@ function parkingFloor(pid) {
   // Glazed lobby on the street side.
   if (pid !== 'PG') kit.box('metal', -35.2, -19.4, y - 0.46, y, -31.62, -31.46);
   kit.box('glass', -35.2, -19.5, y + 0.03, top, -31.4, -31.34);
-  series(-35.2, -19.4, 1.3).forEach((x) => kit.box('metal', x - 0.03, x + 0.03, y, top, -31.5, -31.3));
+  series(-35.2, -19.4, 1.3).forEach((x) => kit.box('metal', x - 0.018, x + 0.018, y, top, -31.45, -31.33));
   kit.box('glass', -35.6, -19.6, y + 0.03, top, -25.05, -25);
 
   const outside = [
@@ -500,7 +502,6 @@ function parkingFloor(pid) {
     const up = LEVELS[next(id)];
     [[-51.3, -44.05], [-26.95, -19.7]].forEach(([a, b]) => kit.add('mat_parking_slab', upright([[-3.6, y], [-14.48, up], [-14.48, up - 0.3], [-4.4, y]], a, b)));
   }
-  // Battens hang over the pools of light in the floor texture, which repeats on the same grid.
   const [stepX, stepZ] = LAMP_GRID;
   for (let x = -8.5 * stepX; x < -21; x += stepX) for (let z = -3.5 * stepZ; z < 6; z += stepZ) kit.box('led', x - 0.07, x + 0.07, top - 0.12, top - 0.05, z - 0.8, z + 0.8);
   const parked = cars.map(([x, z, turn]) => ({ x, y: y + 0.03, z, turn: THREE.MathUtils.degToRad(turn) }));

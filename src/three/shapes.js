@@ -96,6 +96,18 @@ export function weld(geometry) {
   return out.setIndex(new THREE.BufferAttribute(index, 1));
 }
 
+export const boxRing = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+/** Outline of a box with rounded corners. */
+export function roundedRing([x0, z0, x1, z1], r, steps = 8) {
+  return [[x1 - r, z0 + r, -0.5], [x1 - r, z1 - r, 0], [x0 + r, z1 - r, 0.5], [x0 + r, z0 + r, 1]].flatMap(([x, z, from]) =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const a = (from + (0.5 * i) / steps) * Math.PI;
+      return [x + Math.cos(a) * r, z + Math.sin(a) * r];
+    })
+  );
+}
+
 export const grow = ([x0, z0, x1, z1], d) => [x0 - d, z0 - d, x1 + d, z1 + d];
 
 export function series(from, to, step) {

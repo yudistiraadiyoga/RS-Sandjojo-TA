@@ -99,7 +99,7 @@ export async function warmUp(floorIds) {
 const MASK_GLSL = `
 #define WALL_TOP 2.7
 #define WALL_LOW .28
-uniform sampler2D uMask; uniform vec4 uMaskBox; uniform float uFocus; uniform float uOpen;
+uniform sampler2D uMask; uniform vec4 uMaskBox; uniform float uFocus; uniform float uOpen; uniform float uStand;
 float outside(vec2 p) { return smoothstep(.62, .38, texture2D(uMask, (p - uMaskBox.xy) / uMaskBox.zw).r * uOpen) * uFocus; }
 `;
 
@@ -118,7 +118,7 @@ function focusable(material, uniforms, { instanced = false } = {}) {
         '#include <project_vertex>',
         instanced
           ? `vOut = outside((instanceMatrix * vec4(0., 0., 0., 1.)).xz);
-             transformed.y *= 1. - .9 * vOut;
+             transformed.y *= (1. - .9 * vOut) * uStand;
              #include <project_vertex>`
           : `vSpot = transformed;
              #include <project_vertex>`
@@ -136,6 +136,21 @@ function focusable(material, uniforms, { instanced = false } = {}) {
   return material;
 }
 
+/** Lawn and timber floors in the soft tones of the model outside: how far to go there, the colour, and the mean brightness of the picture. */
+const TONES = { Floor_garden: { share: 0.8, colour: 0xb8c6a5, mean: 0.191 }, Floor_staff: { share: 0.7, colour: 0xc9b094, mean: 0.443 }, Floor_ward: { share: 0.7, colour: 0xc9b094, mean: 0.443 } };
+
+function toned(material, { share, colour, mean }) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTone = { value: new THREE.Color(colour) };
+    shader.uniforms.uShare = { value: new THREE.Vector2(share, mean) };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uTone; uniform vec2 uShare;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, uTone * mix(1., dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / uShare.y, .6), uShare.x);`);
+  };
+  return material;
+}
+
 function placements(rows) {
   const at = new THREE.Vector3();
   const turn = new THREE.Quaternion();
@@ -149,6 +164,7 @@ function placements(rows) {
 
 /**
  * With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades.
+ * The building comes first; `furnish` adds furniture and people, which need the larger shared kit.
  * `signal` stops the work for a floor nobody waits for any more. Its downloads go on and are kept, so
  * coming back to that floor never fetches a file again.
  */
@@ -172,8 +188,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   };
   loadKit('kit').catch(() => {});
   const plan = step(request(`${id}.json`)).then((file) => file.text()).then(JSON.parse);
-  const [parts, { scene }, data, floorLight, wallLight] = await Promise.all([
-    plan.then(loadParts),
+  const [{ scene }, data, floorLight, wallLight] = await Promise.all([
     step(request(`${id}.glb`)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
     plan,
     ...LIGHTS.map(map),
@@ -191,7 +206,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   mask.flipY = false;
   mask.generateMipmaps = false;
   mask.minFilter = THREE.LinearFilter;
-  const uniforms = { uMask: { value: mask }, uMaskBox: { value: corner }, uFocus: { value: 0 }, uOpen: { value: 1 }, uBackdrop: { value: backdrop } };
+  const uniforms = { uMask: { value: mask }, uMaskBox: { value: corner }, uFocus: { value: 0 }, uOpen: { value: 1 }, uStand: { value: 0 }, uBackdrop: { value: backdrop } };
 
   const group = new THREE.Group();
   const disposables = [mask, floorLight, wallLight];
@@ -210,6 +225,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
       o.material = new THREE.MeshBasicMaterial({
         color: old.color, map: old.map, vertexColors: isWall, lightMap: isWall ? wallLight : floorLight, lightMapIntensity: LIGHT_SCALE,
       });
+      if (TONES[name]) toned(o.material, TONES[name]);
     }
     // Furniture first, then walls, then floors: what they hide is then never shaded.
     if (name === 'Walls' || name === 'Caps') o.renderOrder = -1;
@@ -220,27 +236,40 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   });
   group.add(scene);
 
-  const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
-  disposables.push(solid);
-  await step(breathe());
   const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
   const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS;
-  Object.entries(data.items).forEach(([kind, all]) => {
-    const rows = all.filter(isNear);
-    if (!rows.length) return;
-    const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
-    placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.frustumCulled = false;
-    mesh.renderOrder = -2;
-    group.add(mesh);
-    disposables.push(mesh);
-  });
+  let walkers = null;
+  let disposed = false;
 
-  await breathe();
-  const standing = Object.entries(data.items).filter(([kind]) => kind.startsWith('p_')).flatMap(([, rows]) => rows).filter(isNear);
-  const walkers = createWalkers(joint ? [] : data.walk, standing, parts, (material) => focusable(material, uniforms, { instanced: true }));
-  group.add(walkers.group);
-  disposables.push(...walkers.disposables);
+  /** Adds furniture and people once `prepare` has sent them to the graphics card. They stand up with uStand. */
+  async function furnish(prepare) {
+    const parts = await loadParts(data);
+    await breathe();
+    if (disposed) return;
+    const inside = new THREE.Group();
+    const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
+    disposables.push(solid);
+    Object.entries(data.items).forEach(([kind, all]) => {
+      const rows = all.filter(isNear);
+      if (!rows.length) return;
+      const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
+      placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = -2;
+      inside.add(mesh);
+      disposables.push(mesh);
+    });
+    await breathe();
+    if (disposed) return;
+    const standing = Object.entries(data.items).filter(([kind]) => kind.startsWith('p_')).flatMap(([, rows]) => rows).filter(isNear);
+    const people = createWalkers(joint ? [] : data.walk, standing, parts, (material) => focusable(material, uniforms, { instanced: true }));
+    inside.add(people.group);
+    disposables.push(...people.disposables);
+    await prepare(inside);
+    if (disposed) return;
+    walkers = people;
+    group.add(inside);
+  }
 
   const toMask = ([x, y]) => [((x - corner.x) / size) * MASK_SIZE, ((-y - corner.y) / size) * MASK_SIZE];
   if (joint) {
@@ -260,7 +289,8 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     data,
     box,
     uniforms,
-    update: walkers.update,
+    furnish,
+    update: (time) => walkers?.update(time),
     /** Draws the outline of one Instalasi into the mask. The soft edge keeps its own walls standing. */
     maskSection(sectionId) {
       pen.fillStyle = '#000';
@@ -277,6 +307,9 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
       pen.stroke();
       mask.needsUpdate = true;
     },
-    dispose: () => disposables.forEach((d) => d.dispose()),
+    dispose() {
+      disposed = true;
+      disposables.forEach((d) => d.dispose());
+    },
   };
 }

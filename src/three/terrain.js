@@ -1,4 +1,4 @@
-/** Rolling land beyond the flat site, with the low houses and tree cover of Mijen. */
+/** Rolling land beyond the flat site, with plain white blocks and tree cover around it. */
 
 import * as THREE from 'three';
 import { finish } from './materials.js';
@@ -20,7 +20,7 @@ export function terrainGeometry() {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
-  const tones = [0x5d7439, 0x75823f, 0x4d6335, 0x87834a].map((t) => new THREE.Color(t));
+  const tones = [0xb0b8a3, 0xbac0ad, 0xa7b09b, 0xc3c7b7].map((t) => new THREE.Color(t));
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
@@ -28,59 +28,54 @@ export function terrainGeometry() {
     const built = x > -1 && x < 38 && z > -1 && z < 76;
     pos.setY(i, built ? -9 : heightAt(x, z));
     const t = (Math.sin(x * 0.019) * Math.sin(z * 0.023 + 2) * 0.5 + 0.5) * 2.99;
-    c.copy(tones[Math.floor(t)]).lerp(tones[Math.floor(t) + 1], t % 1).multiplyScalar(1.6).toArray(colors, i * 3);
+    c.copy(tones[Math.floor(t)]).lerp(tones[Math.floor(t) + 1], t % 1).toArray(colors, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return finish(geo, 'terrain');
 }
 
-/** Houses as one box and one hip roof, repeated, plus places for the trees between them. */
-export function neighbours({ house, plain }, seed) {
+/**
+ * Surrounding blocks as plain matte volumes in tidy rows along the streets, plus places for trees.
+ * Their size and place are indicative.
+ */
+export function neighbours({ house }, seed) {
   const rand = seeded(seed);
-  const occupied = (x, z) =>
-    (x > -236 && x < 92 && z > -82 && z < 238) || // campus and its streets
-    Math.abs(z + 70) < 14 ||
-    (x > -240 && x < 200 && z > -230 && z < 0) || // open ground in front of the camera presets
-    (x > 62 && x < 94);
-  const pick = (count, near, reach, power) => {
-    const out = [];
-    while (out.length < count) {
-      const a = rand() * Math.PI * 2;
-      const r = near + rand() ** power * reach;
-      const x = Math.cos(a) * r;
-      const z = CENTRE_Z + Math.sin(a) * r;
-      if (!occupied(x, z)) out.push([x, z, heightAt(x, z)]);
+  const open = (x, z) =>
+    (x > -250 && x < 104 && z > -96 && z < 330) || // campus, its streets and the green behind the field
+    (x > -300 && x < 260 && z > -300 && z < 0) || // open ground in front of the camera presets
+    Math.abs(z + 70) < 30 || Math.abs(x - 78) < 26;
+  const blocks = [];
+  for (let i = -15; i <= 15; i += 1) {
+    for (let j = -12; j <= 15; j += 1) {
+      // A wider gap after every third row reads as a street.
+      const x = i * 42 + Math.floor(i / 3) * 14;
+      const z = j * 34 + Math.floor(j / 3) * 16 + CENTRE_Z;
+      const away = Math.hypot(x, z - CENTRE_Z);
+      const [size, height, gap] = [rand(), rand(), rand()];
+      if (away > 760 || gap < 0.2 || open(x, z)) continue;
+      blocks.push({ x, z, y: heightAt(x, z), w: 20 + size * 12, d: 11 + height * 5, h: 7 + Math.round(height * 5) * 3.2 });
     }
-    return out;
-  };
-  const homes = pick(420, 120, 560, 0.75).map(([x, z, y]) => ({
-    x, y, z,
-    turn: (rand() - 0.5) * 0.3 + (rand() > 0.5 ? Math.PI / 2 : 0),
-    w: 8 + rand() * 7,
-    d: 7 + rand() * 4,
-    h: rand() > 0.72 ? 7 : 3.8,
-    tone: rand(),
-  }));
-
-  const wall = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).toNonIndexed().rotateY(Math.PI / 4).translate(0, 0.5, 0);
-  roof.computeVertexNormals();
-  const walls = new THREE.InstancedMesh(wall, house, homes.length);
-  const roofs = new THREE.InstancedMesh(roof, plain, homes.length);
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const volumes = new THREE.InstancedMesh(box, house, blocks.length);
   const o = new THREE.Object3D();
-  const c = new THREE.Color();
-  homes.forEach(({ x, y, z, turn, w, d, h, tone }, i) => {
-    o.position.set(x, y - 0.5, z);
-    o.rotation.set(0, turn, 0);
-    o.scale.set(w, h + 0.5, d);
+  blocks.forEach(({ x, y, z, w, d, h }, i) => {
+    o.position.set(x, y - 2, z);
+    o.scale.set(w, h + 2, d);
     o.updateMatrix();
-    walls.setMatrixAt(i, o.matrix);
-    o.position.y = y + h;
-    o.scale.set(w * 1.14, 2.3, d * 1.14);
-    o.updateMatrix();
-    roofs.setMatrixAt(i, o.matrix);
-    roofs.setColorAt(i, c.set(tone > 0.45 ? 0x93604a : 0x7c7570).multiplyScalar(0.8 + tone * 0.3));
+    volumes.setMatrixAt(i, o.matrix);
   });
-  return { meshes: [walls, roofs], trees: pick(560, 110, 640, 0.8) };
+
+  const trees = [];
+  const taken = (x, z) => (x > -240 && x < 92 && z > -82 && z < 238) || Math.abs(z + 70) < 14 || (x > 62 && x < 94)
+    || (x > -240 && x < 200 && z > -230 && z < 0)
+    || blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + 4 && Math.abs(z - b.z) < b.d / 2 + 4);
+  while (trees.length < 620) {
+    const a = rand() * Math.PI * 2;
+    const r = 110 + rand() ** 0.8 * 640;
+    const [x, z] = [Math.cos(a) * r, CENTRE_Z + Math.sin(a) * r];
+    if (!taken(x, z)) trees.push([x, z, heightAt(x, z)]);
+  }
+  return { meshes: [volumes], trees };
 }

@@ -5,7 +5,7 @@
  *
  * Bentuk kawasan di luar itu (jalur kampus, plaza, taman, Boulevard) ada di masterPlan.js.
  *
- * Yang tidak ada ukurannya di gambar dan hanya indikatif: tinggi blok kampus, rumah sekitar,
+ * Yang tidak ada ukurannya di gambar dan hanya indikatif: tinggi blok kampus, massa sekitar, garis lapangan,
  * letak pohon tambahan, lampu, lalu lintas, figur manusia, dan papan nama.
  */
 
@@ -59,14 +59,24 @@ export const greens = [
   { name: 'Jalur tanam timur laut', box: [65.9, -39.5, 68.3, -19], radius: 1.1 },
   { name: 'Jalur tanam ambulans utara', box: [65.9, -12.5, 68.3, 1.6], radius: 1.1 },
   { name: 'Jalur tanam ambulans selatan', box: [65.9, 15, 68.3, 29.4], radius: 1.1 },
-  { name: 'Jalur tanam tirai sirip', box: [10.4, -35.3, 45.4, -33.8], radius: 0.6 },
-  { name: 'Jalur tanam UGD', box: [59.6, -17.6, 61.2, -1.6], radius: 0.6 },
+  { name: 'Jalur tanam tirai sirip', box: [8.6, -35.5, 44.6, -33.8], radius: 0.6 },
+  { name: 'Jalur tanam UGD', box: [58.5, -18.4, 60.1, -2.1], radius: 0.6 },
   { name: 'Pulau sudut lobi', box: [57.9, -34.9, 60.9, -31.2], radius: 1.4 },
   { name: 'Jalur tanam parkir', box: [-45.8, -44, -18, -41], radius: 1.4 },
   { name: 'Garden Courtyard barat', box: [-7, 13, 2.4, 36], radius: 1.2 },
   { name: 'Garden Courtyard timur', box: [5.2, 2.6, 14.8, 22], radius: 1.2 },
   { name: 'Garden Courtyard selatan', box: [5.2, 25, 14.8, 36], radius: 1.2 },
 ];
+
+/**
+ * Lapangan di belakang rumah sakit dan Gedung FK. Batas rumputnya dari Master Plan (bidang di antara Boulevard
+ * dan jalan lingkar); ukuran lapangan, garis, dan jalur tepinya tidak digambar sehingga hanya indikatif.
+ */
+export const field = {
+  pitch: [4.5, 121, 52.5, 199], // garis tepi lapangan, 48 x 78 m
+  path: { box: [-3.5, 113, 60.5, 207], width: 3, radius: 12 },
+  trees: { inner: [-6.6, 63.4], ends: [109.8, 209.6], step: 8.5 },
+};
 
 /**
  * Massa kampus. Bentuknya dari Master Plan, tingginya tidak digambar sehingga hanya indikatif.
@@ -78,7 +88,7 @@ export const masses = {
 };
 
 export const signs = [
-  { text: 'LOBI', background: '#17252b', at: [52.3, 5.1, -25.46], turn: 2.24, width: 4.2 },
+  { text: 'LOBI', background: '#5c5a56', at: [52.3, 5.1, -25.46], turn: 2.24, width: 4.2 },
 ];
 
 /** Orang yang berdiri di [x, z, tinggi pijakan], di luar jalur kendaraan dan jalur jalan kaki. */

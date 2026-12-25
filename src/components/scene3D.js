@@ -29,8 +29,8 @@ const DIM = 0.86;
 const BASE_ASPECT = 1.6;
 const WIDE_LAYOUT = 980;
 
-const HAZE = 0x75665f;
-const FOG_DENSITY = 0.0013;
+const HAZE = 0xe8ecef;
+const FOG_DENSITY = 0.00125;
 
 // Milliseconds a moving frame may take, which leaves room for the browser at 60 frames a second.
 const FRAME_BUDGET = 13;
@@ -136,8 +136,6 @@ export class BuildingScene3D {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.autoClear = true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // The model and lights never move, so the shadow map is redrawn only when casters change.
@@ -172,10 +170,10 @@ export class BuildingScene3D {
   }
 
   _initLights() {
-    // Blue skylight from above, a little warm light bouncing off the ground.
-    const sky = new THREE.HemisphereLight(0x9fb3d4, 0x7a5a40, 1.15);
+    // Bright overcast sky with a thin sun behind it; light ground throws much of it back.
+    const sky = new THREE.HemisphereLight(0xf5f7fa, 0xe3dfd8, 2.35);
 
-    const sun = new THREE.DirectionalLight(0xffa862, 4.6);
+    const sun = new THREE.DirectionalLight(0xfff8ee, 1.6);
     sun.target.position.set(4, 0, 10);
     sun.position.copy(SUN_DIRECTION).multiplyScalar(240).add(sun.target.position);
     sun.castShadow = true;
@@ -191,8 +189,8 @@ export class BuildingScene3D {
     sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
 
-    // Cool skylight on the faces turned away from the sun.
-    const fill = new THREE.DirectionalLight(0x86a6de, 1.15);
+    // Keeps the faces turned away from the sun apart from each other.
+    const fill = new THREE.DirectionalLight(0xe6eef8, 0.45);
     fill.position.set(90, 60, -10);
     this.scene.add(sky, fill);
     [sky, sun, fill].forEach((light) => light.layers.enable(LIVE_LAYER));

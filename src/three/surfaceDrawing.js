@@ -3,9 +3,6 @@
  * Free of three.js, because textureWorker.js runs it beside the page.
  */
 
-/** Spacing in metres of the lamps in the parking decks, along x and z. */
-export const LAMP_GRID = [5.8, 6.2];
-
 /** Repeatable random numbers: the scene looks the same on every load. */
 export function seeded(seed) {
   let s = seed >>> 0;
@@ -86,62 +83,33 @@ function grid(ctx, size, nx, ny, style, width = 1) {
   ctx.stroke();
 }
 
-/** Fair-faced concrete and render: soft staining, rain streaks and a joint every 4 m. */
+/** Smooth render with a joint every 4 m. */
 const concreteTexture = () =>
   surface({
     size: 512, seed: 11, cells: 6, mid: 0.94, range: 0.09, metres: [8, 8],
     draw(ctx, size) {
-      const rand = seeded(13);
-      for (let i = 0; i < 90; i += 1) {
-        const x = rand() * size;
-        const y = rand() * size;
-        const len = 20 + rand() * 90;
-        const g = ctx.createLinearGradient(0, y, 0, y + len);
-        g.addColorStop(0, 'rgba(70,62,52,0.09)');
-        g.addColorStop(1, 'rgba(70,62,52,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x, y, 1 + rand() * 4, len);
-      }
       ctx.fillStyle = 'rgba(40,36,32,0.34)';
-      [0, size / 2].forEach((x) => ctx.fillRect(x, 0, 2, size));
+      [0, size / 2].forEach((x) => ctx.fillRect(x, 0, 1, size));
     },
   });
 
-/** Asphalt with aggregate, patched repairs and fine cracks. */
+/** Asphalt with fine aggregate. */
 const asphaltTexture = () =>
   surface({
     size: 512, seed: 31, cells: 10, octaves: 6, mid: 0.8, range: 0.24, metres: [12, 12],
     draw(ctx, size) {
       const rand = seeded(37);
-      for (let i = 0; i < 6; i += 1) {
-        ctx.fillStyle = `rgba(20,20,22,${0.08 + rand() * 0.12})`;
-        ctx.fillRect(rand() * size, rand() * size, 40 + rand() * 110, 30 + rand() * 60);
-      }
       for (let i = 0; i < 9000; i += 1) {
         ctx.fillStyle = rand() > 0.55 ? `rgba(255,250,240,${rand() * 0.3})` : `rgba(0,0,0,${rand() * 0.34})`;
         ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 1.4, 1 + rand() * 1.4);
-      }
-      ctx.strokeStyle = 'rgba(12,12,13,0.4)';
-      for (let i = 0; i < 9; i += 1) {
-        let x = rand() * size;
-        let y = rand() * size;
-        ctx.lineWidth = 0.8 + rand();
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        for (let k = 0; k < 14; k += 1) {
-          x += (rand() - 0.5) * 34;
-          y += rand() * 22;
-          ctx.lineTo(x, y);
-        }
-        ctx.stroke();
       }
     },
   });
 
 const pavingTexture = () =>
   surface({
-    seed: 41, cells: 8, mid: 0.87, range: 0.22, metres: [4.8, 4.8],
-    draw: (ctx, size) => grid(ctx, size, 8, 8, 'rgba(40,38,36,0.32)'),
+    size: 512, seed: 41, cells: 8, mid: 0.92, range: 0.05, metres: [4.8, 4.8],
+    draw: (ctx, size) => grid(ctx, size, 4, 4, 'rgba(70,64,56,0.5)', 1.5),
   });
 
 const grassTexture = () =>
@@ -206,25 +174,12 @@ function louvreTexture() {
   return { canvas, metres: [2, 1.6] };
 }
 
-/** Floor of a parking deck: worn concrete with a pool of light below every batten. */
-const lampPoolTexture = () =>
-  surface({
-    seed: 87, cells: 8, mid: 0.36, range: 0.1, metres: LAMP_GRID,
-    draw(ctx, size) {
-      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size * 0.62);
-      g.addColorStop(0, 'rgba(255,214,160,0.75)');
-      g.addColorStop(1, 'rgba(255,190,120,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, size, size);
-    },
-  });
-
 export const LAYER_SIZE = 512;
 
 /** Same order as LAYERS in materials.js. The first one stays plain white. */
 const DRAWN = [
   null, concreteTexture, asphaltTexture, pavingTexture, grassTexture, timberTexture, deckTexture,
-  louvreTexture, lampPoolTexture,
+  louvreTexture,
 ];
 
 /** All surfaces behind each other as the bytes of one array texture, with the size of each tile in metres. */

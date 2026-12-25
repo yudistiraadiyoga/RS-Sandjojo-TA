@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { fineShadow, shadowTurn } from './shadows.js';
-import { houseTexture, leafTexture, surfaceLayers } from './textures.js';
+import { leafTexture, surfaceLayers } from './textures.js';
 
 /** Writes UVs in metres: seen from above on flat faces, along the wall on upright ones. */
 export function projectUVs(geometry, { storey = false } = {}) {
@@ -39,53 +39,56 @@ export function projectUVs(geometry, { storey = false } = {}) {
  * They are written per vertex, so a whole building of twenty finishes is one draw call.
  */
 const FINISHES = {
-  mat_basement: { color: 0x6d7981, layer: 'concrete' },
-  mat_semibasement: { color: 0x7e8a90, layer: 'concrete' },
-  mat_slab: { color: 0xe2ddd3, layer: 'concrete' },
-  mat_podium_fin: { color: 0xbfa184, layer: 'timber', vary: 0.22 },
-  mat_upper_wall: { color: 0xe4dfd5, layer: 'concrete' },
-  mat_garden: { color: 0x6a8442, layer: 'grass' },
-  mat_parking_slab: { color: 0xcac8c1, layer: 'concrete' },
-  mat_parking_core: { color: 0x8a9298, layer: 'concrete', glow: 0.1 },
-  mat_mep: { color: 0x8b9399, layer: 'louvre' },
-  // Gedung FK: warm ivory walls and natural timber louvres.
-  fkWall: { color: 0xe9dfcc, layer: 'concrete' },
-  fkFrame: { color: 0xf0ebe0, layer: 'concrete' },
-  fkLouvre: { color: 0xc9a67e, layer: 'timber', vary: 0.22 },
-  fkRoof: { color: 0xb9bdbd },
-  fkSoffit: { color: 0xc49a69, layer: 'deck' },
-  fkFloor: { color: 0xcabda8, layer: 'paving' },
+  mat_basement: { color: 0xcfc9be, layer: 'concrete' },
+  mat_semibasement: { color: 0xdad5ca, layer: 'concrete' },
+  mat_slab: { color: 0xefece6, layer: 'concrete' },
+  mat_podium_fin: { color: 0xb39a83, layer: 'timber', vary: 0.1 },
+  mat_upper_wall: { color: 0xe9e5dc, layer: 'concrete' },
+  mat_garden: { color: 0x9caa8c, layer: 'grass' },
+  mat_parking_slab: { color: 0xe5e1d8, layer: 'concrete' },
+  mat_parking_core: { color: 0xd9d4ca, layer: 'concrete' },
+  mat_mep: { color: 0xcbc7be, layer: 'louvre' },
+  // Gedung FK: ivory walls and muted timber louvres.
+  fkWall: { color: 0xefece6, layer: 'concrete' },
+  fkFrame: { color: 0xe8e4db, layer: 'concrete' },
+  fkLouvre: { color: 0xb39a83, layer: 'timber', vary: 0.1 },
+  fkRoof: { color: 0xe3dfd7 },
+  fkSoffit: { color: 0xa89079, layer: 'deck' },
+  fkFloor: { color: 0xdfdcd5, layer: 'paving' },
   // Letters on the facades.
-  sign: { color: 0x16404d },
-  signRed: { color: 0xb8342b, glow: 0.35 },
+  sign: { color: 0x5c5a56 },
+  signRed: { color: 0xb06157 },
   // Added by the code around the parts of the .glb.
-  metal: { color: 0x34393e },
-  steel: { color: 0xb4b9bc },
-  timber: { color: 0xa9774c, layer: 'deck' },
-  louvre: { color: 0xa3a9ac, layer: 'louvre' },
-  white: { color: 0xeeebe4, layer: 'concrete' },
-  hallFloor: { color: 0xb9ab97, layer: 'pools', glow: 0.55 },
-  led: { color: 0xffbd72, glow: 2.4 },
+  metal: { color: 0xa29d95 },
+  steel: { color: 0xcfccc6 },
+  timber: { color: 0xbda68f, layer: 'deck' },
+  louvre: { color: 0xccc8c0, layer: 'louvre' },
+  white: { color: 0xf4f2ed, layer: 'concrete' },
+  hallFloor: { color: 0xdedad1, layer: 'concrete' },
+  led: { color: 0xf6f3ec },
   paint: { color: 0xffffff },
-  carGlass: { color: 0x12181d },
+  carGlass: { color: 0x6d7377 },
   // Site
-  asphalt: { color: 0x605f60, layer: 'asphalt' },
-  lane: { color: 0x7a746d, layer: 'asphalt' },
-  paving: { color: 0xb8ac9c, layer: 'paving' },
-  curb: { color: 0xc6c0b5, layer: 'concrete' },
-  grass: { color: 0x87a052, layer: 'grass' },
+  asphalt: { color: 0xc2bfb8, layer: 'asphalt' },
+  lane: { color: 0xcdcac3, layer: 'asphalt' },
+  paving: { color: 0xdfdcd5, layer: 'paving' },
+  curb: { color: 0xebe8e1, layer: 'concrete' },
+  grass: { color: 0xb0b8a3, layer: 'grass' },
+  turf: { color: 0xbac2ad, layer: 'grass' },
   terrain: { color: 0xffffff, layer: 'grass' },
-  marking: { color: 0xe6e1d6 },
-  model: { color: 0xd6d1c9 },
-  bridge: { color: 0x565b60 },
-  pole: { color: 0x2e3236 },
-  bark: { color: 0x5f4c3b },
-  lamp: { color: 0xffbd72, glow: 7 },
-  softLamp: { color: 0xffb060, glow: 2.6 },
+  marking: { color: 0xf8f7f3 },
+  model: { color: 0xf4f3ef },
+  bridge: { color: 0xc9c5bd },
+  pole: { color: 0xb3afa7 },
+  bark: { color: 0xa59483 },
+  lamp: { color: 0xf8f5ee },
+  softLamp: { color: 0xf8f5ee },
 };
 
 const TURF_SCALE = '7.3';
-const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre', 'pools'];
+const LAYERS = ['plain', 'concrete', 'asphalt', 'paving', 'grass', 'timber', 'deck', 'louvre'];
+/** How much of each texture shows. The colour of a finish stays exactly as written above. */
+const GRAIN = [0, 0.22, 0.12, 0.6, 0.3, 0.35, 0.4, 0.45];
 
 /**
  * Returns a plain copy of a geometry with one finish written into its vertices. An existing vertex
@@ -172,22 +175,26 @@ export function setSeeThrough(material, on) {
 const patchSurface = (layers) => (shader) => {
   shader.uniforms.uLayers = layers.texture;
   shader.uniforms.uRepeat = layers.repeat;
-  shader.vertexShader = `attribute vec2 surface;\nuniform vec2 uRepeat[ ${LAYERS.length} ];\nvarying vec3 vLayer;\nvarying float vGlow;\n${shader.vertexShader}`;
-  after(shader, 'vertexShader', 'begin_vertex', 'vLayer = vec3( uv * uRepeat[ int( surface.x + 0.5 ) ], surface.x );\nvGlow = surface.y;');
-  shader.fragmentShader = `uniform sampler2DArray uLayers;\nvarying vec3 vLayer;\nvarying float vGlow;\n${shader.fragmentShader}`;
+  shader.vertexShader = `attribute vec2 surface;\nuniform vec2 uRepeat[ ${LAYERS.length} ];\nconst float GRAIN[ ${LAYERS.length} ] = float[]( ${GRAIN.map((g) => g.toFixed(2)).join(', ')} );\nvarying vec3 vLayer;\nvarying float vGlow;\nvarying float vGrain;\n${shader.vertexShader}`;
+  after(shader, 'vertexShader', 'begin_vertex', 'vLayer = vec3( uv * uRepeat[ int( surface.x + 0.5 ) ], surface.x );\nvGlow = surface.y;\nvGrain = GRAIN[ int( surface.x + 0.5 ) ];');
+  shader.fragmentShader = `uniform sampler2DArray uLayers;\nvarying vec3 vLayer;\nvarying float vGlow;\nvarying float vGrain;\n${shader.fragmentShader}`;
   after(shader, 'fragmentShader', 'color_fragment', `
-  vec3 grain = texture( uLayers, vec3( vLayer.xy, floor( vLayer.z + 0.5 ) ) ).rgb;
+  float layer = floor( vLayer.z + 0.5 );
+  // Divided by its own average, a texture adds detail without darkening the finish.
+  vec3 average = textureLod( uLayers, vec3( 0.5, 0.5, layer ), 9.0 ).rgb;
+  vec3 grain = texture( uLayers, vec3( vLayer.xy, layer ) ).rgb / average;
   // Lawns repeat their blades at a finer scale and vary over tens of metres, so they are sharp up close and show no tiles.
   vec2 dx = dFdx( vLayer.xy ) * ${TURF_SCALE};
   vec2 dy = dFdy( vLayer.xy ) * ${TURF_SCALE};
   if ( abs( vLayer.z - ${LAYERS.indexOf('grass')}.0 ) < 0.5 ) {
     vec3 blades = textureGrad( uLayers, vec3( vLayer.yx * ${TURF_SCALE} + 0.37, ${LAYERS.indexOf('grass')}.0 ), dx.yx, dy.yx ).rgb;
     vec3 patches = textureLod( uLayers, vec3( vLayer.xy * 0.137, ${LAYERS.indexOf('grass')}.0 ), 5.0 ).rgb;
-    grain *= blades * 1.85 * mix( vec3( 1.0 ), patches * 1.75, 0.8 );
+    grain *= blades / average * mix( vec3( 1.0 ), patches / average, 0.5 );
   }
+  grain = mix( vec3( 1.0 ), grain, vGrain );
   diffuseColor.rgb *= grain;`);
   // Grain, joints and sheen are only worked out for the picture at rest: the lightness of the
-  // texture is read as height, and smooth spots mirror the evening sky at a flat angle.
+  // texture is read as height, and smooth spots mirror the sky at a flat angle.
   after(shader, 'fragmentShader', 'normal_fragment_maps', `
   float sheen = 0.0;
   if ( uFineShadow > 0.5 && vLayer.z > 0.5 ) {
@@ -207,8 +214,8 @@ const patchSurface = (layers) => (shader) => {
   after(shader, 'fragmentShader', 'emissivemap_fragment', `
   totalEmissiveRadiance += diffuseColor.rgb * vGlow;
   vec3 mirrored = ( vec4( reflect( - normalize( vViewPosition ), normal ), 0.0 ) * viewMatrix ).xyz;
-  vec3 above = mix( vec3( 0.30, 0.21, 0.17 ), vec3( 0.06, 0.10, 0.17 ), smoothstep( 0.0, 0.7, mirrored.y ) );
-  totalEmissiveRadiance += above * sheen * 0.55 * diffuseColor.a;`);
+  vec3 above = mix( vec3( 0.81, 0.84, 0.86 ), vec3( 0.90, 0.91, 0.93 ), smoothstep( 0.0, 0.7, mirrored.y ) );
+  totalEmissiveRadiance += above * sheen * 0.10 * diffuseColor.a;`);
 };
 
 const worldVarying = (shader) => {
@@ -223,15 +230,17 @@ function patchLeaf(shader) {
     shader, 'fragmentShader', 'normal_fragment_begin',
     'float faceDirection = 1.0;\nvec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;'
   );
-  // Leaves between the eye and the low sun let some of its light through.
+  // Self-shading makes greens richer; sage stays muted.
+  after(shader, 'fragmentShader', 'color_fragment', 'diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, 0.62 );');
+  // Leaves between the eye and the sun let some of its light through.
   after(shader, 'fragmentShader', 'emissivemap_fragment', `
   #if NUM_DIR_LIGHTS > 0
     float through = pow( saturate( dot( normalize( - vViewPosition ), directionalLights[ 0 ].direction ) ), 2.0 );
-    totalEmissiveRadiance += diffuseColor.rgb * directionalLights[ 0 ].color * ( 0.035 + 0.16 * through ) * vec3( 1.0, 1.05, 0.5 );
+    totalEmissiveRadiance += diffuseColor.rgb * directionalLights[ 0 ].color * ( 0.035 + 0.16 * through ) * vec3( 1.0, 1.02, 0.85 );
   #endif`);
 }
 
-/** Ground picks up baked contact shade (red) and lamplight (green) from one map seen from above. */
+/** Ground picks up baked contact shade from one map seen from above. */
 const patchGround = (ground) => (shader) => {
   worldVarying(shader);
   shader.uniforms.uGround = ground.map;
@@ -239,12 +248,9 @@ const patchGround = (ground) => (shader) => {
   shader.fragmentShader = `uniform sampler2D uGround;\nuniform vec4 uGroundBox;\n${shader.fragmentShader}`;
   after(shader, 'fragmentShader', 'alphamap_fragment', `
   vec2 onMap = ( vWorld.xz - uGroundBox.xy ) / uGroundBox.zw;
-  vec2 baked = texture2D( uGround, onMap ).rg;
+  float baked = texture2D( uGround, onMap ).r;
   baked *= step( 0.0, min( onMap.x, onMap.y ) ) * step( max( onMap.x, onMap.y ), 1.0 );
-  vec3 paint = diffuseColor.rgb;
-  diffuseColor.rgb *= 1.0 - 0.80 * baked.r;`);
-  after(shader, 'fragmentShader', 'emissivemap_fragment', `
-  totalEmissiveRadiance += paint * vec3( 1.0, 0.56, 0.24 ) * baked.g * 4.2 * diffuseColor.a;`);
+  diffuseColor.rgb *= 1.0 - 0.42 * baked * vec3( 1.0, 1.04, 1.08 );`);
 };
 
 /**
@@ -268,24 +274,24 @@ vec3 room( vec2 at, float H, vec3 d, vec2 seed ) {
   float t = min( to.x, min( to.y, to.z ) );
   vec3 h = o + d * t;
 
-  float power = r.x < 0.17 ? 0.045 : mix( 0.42, 1.0, r.y );
-  vec3 tone = r.z > 0.7 ? vec3( 1.0, 0.84, 0.62 ) : vec3( 1.0, 0.66, 0.33 );
+  float power = mix( 0.55, 0.8, r.y );
+  vec3 tone = vec3( 1.0, 0.97, 0.92 );
   vec3 lamp = vec3( W * 0.5, H - 0.3, D * 0.42 ) - h;
-  float light = 1.55 / ( 1.0 + dot( lamp, lamp ) * 0.16 );
+  float light = 1.2 / ( 1.0 + dot( lamp, lamp ) * 0.16 );
 
   vec3 c;
   if ( t == to.y ) {
     if ( d.y > 0.0 ) {
       float panel = step( abs( h.x - W * 0.5 ), 0.75 ) * step( abs( fract( h.z / 1.8 ) - 0.5 ), 0.17 );
-      c = vec3( 0.55 ) * light + panel * 2.6;
-    } else c = vec3( 0.30, 0.21, 0.14 ) * light;
+      c = vec3( 0.80 ) * light + panel * 0.5;
+    } else c = vec3( 0.62, 0.56, 0.48 ) * light;
   } else if ( t == to.z ) {
     float door = step( abs( h.x - 0.9 - r.z * 2.0 ), 0.5 ) * step( h.y, 2.1 );
     float shelf = step( h.y, 1.0 ) * step( 0.5, r.y );
-    c = vec3( 0.66, 0.60, 0.52 ) * ( 1.0 - 0.62 * door ) * ( 1.0 - 0.4 * shelf ) * light;
-  } else c = vec3( 0.58, 0.52, 0.45 ) * light;
+    c = vec3( 0.80, 0.77, 0.72 ) * ( 1.0 - 0.3 * door ) * ( 1.0 - 0.2 * shelf ) * light;
+  } else c = vec3( 0.74, 0.71, 0.66 ) * light;
 
-  // Beds, desks and people stand as dark shapes one or two metres inside.
+  // Beds, desks and people stand as quiet shapes one or two metres inside.
   float z = 0.9 + r.z * 1.5;
   float s = z / d.z;
   if ( s < t ) {
@@ -294,13 +300,13 @@ vec3 room( vec2 at, float H, vec3 d, vec2 seed ) {
     float k = hash1( vec2( cell + id * 9.0, seed.y ) );
     float top = k > 0.90 ? 1.62 : k > 0.42 ? 0.45 + k * 0.6 : 0.0;
     float slim = k > 0.90 ? step( abs( fract( q.x / 0.62 ) - 0.5 ), 0.27 ) : 1.0;
-    c = mix( c, vec3( 0.075, 0.052, 0.036 ), step( q.y, top ) * slim );
+    c = mix( c, vec3( 0.34, 0.31, 0.28 ), step( q.y, top ) * slim );
   }
   // Curtains hang right behind the glass, drawn over part of the bay.
   float drawn = r.y < 0.42 ? W * ( 0.18 + r.x * 0.5 ) : 0.0;
   float side = r.z > 0.5 ? o.x : W - o.x;
   float fold = 0.82 + 0.18 * sin( o.x * 34.0 );
-  c = mix( c, vec3( 0.50, 0.40, 0.29 ) * fold * ( 0.55 + 0.3 * o.y / H ), step( side, drawn ) );
+  c = mix( c, vec3( 0.86, 0.84, 0.79 ) * fold * ( 0.7 + 0.2 * o.y / H ), step( side, drawn ) );
   return c * tone * power;
 }`;
 
@@ -315,11 +321,11 @@ function patchGlass(shader) {
   vec2 px = max( fwidth( vPlace ), vec2( 1e-4 ) );
   float across = vPlace.x / 1.33333;
   vec2 pane = vec2( floor( across ), floor( vWorld.y / 2.0 ) );
-  float frame = bar( abs( fract( across + 0.5 ) - 0.5 ) * 1.33333, 0.035, px.x );
-  frame = max( frame, bar( abs( vPlace.y - 0.95 ), 0.03, px.y ) );
-  frame = max( frame, bar( min( vPlace.y, vStorey - vPlace.y ), 0.09, px.y ) );
+  float frame = bar( abs( fract( across + 0.5 ) - 0.5 ) * 1.33333, 0.014, px.x );
+  frame = max( frame, bar( abs( vPlace.y - 0.95 ), 0.012, px.y ) );
+  frame = max( frame, bar( min( vPlace.y, vStorey - vPlace.y ), 0.035, px.y ) );
   frame *= upright;
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.030, 0.032, 0.036 ), frame );`);
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.34, 0.31 ), frame );`);
   after(shader, 'fragmentShader', 'roughnessmap_fragment', 'roughnessFactor = mix( 0.045 + 0.10 * hash1( pane ), 0.55, frame );');
   // Panes never sit in one perfect plane, which breaks the sky into slightly different reflections.
   after(shader, 'fragmentShader', 'normal_fragment_maps', `
@@ -363,6 +369,8 @@ export function createMaterials(reflections) {
   const layers = { texture: { value: null }, repeat: { value: LAYERS.map(() => new THREE.Vector2(1, 1)) } };
   const textures = [];
   const leafMap = leafTexture();
+  // Crowns shade themselves; this brings them back to the tone they are given.
+  const LEAF_LIFT = new THREE.Color().setScalar(1.55);
   const ground = { map: { value: null }, box: { value: new THREE.Vector4(0, 0, 1, 1) } };
   const opacities = { value: new Array(MAX_FLOORS).fill(1) };
 
@@ -372,22 +380,22 @@ export function createMaterials(reflections) {
     build(
       new THREE.MeshStandardMaterial({
         color, emissive: 0xffffff, emissiveIntensity, roughness: 0.08, metalness: 0,
-        envMap: reflections, envMapIntensity: 1.55,
+        envMap: reflections, envMapIntensity: 1.25,
       }),
       `glass-${name}`, patchGlass, ...patches
     );
   const leaf = (name, ...patches) =>
-    build(new THREE.MeshLambertMaterial({ map: leafMap, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), `leaf-${name}`, patchLeaf, ...patches);
+    build(new THREE.MeshLambertMaterial({ color: LEAF_LIFT, map: leafMap, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), `leaf-${name}`, patchLeaf, ...patches);
 
   const solid = patchFloors(opacities, 'solid');
   const ghost = patchFloors(opacities, 'ghost');
   const building = {
-    solid: { surface: surface('solid', solid), glass: glass('solid', 0x10181d, 2.0, solid), leaf: leaf('solid', solid) },
+    solid: { surface: surface('solid', solid), glass: glass('solid', 0x8a9499, 0.42, solid), leaf: leaf('solid', solid) },
     ghost: {
       surface: setSeeThrough(surface('ghost', ghost), true),
-      glass: setSeeThrough(glass('ghost', 0x10181d, 2.0, ghost), true),
+      glass: setSeeThrough(glass('ghost', 0x8a9499, 0.42, ghost), true),
     },
-    clear: setSeeThrough(build(new THREE.MeshLambertMaterial({ color: 0x9fb4bd, opacity: 0.26 }), 'clear', patchFloors(opacities, 'clear')), true),
+    clear: setSeeThrough(build(new THREE.MeshLambertMaterial({ color: 0xdfe8ec, opacity: 0.3 }), 'clear', patchFloors(opacities, 'clear')), true),
     depth: floorDepth(opacities, 'depth', {}),
     leafDepth: floorDepth(opacities, 'leaf-depth', { map: leafMap, alphaTest: 0.4, side: THREE.DoubleSide }),
   };
@@ -396,22 +404,18 @@ export function createMaterials(reflections) {
     surface: surface('site', patchSite),
     ground: surface('ground', patchGround(ground), patchSite),
     // Context buildings stay matte white, so the hospital remains the subject.
-    glass: glass('site', 0x1c262c, 0.8, patchSite),
+    glass: glass('site', 0x9aa4a8, 0.3, patchSite),
     water: build(
-      new THREE.MeshStandardMaterial({ color: 0x14262e, roughness: 0.05, metalness: 0.2, envMap: reflections, envMapIntensity: 1.4 }),
+      new THREE.MeshStandardMaterial({ color: 0xa9bcc0, roughness: 0.08, metalness: 0, envMap: reflections, envMapIntensity: 1.1 }),
       'water', patchSite
     ),
     leaf: leaf('site', patchSite),
-    palm: build(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true }), 'plain', patchSite),
-    house: build(
-      new THREE.MeshLambertMaterial({ color: 0xc9c0b4, emissive: 0xffb36a, emissiveIntensity: 1.5, emissiveMap: houseTexture() }),
-      'plain', patchSite
-    ),
+    palm: build(new THREE.MeshLambertMaterial({ color: LEAF_LIFT, side: THREE.DoubleSide, vertexColors: true }), 'plain', patchSite),
+    /** Neighbouring blocks: plain matte white. */
+    house: build(new THREE.MeshLambertMaterial({ color: 0xf4f3ef }), 'plain', patchSite),
   };
 
-  /** Lit lettering. */
-  const sign = (map) =>
-    build(new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 1.3 }), 'plain', patchSite);
+  const sign = (map) => build(new THREE.MeshLambertMaterial({ map }), 'plain', patchSite);
 
   async function paint() {
     const { texture, repeat } = await surfaceLayers();

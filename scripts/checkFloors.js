@@ -71,7 +71,9 @@ for (const building of buildings) {
         if (!width) throw new Error('empty sheet');
       }
       opened += 1;
-      console.log(`${opening}: ${hasModel ? 'model' : 'denah'} tampil dalam ${Date.now() - started} ms`);
+      const shown = Date.now() - started;
+      if (hasModel) await page.locator(`.interior[data-furnished="${floor.id}"]`).waitFor({ state: 'attached', timeout: FLOOR_TIMEOUT_MS });
+      console.log(`${opening}: ${hasModel ? 'model' : 'denah'} tampil dalam ${shown} ms${hasModel ? `, perabot lengkap ${Date.now() - started} ms` : ''}`);
     } catch {
       report(hasModel ? `model tidak tampil (${await page.locator('.interior-status').textContent()})` : 'denah tidak tampil');
     }

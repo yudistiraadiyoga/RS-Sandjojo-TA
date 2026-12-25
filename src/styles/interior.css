@@ -30,7 +30,7 @@
   inset: 0;
   border-radius: 4px;
   overflow: hidden;
-  background: #e9e6df;
+  background: #eceeef;
   opacity: 0;
   visibility: hidden;
 }
@@ -82,7 +82,7 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  background: #e9e6df;
+  background: #eceeef;
   font-size: 14px;
   color: #4a5561;
   opacity: 0;
