@@ -131,9 +131,23 @@ const after = (shader, stage, chunk, code) => replace(shader, stage, chunk, `#in
 /**
  * Alpha of the solid picture carries the floor number instead of an opacity, which lets the
  * compositor tint a floor without drawing it again. See-through surfaces leave that number alone.
+ *
+ * Around the three buildings and on the field the site keeps its colours; further out it turns greyer and a little
+ * darker, so the light facades stand out against the town.
  */
 function patchSite(shader) {
-  replace(shader, 'fragmentShader', 'opaque_fragment', 'gl_FragColor = vec4( outgoingLight, opacity > 0.999 ? 0.0 : diffuseColor.a );');
+  shader.vertexShader = `varying vec2 vSite;\n${shader.vertexShader}`;
+  after(shader, 'vertexShader', 'project_vertex', `
+  vec4 onSite = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    onSite = instanceMatrix * onSite;
+  #endif
+  vSite = ( modelMatrix * onSite ).xz;`);
+  shader.fragmentShader = `varying vec2 vSite;\n${shader.fragmentShader}`;
+  replace(shader, 'fragmentShader', 'opaque_fragment', `
+  float away = smoothstep( 2.0, 60.0, length( max( abs( vSite - vec2( 4.0, 72.0 ) ) - vec2( 50.0, 124.0 ), 0.0 ) ) );
+  vec3 quiet = mix( outgoingLight, vec3( dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.30 ) * vec3( 0.75, 0.765, 0.78 );
+  gl_FragColor = vec4( mix( outgoingLight * 0.94, quiet, away ), opacity > 0.999 ? 0.0 : diffuseColor.a );`);
 }
 
 export const MAX_FLOORS = 31;
@@ -151,7 +165,9 @@ const patchFloors = (opacities, pass) => (shader) => {
   if ( ${skip} ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );`);
   shader.fragmentShader = `varying vec2 vFloor;\n${shader.fragmentShader}`;
   const alpha = pass === 'solid' ? `floor( vFloor.x + 0.5 ) / ${MAX_FLOORS + 1}.0` : 'diffuseColor.a * vFloor.y';
-  replace(shader, 'fragmentShader', 'opaque_fragment', `gl_FragColor = vec4( outgoingLight, ${alpha} );`);
+  // The buildings get more contrast and colour than their surroundings.
+  const lift = pass === 'clear' ? '' : 'float tone = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );\noutgoingLight = max( mix( vec3( tone ), outgoingLight, 1.10 ), 0.0 ) * mix( 0.80, 1.09, smoothstep( 0.05, 0.75, tone ) );';
+  replace(shader, 'fragmentShader', 'opaque_fragment', `${lift}\ngl_FragColor = vec4( outgoingLight, ${alpha} );`);
 };
 
 /**
@@ -250,7 +266,7 @@ const patchGround = (ground) => (shader) => {
   vec2 onMap = ( vWorld.xz - uGroundBox.xy ) / uGroundBox.zw;
   float baked = texture2D( uGround, onMap ).r;
   baked *= step( 0.0, min( onMap.x, onMap.y ) ) * step( max( onMap.x, onMap.y ), 1.0 );
-  diffuseColor.rgb *= 1.0 - 0.42 * baked * vec3( 1.0, 1.04, 1.08 );`);
+  diffuseColor.rgb *= 1.0 - 0.52 * baked * vec3( 1.0, 1.04, 1.08 );`);
 };
 
 /**
