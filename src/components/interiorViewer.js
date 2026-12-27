@@ -83,6 +83,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   let turned = false; // the user has moved the camera since the room came on show
   let section = null; // the Instalasi on show, or null for the whole floor
   let zones = [];
+  let pitTags = []; // base levels of the tanks under this floor
   let beyond = []; // what the bridges of this floor lead to, in the other building
   let active = null;
   let move = null; // a timed camera move
@@ -153,7 +154,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
 
   // --- Views
   /** Camera at `tilt` from straight above and `turn` round the building, as near as these points of the floor allow. */
-  function framed(points, tilt, turn, margin) {
+  function framed(points, tilt, turn, margin, bottom = 0) {
     const middle = new THREE.Box2().setFromPoints(points).getCenter(new THREE.Vector2());
     const target = new THREE.Vector3(middle.x, 1, middle.y);
     const back = new THREE.Vector3(Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), Math.sin(tilt) * Math.cos(turn));
@@ -162,7 +163,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     right.normalize();
     const above = new THREE.Vector3().crossVectors(back, right);
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / margin;
-    const corners = points.flatMap(({ x, y: z }) => [0, 2.6].map((y) => new THREE.Vector3(x, y, z).sub(target)));
+    const corners = points.flatMap(({ x, y: z }) => [bottom, 2.6].map((y) => new THREE.Vector3(x, y, z).sub(target)));
     // The far side looks smaller than the near one, so the middle of the picture is found in steps.
     const shift = new THREE.Vector3();
     const reachOf = () =>
@@ -188,7 +189,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   const planView = () => framed(outline(), 0.004, 0, 1.12);
   const floorView = () => framed(outline(), 0.8, 0.42, 1.04);
   // Long rooms are seen from their long side, whichever brings the camera nearest.
-  const roomView = (inst) => ROOM_TURNS.map((turn) => framed(pointsOf(inst), 0.74, turn, 1.06)).reduce((a, b) => (b.distance < a.distance * 0.92 ? b : a));
+  const roomView = (inst) => ROOM_TURNS.map((turn) => framed(pointsOf(inst), 0.74, turn, 1.06, model.pits?.baseOf(inst.id))).reduce((a, b) => (b.distance < a.distance * 0.92 ? b : a));
 
   const toFloor = ([x, y]) => new THREE.Vector2(x, -y);
   const outline = () => [model.data.outline, ...Object.values(model.data.sections).flat()].flat().map(toFloor);
@@ -293,7 +294,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   function placeLabels() {
     const { w, h } = frame;
     const snap = (v) => Math.round(v * window.devicePixelRatio) / window.devicePixelRatio;
-    [...zones, ...beyond.map(({ gate, spot }) => ({ label: gate, spot, held: true }))].forEach(({ label, spot, held }) => {
+    [...zones, ...pitTags, ...beyond.map(({ gate, spot }) => ({ label: gate, spot, held: true }))].forEach(({ label, spot, held }) => {
       hit.copy(spot).project(camera);
       let x = ((hit.x + 1) / 2) * w;
       let y = ((1 - hit.y) / 2) * h;
@@ -332,6 +333,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       mesh.material.dispose();
     });
     labels.replaceChildren();
+    pitTags.forEach(({ label }) => label.remove());
     zones = floor.installations
       .filter((inst) => model.data.sections[inst.id])
       .map((inst) => {
@@ -360,6 +362,20 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
         labels.append(label);
         return { inst, rings, mesh, label, spot: new THREE.Vector3(x, 3.2, -y) };
       });
+    pitTags = (model.pits?.tags ?? []).map(({ inst, text, spot }) => {
+      const label = document.createElement('span');
+      label.className = 'interior-depth';
+      label.textContent = text;
+      label.hidden = true;
+      root.append(label);
+      return { inst, label, spot };
+    });
+  }
+
+  /** The base level of a tank is read in the view of its own Instalasi. */
+  function showPits(instId) {
+    model?.pits?.show(instId);
+    pitTags.forEach(({ inst, label }) => { label.hidden = inst !== instId; });
   }
 
   function instAt(e) {
@@ -519,6 +535,8 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       model = null;
       zones.forEach(({ mesh }) => scene.remove(mesh));
       zones = [];
+      pitTags.forEach(({ label }) => label.remove());
+      pitTags = [];
       labels.replaceChildren();
       root.querySelectorAll('.interior-still').forEach((el) => el.remove());
       renderer.clear();
@@ -527,6 +545,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     changedAt = performance.now();
     floor = target;
     section = null;
+    showPits(null);
     active = null;
     root.classList.remove('is-room');
     delete root.dataset.shown;
@@ -613,6 +632,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     turned = false;
     root.classList.add('is-room');
     model.maskSection(inst.id);
+    showPits(inst.id);
     resize();
     setView(roomView(inst));
     model.uniforms.uFocus.value = 1;
@@ -655,10 +675,12 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       turned = false;
       root.classList.add('is-room');
       model.maskSection(inst.id);
+      showPits(inst.id);
       return flyTo(roomView(inst), ENTER_MS, 1);
     },
     leave() {
       section = null;
+      showPits(null);
       root.classList.remove('is-room');
       return flyTo(home ?? floorView(), LEAVE_MS, 0);
     },

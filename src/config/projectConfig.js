@@ -74,9 +74,10 @@ export const floorStack = {
     { building: 'faculty', label: 'Gedung FK', name: 'Gedung Fakultas Kedokteran', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F6'] } },
   ],
   // Struktur di bawah lantai terendah. Pelat bawahnya diberi elevasi; tombolnya membuka lantai tempat instalasi itu digambar.
+  // `outline` adalah dinding bak menurut denah dan Potongan A-A, [x, z] dalam meter pada sumbu model; tutupnya pelat lantai di atasnya.
   pits: [
-    { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-8,00 m', height: 4.8, floor: 'PSB' },
-    { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1' },
+    { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-8,00 m', height: 4.8, floor: 'PSB', inst: 'psb-gwt', outline: [[-51.85, -31.23], [-33.45, -31.23], [-33.45, -18.88], [-45.95, -18.88], [-45.95, -22.48], [-51.85, -22.48]] },
+    { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1', inst: 'b1-ipal', outline: [[-3.65, -26.53], [21.25, -26.53], [21.25, -20.88], [-3.65, -20.88]] },
   ],
   // Mulai elevasi ini rumah sakit juga menempati blok barat.
   joined: { building: 'hospital', above: 20 },

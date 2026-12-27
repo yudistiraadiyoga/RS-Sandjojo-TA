@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { floorStack } from '../../src/config/projectConfig.js';
 import { inset, series } from '../../src/three/shapes.js';
 import { carParts } from '../../src/three/vehicles.js';
 import { seeded } from '../../src/three/surfaceDrawing.js';
@@ -203,6 +204,18 @@ function parkingBridge(kit, id) {
   });
 }
 
+/** The tank under a floor, open where that floor covers it: IPAL below B1, GWT below the car park. */
+function pit(kit, floor, finish, y) {
+  floorStack.pits.filter((p) => p.floor === floor).forEach(({ outline, height }) => {
+    const base = y - height;
+    kit.add(finish, plate(outline, base - 0.15, base));
+    outline.forEach((a, i) => {
+      const s = side(a, outline[(i + 1) % outline.length]);
+      kit.add(finish, s.box(0, s.length, -0.1, 0.1, base - 0.15, y - 0.3));
+    });
+  });
+}
+
 function hospitalFloor(id) {
   const kit = new Kit();
   const rand = seeded(300 + IDS.indexOf(id) * 7);
@@ -222,6 +235,7 @@ function hospitalFloor(id) {
       });
     });
     (PLAN[id].cols ?? []).forEach((c) => column(kit, finish, c, y, top));
+    pit(kit, id, finish, y);
     return kit;
   }
 
@@ -319,6 +333,7 @@ function parkingFloor(pid) {
       });
     });
     cols.forEach((c) => column(kit, 'mat_semibasement', c, y, GROUND));
+    pit(kit, pid, 'mat_semibasement', y);
     return kit;
   }
 

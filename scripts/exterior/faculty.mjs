@@ -15,6 +15,11 @@ const PLAN = JSON.parse(readFileSync(new URL('./faculty.json', import.meta.url))
 
 /** Finished floor levels in metres. */
 export const LEVELS = { SB: -3.2, GF: 0.8, L1: 7, L2: 11.2, L3: 15.4, L4: 19.6, L5: 23.8, L6: 28, RF: 34.36, TOP: 37.36 };
+/**
+ * 6F has two levels, section D-D: the stage of the auditoriums and the bridge at 28.00, and nine steps of 24 cm up to
+ * the back row, the lift lobby and the rooms at both ends at 30.16. The floor ends inside the facade.
+ */
+const HALL = { x: [9.1, 40.25], z: [54.1, 59.65, 60.86, 62.07, 63.28, 64.45, 65.67, 66.88, 68.09, 69.3], rise: 0.24, back: 30.16 };
 const WALL = 0.15;
 const SILL = 0.9;
 const HEAD = 2.75;
@@ -176,7 +181,12 @@ function floorOf(id) {
   }
 
   if (id === 'L6') {
-    kit.add('white', plate([[0.5, 55.55], [4.5, 55.55], [4.5, 56.75], [8.5, 56.75], [8.5, 54.1], [40, 54.1], [40, 56.75], [45.3, 56.75], [45.3, 55.55], [49.3, 55.55], [49.3, 56.75], [57.15, 56.75], [57.15, 72.95], [0.5, 72.95]], y0 - 0.55, y0));
+    const { x: [x0, x1], z, rise, back } = HALL;
+    const last = z.at(-1);
+    kit.box('white', x0, x1, y0 - 0.55, y0, z[0], z[1]);
+    // Every step reaches below the one in front of it.
+    z.slice(1, -1).forEach((za, i) => kit.box('white', x0, x1, y0 + rise * i - 0.15, y0 + rise * (i + 1), za, z[i + 2]));
+    kit.add('white', plate([[0.5, 55.55], [4.5, 55.55], [4.5, 56.75], [x0, 56.75], [x0, last], [x1, last], [x1, 56.75], [45.3, 56.75], [45.3, 55.55], [49.3, 55.55], [49.3, 56.75], [57.15, 56.75], [57.15, 72.95], [0.5, 72.95]], back - 0.45, back));
     bridge(kit, id);
     skin(kit, 'FK_L6');
     return kit;

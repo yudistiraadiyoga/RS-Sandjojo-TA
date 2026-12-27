@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { asset } from '../../utils/assets.js';
+import { createPits } from './pits.js';
 import { createWalkers } from './walkers.js';
 
 const BASE = '/interior/';
@@ -235,6 +236,11 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     if (old.map) disposables.push(old.map);
   });
   group.add(scene);
+  const pits = around ? null : createPits(floorId, data.origin);
+  if (pits) {
+    group.add(pits.group);
+    disposables.push(...pits.disposables);
+  }
 
   const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
   const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS;
@@ -289,6 +295,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     data,
     box,
     uniforms,
+    pits,
     furnish,
     update: (time) => walkers?.update(time),
     /** Draws the outline of one Instalasi into the mask. The soft edge keeps its own walls standing. */

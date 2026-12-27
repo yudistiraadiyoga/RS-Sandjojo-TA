@@ -71,7 +71,7 @@ export const HOSPITAL_FLOORS = [
         specs: [
           '4 ruang mesin lift',
           '1 di Blok Barat, 3 di Blok Timur',
-          'Atap lift Blok Barat pada FFL +35,52 m',
+          'Atap ruang mesin lift pada +39,72 m',
         ],
       },
       {

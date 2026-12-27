@@ -120,6 +120,22 @@
 .interior-num:hover,
 .interior-num.active { background: var(--gold); color: var(--navy-deep); }
 
+.interior-depth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: rgba(247, 246, 242, 0.92);
+  color: var(--navy-deep);
+  font-family: var(--f-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+.interior-depth[hidden] { display: none; }
+
 .interior-gate {
   position: absolute;
   left: 0;

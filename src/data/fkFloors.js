@@ -83,7 +83,7 @@ export const FK_FLOORS = [
     code: 'F6',
     shortLabel: '6th Floor',
     title: 'Auditorium 400 Kursi dan Ruang Diskusi',
-    elevation: '+28,00 m',
+    elevation: '+28,00 / +30,16 m',
     area: '1.110 m²',
     zone: 'Kuliah bersama',
     zoneColor: '#a85a3c',
