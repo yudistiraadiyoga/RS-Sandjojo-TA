@@ -69,23 +69,20 @@ export const greens = [
 ];
 
 /**
- * Lapangan di belakang rumah sakit dan Gedung FK. Batas rumputnya dari Master Plan (bidang di antara Boulevard
- * dan jalan lingkar); ukuran lapangan, garis, dan jalur tepinya tidak digambar sehingga hanya indikatif.
+ * Lapangan sepak bola di tengah kawasan. Bidang rumput, batas jalurnya, dan kedua gawang (lebar 7,3 m) dari
+ * Master Plan; `ring` mulai dari sudut barat laut, searah jarum jam. `bands` dan `goals` diukur dalam meter dari sisi
+ * utara. Garis tepi samping dan marka tidak digambar, jadi mengikuti ukuran baku dan hanya indikatif.
  */
 export const field = {
-  pitch: [4.5, 121, 52.5, 199], // garis tepi lapangan, 48 x 78 m
-  path: { box: [-3.5, 113, 60.5, 207], width: 3, radius: 12 },
-  trees: { inner: [-6.6, 63.4], ends: [109.8, 209.6], step: 8.5 },
+  ring: [[-90.1, 21.4], [-22.1, 20.9], [-21.4, 122.9], [-89.4, 123.4]],
+  bands: [0, 14.2, 37.3, 62.3, 85.4, 102],
+  goals: [7, 96.3],
+  middle: 34.1,
+  halfWidth: 31,
 };
 
-/**
- * Massa kampus. Bentuknya dari Master Plan, tingginya tidak digambar sehingga hanya indikatif.
- * `campus` berurutan dengan `buildings` di masterPlan.js; `hall` adalah blok di tengah kawasan.
- */
-export const masses = {
-  campus: [15, 13, 14, 14],
-  hall: { ring: [[-90.1, 21.4], [-22.1, 20.9], [-21.4, 122.9], [-89.4, 123.4]], height: 7 },
-};
+/** Tinggi blok kampus, berurutan dengan `buildings` di masterPlan.js. Tingginya tidak digambar sehingga hanya indikatif. */
+export const masses = { campus: [15, 13, 14, 14] };
 
 export const signs = [
   { text: 'LOBI', background: '#5c5a56', at: [52.3, 5.1, -25.46], turn: 2.24, width: 4.2 },

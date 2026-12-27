@@ -1,6 +1,6 @@
 /**
- * 3D landing scene: loads the .glb model, highlights one floor at a time, ghosts the floors
- * above ground in X-ray mode, and reports hover and click through callbacks. The scene is drawn
+ * 3D landing scene: loads the .glb model, highlights one floor at a time, draws the floors
+ * above ground as outlines in X-ray mode, and reports hover and click through callbacks. The scene is drawn
  * again only when the camera moves or X-ray switches; a highlight is tinted over the finished picture.
  * Traffic and people are drawn over it in every frame. Opening a floor flies the camera to it.
  * It knows nothing about the project: model, node names, site layout and cameras come from the options.
@@ -19,11 +19,10 @@ import { LIVE_LAYER, createLivingSite } from '../three/livingSite.js';
 import { MAX_FLOORS, createMaterials } from '../three/materials.js';
 import { SUN_DIRECTION, createEnvironmentMap, createSky } from '../three/sky.js';
 import { prepareSurfaces } from '../three/textures.js';
+import { createXray } from '../three/xray.js';
 import { breathe } from '../utils/device.js';
 import { whenIdle } from '../utils/dom.js';
 
-const GHOST_OPACITY = 0.035;
-const SITE_GHOST_OPACITY = 0.1;
 const DIM = 0.86;
 // Presets are composed for 16:10 and wider; narrower canvases pull the camera back.
 const BASE_ASPECT = 1.6;
@@ -251,6 +250,9 @@ export class BuildingScene3D {
     await breathe();
     const site = model.getObjectByName(this.siteNode);
     if (site) this._addSite(site);
+    const above = [...this.floors].filter(([name]) => !this.underground.has(name)).flatMap(([, f]) => f.targets);
+    this.xray = createXray(above, this.siteLayout);
+    this.scene.add(this.xray);
     // Nothing moves but the camera, so no matrix has to be worked out again per frame.
     this.scene.traverse((o) => {
       o.updateMatrix();
@@ -284,16 +286,10 @@ export class BuildingScene3D {
     this.lastTurn.copy(this.camera.quaternion);
   }
 
-  /** The see-through shaders are compiled once the scene is on screen, or the first X-ray would stall. */
+  /** The shader of the lines is compiled once the scene is on screen, or the first X-ray would stall. */
   _prepareXray() {
-    const compile = (o) => this.renderer.compileAsync(o, this.camera, this.scene);
     this.renderer.setRenderTarget(this.compositor.motion);
-    this.building.ghosts.forEach(compile);
-    if (this.environment && !this.seeThrough) {
-      this.environment.setOpacity(SITE_GHOST_OPACITY);
-      compile(this.environment.group);
-      this.environment.setOpacity(1);
-    }
+    this.renderer.compileAsync(this.xray, this.camera, this.scene);
     this.renderer.setRenderTarget(null);
   }
 
@@ -460,7 +456,7 @@ export class BuildingScene3D {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const targets = [];
     this.floors.forEach((floor, name) => {
-      // Ghosted floors let the pointer through to the basement.
+      // Outlined floors let the pointer through to the basement.
       if (!this.xrayActive || this.underground.has(name)) targets.push(...floor.targets);
     });
     const [hit] = this.raycaster.intersectObjects(targets, false);
@@ -549,9 +545,10 @@ export class BuildingScene3D {
   _setSeeThrough(on) {
     this.seeThrough = on;
     this.floors.forEach(({ index }, name) => {
-      this.building.setOpacity(index, on && !this.underground.has(name) ? GHOST_OPACITY : 1);
+      this.building.setShown(index, !on || this.underground.has(name));
     });
-    this.environment?.setOpacity(on ? SITE_GHOST_OPACITY : 1);
+    if (this.environment) this.environment.group.visible = !on;
+    this.xray.visible = on;
     this.renderer.shadowMap.needsUpdate = true;
     this.compositor.history = null;
     this.sceneDirty = true;
@@ -559,7 +556,7 @@ export class BuildingScene3D {
 
   /** Traffic and people are drawn anew in every frame, so they fade by themselves. */
   _fadeLiving(dt) {
-    const goal = this.seeThrough ? SITE_GHOST_OPACITY : 1;
+    const goal = this.seeThrough ? 0 : 1;
     if (!this.living || this.liveOpacity === goal) return;
     const step = reducedMotion.matches ? 1 : dt / CHANGE_SECONDS;
     this.liveOpacity = goal > this.liveOpacity ? Math.min(goal, this.liveOpacity + step) : Math.max(goal, this.liveOpacity - step);

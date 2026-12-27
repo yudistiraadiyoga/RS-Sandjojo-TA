@@ -1,10 +1,10 @@
-/** Builds the site around the hospital from src/config/siteContext.js and fades it for X-ray mode. */
+/** Builds the site around the hospital from src/config/siteContext.js. */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masterPlan } from '../config/masterPlan.js';
 import { campusParts, facultyLot, sportsField } from './campus.js';
-import { finish, setSeeThrough } from './materials.js';
+import { finish } from './materials.js';
 import { block, boxRing, grow, series, slab, weld } from './shapes.js';
 import { groundMap, seeded, signTexture } from './textures.js';
 import { neighbours, terrainGeometry } from './terrain.js';
@@ -229,7 +229,6 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
     ...vary(places.court, { h: 7, spread: 0.36, w: 0.95, seed: 33 }),
     ...vary(campus.trees, { h: 9, spread: 0.55, seed: 35 }),
     ...vary(lot.trees, { h: 5.2, spread: 0.4, w: 0.9, seed: 36 }),
-    ...vary(field.trees, { h: 7.6, spread: 0.22, w: 0.95, seed: 38 }),
   ];
   const hedges = [
     ...vary(places.hedge, { h: 1.15, spread: 0.5, w: 1.25, seed: 41 }),
@@ -269,39 +268,9 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
 
   ground.map.value = paintGround({
     standing, hedges, cars, trees,
-    rings: [...masterPlan.buildings.map((b) => b.ring), layout.masses.hall.ring],
+    rings: [...masterPlan.buildings.map((b) => b.ring)],
   });
   ground.box.value.set(SHADE_BOX[0], SHADE_BOX[1], SHADE_BOX[2] - SHADE_BOX[0], SHADE_BOX[3] - SHADE_BOX[1]);
 
-  const materials = new Set();
-  const casters = [];
-  const greenery = [];
-  group.traverse((o) => {
-    if (!o.isMesh) return;
-    materials.add(o.material);
-    if (o.castShadow) casters.push(o);
-    if (o.material === site.leaf || o.material === site.palm) greenery.push(o);
-  });
-  const { alphaTest } = site.leaf;
-
-  return {
-    group,
-    /** 1 is solid. Below that everything turns see-through and stops casting shadows. */
-    setOpacity(value) {
-      const solid = value >= 1;
-      materials.forEach((m) => {
-        m.opacity = value;
-        setSeeThrough(m, !solid);
-      });
-      // Cut-out leaves compare against alphaTest after opacity, so both shrink together.
-      site.leaf.alphaTest = alphaTest * value;
-      casters.forEach((o) => {
-        o.castShadow = solid;
-      });
-      // Ghosted trees only smear the view of the basement.
-      greenery.forEach((o) => {
-        o.visible = value > 0.3;
-      });
-    },
-  };
+  return { group };
 }

@@ -158,7 +158,7 @@ function patchSite(shader) {
   vSite = ( modelMatrix * onSite ).xz;`);
   shader.fragmentShader = `varying vec2 vSite;\n${shader.fragmentShader}`;
   replace(shader, 'fragmentShader', 'opaque_fragment', `
-  float away = smoothstep( 2.0, 60.0, length( max( abs( vSite - vec2( 4.0, 72.0 ) ) - vec2( 50.0, 124.0 ), 0.0 ) ) );
+  float away = smoothstep( 2.0, 60.0, length( max( abs( vSite - vec2( -19.0, 44.0 ) ) - vec2( 73.0, 96.0 ), 0.0 ) ) );
   vec3 quiet = mix( outgoingLight, vec3( dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.30 ) * vec3( 0.75, 0.765, 0.78 );
   gl_FragColor = vec4( mix( outgoingLight * 0.94, quiet, away ), opacity > 0.999 ? 0.0 : diffuseColor.a );`);
 }
@@ -166,16 +166,14 @@ function patchSite(shader) {
 export const MAX_FLOORS = 31;
 
 /**
- * All floors share one mesh. The solid pass skips floors that are fading and the ghost pass draws
- * only those, with the opacity of each floor taken from one uniform array.
+ * All floors share one mesh. Floors that X-ray mode hides are skipped, as one uniform array says.
  */
 const patchFloors = (opacities, pass) => (shader) => {
   shader.uniforms.uOpacity = opacities;
   shader.vertexShader = `attribute float floorIndex;\nuniform float uOpacity[ ${MAX_FLOORS} ];\nvarying vec2 vFloor;\n${shader.vertexShader}`;
-  const skip = { solid: 'vFloor.y < 0.999', ghost: 'vFloor.y > 0.999', clear: 'vFloor.y < 0.02' }[pass];
   after(shader, 'vertexShader', 'project_vertex', `
   vFloor = vec2( floorIndex + 1.0, uOpacity[ int( floorIndex + 0.5 ) ] );
-  if ( ${skip} ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );`);
+  if ( vFloor.y < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );`);
   shader.fragmentShader = `varying vec2 vFloor;\n${shader.fragmentShader}`;
   const alpha = pass === 'solid' ? `floor( vFloor.x + 0.5 ) / ${MAX_FLOORS + 1}.0` : 'diffuseColor.a * vFloor.y';
   // The buildings get more contrast and colour than their surroundings.
@@ -417,13 +415,8 @@ export function createMaterials(reflections) {
     build(new THREE.MeshLambertMaterial({ color: LEAF_LIFT, map: leafMap, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), `leaf-${name}`, patchLeaf, ...patches);
 
   const solid = patchFloors(opacities, 'solid');
-  const ghost = patchFloors(opacities, 'ghost');
   const building = {
     solid: { surface: surface('solid', solid), glass: glass('solid', 0x8a9499, 0.42, solid), leaf: leaf('solid', solid) },
-    ghost: {
-      surface: setSeeThrough(surface('ghost', ghost), true),
-      glass: setSeeThrough(glass('ghost', 0x8a9499, 0.42, ghost), true),
-    },
     clear: setSeeThrough(build(new THREE.MeshLambertMaterial({ color: 0xdfe8ec, opacity: 0.3 }), 'clear', patchFloors(opacities, 'clear')), true),
     depth: floorDepth(opacities, 'depth', {}),
     leafDepth: floorDepth(opacities, 'leaf-depth', { map: leafMap, alphaTest: 0.4, side: THREE.DoubleSide }),

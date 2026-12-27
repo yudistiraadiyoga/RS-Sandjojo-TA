@@ -164,12 +164,13 @@ function placements(rows) {
 }
 
 /**
- * With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades.
+ * With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades,
+ * unless the `whole` floor is wanted.
  * The building comes first; `furnish` adds furniture and people, which need the larger shared kit.
  * `signal` stops the work for a floor nobody waits for any more. Its downloads go on and are kept, so
  * coming back to that floor never fetches a file again.
  */
-export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null, signal }) {
+export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null, whole = false, signal }) {
   const id = floorId.toLowerCase();
   const step = async (work) => {
     const done = await work;
@@ -236,13 +237,13 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     if (old.map) disposables.push(old.map);
   });
   group.add(scene);
-  const pits = around ? null : createPits(floorId, data.origin);
+  const pits = around && !whole ? null : createPits(floorId, data.origin);
   if (pits) {
     group.add(pits.group);
     disposables.push(...pits.disposables);
   }
 
-  const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
+  const joint = around && !whole && [around[0] - data.origin[0], data.origin[1] - around[1]];
   const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS;
   let walkers = null;
   let disposed = false;
@@ -284,6 +285,11 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     soft.addColorStop(0, '#fff');
     soft.addColorStop(1, '#000');
     pen.fillStyle = soft;
+    pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
+    mask.needsUpdate = true;
+    uniforms.uFocus.value = 1;
+  } else if (whole) {
+    pen.fillStyle = '#fff';
     pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
     mask.needsUpdate = true;
     uniforms.uFocus.value = 1;

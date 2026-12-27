@@ -216,6 +216,10 @@ function pit(kit, floor, finish, y) {
   });
 }
 
+/** The car lane runs on from the semi-basement of the car park into that of the hospital; no wall stands across it. */
+const LANE = { x: -7.55, z: [-4.58, 2.87] };
+const laneGate = (a, b) => (Math.abs(a[0] - LANE.x) < 0.05 && Math.abs(b[0] - LANE.x) < 0.05 ? LANE.z.map((z) => Math.abs(z - a[1])).sort((p, q) => p - q) : [0, 0]);
+
 function hospitalFloor(id) {
   const kit = new Kit();
   const rand = seeded(300 + IDS.indexOf(id) * 7);
@@ -230,7 +234,7 @@ function hospitalFloor(id) {
         const s = side(a, ring[(i + 1) % ring.length]);
         const [o0, o1] = area(ring) > 0 ? [-0.3, 0] : [0, 0.3];
         // The street side stays open where the ramp comes down.
-        const gate = id === 'SB' && Math.abs(s.nz) > 0.9 && Math.abs(a[1] + 31.4) < 0.3 ? RAMP.map((x) => Math.abs(x - a[0])).sort((p, q) => p - q) : [0, 0];
+        const gate = id === 'SB' && Math.abs(s.nz) > 0.9 && Math.abs(a[1] + 31.4) < 0.3 ? RAMP.map((x) => Math.abs(x - a[0])).sort((p, q) => p - q) : id === 'SB' ? laneGate(a, ring[(i + 1) % ring.length]) : [0, 0];
         [[0, gate[0]], [gate[1], s.length]].filter(([u0, u1]) => u1 > u0).forEach(([u0, u1]) => kit.add(finish, s.box(u0, u1, o0, o1, y, top)));
       });
     });
@@ -329,7 +333,8 @@ function parkingFloor(pid) {
       ring.forEach((a, i) => {
         const s = side(a, ring[(i + 1) % ring.length]);
         const inner = area(ring) > 0 ? -1 : 1;
-        kit.add('mat_semibasement', s.box(0, s.length, Math.min(0, inner * 0.3), Math.max(0, inner * 0.3), y, GROUND));
+        const gate = laneGate(a, ring[(i + 1) % ring.length]);
+        [[0, gate[0]], [gate[1], s.length]].filter(([u0, u1]) => u1 - u0 > 0.01).forEach(([u0, u1]) => kit.add('mat_semibasement', s.box(u0, u1, Math.min(0, inner * 0.3), Math.max(0, inner * 0.3), y, GROUND)));
       });
     });
     cols.forEach((c) => column(kit, 'mat_semibasement', c, y, GROUND));

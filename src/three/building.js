@@ -70,10 +70,9 @@ function unpack(mesh) {
 export function createBuilding(model, { building, opacities }) {
   const group = new THREE.Group();
   group.name = 'Building';
-  const { solid, ghost, clear, depth, leafDepth } = building;
+  const { solid, clear, depth, leafDepth } = building;
   const solids = [];
-  const ghosts = [];
-  const add = (kind, material, depthMaterial, seeThrough) => {
+  const add = (kind, material, depthMaterial) => {
     const source = model.getObjectByName(`Building_${kind}`);
     if (!source) return null;
     source.removeFromParent();
@@ -83,35 +82,20 @@ export function createBuilding(model, { building, opacities }) {
     if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
     group.add(mesh);
     solids.push(mesh);
-    if (seeThrough) {
-      const twin = new THREE.Mesh(mesh.geometry, seeThrough);
-      twin.receiveShadow = true;
-      group.add(twin);
-      ghosts.push(twin);
-    }
     return mesh;
   };
-  add('surface', solid.surface, depth, ghost.surface);
-  add('glass', solid.glass, depth, ghost.glass);
+  add('surface', solid.surface, depth);
+  add('glass', solid.glass, depth);
   add('leaf', solid.leaf, leafDepth);
   const panes = add('clear', clear);
   if (panes) panes.renderOrder = 20;
 
-  const showGhosts = (on) =>
-    ghosts.forEach((mesh) => {
-      mesh.visible = on;
-    });
-  showGhosts(false);
-
   return {
     group,
     solids,
-    ghosts,
-    showGhosts,
-    /** 1 is solid; below that a floor turns see-through and stops casting shadows. */
-    setOpacity(index, value) {
-      opacities[index] = value;
-      showGhosts(opacities.some((o) => o < 1));
+    /** A floor that is not shown casts no shadow either. */
+    setShown(index, shown) {
+      opacities[index] = shown ? 1 : 0;
     },
   };
 }

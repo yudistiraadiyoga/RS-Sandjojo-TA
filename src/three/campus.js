@@ -6,8 +6,6 @@ import { seeded } from './textures.js';
 
 const CURB = 0.13;
 const LAWN = 0.27;
-/** Where the bays of the hall meet, as a part of its length. */
-const BAYS = [0, 0.139, 0.366, 0.611, 0.837, 1];
 
 /** Seats of the plaza: outer and inner edge of the bowl, from the lines of the master plan. */
 const BOWL = {
@@ -38,22 +36,21 @@ function spread(area, perSquareMetre, rand) {
 
 /**
  * @param {object} plan src/config/masterPlan.js
- * @param {{campus: number[], hall: {ring: number[][], height: number}}} masses heights, which the drawing does not give
- * @param {object} field open ground that stays free of scattered trees
+ * @param {{campus: number[]}} masses heights, which the drawing does not give
+ * @param {{ring: number[][]}} field ground that stays free of scattered trees
  */
 export function campusParts(plan, masses, field) {
   const rand = seeded(1207);
   const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [] };
   const trees = [];
   const hedges = [];
-  const solids = [...plan.buildings.map((b) => b.ring), masses.hall.ring];
+  const solids = [...plan.buildings.map((b) => b.ring), field.ring];
 
   plan.lawns.forEach((ring) => {
     out.curb.push(slab(ring, -0.2, LAWN - 0.06));
     const turf = inset(ring, 0.25);
     if (turf) out.grass.push(slab(turf, 0, LAWN));
     spread(inset(ring, 4) ?? ring, 0.0062, rand)
-      .filter((p) => !within(p, boxRing(grow(field.path.box, 6))))
       .filter((p) => !solids.some((s) => within(p, inset(s, -5) ?? s)))
       .forEach((p) => trees.push([...p, LAWN]));
   });
@@ -73,26 +70,6 @@ export function campusParts(plan, masses, field) {
     series(3.8, height - 1, 3.8).forEach((y) => out.model.push(slab(wide, y, y + 0.35, cores)));
   };
   plan.buildings.forEach((b, i) => volume(b, masses.campus[i]));
-  // The hall is drawn in five bays; their folded roof is only a guess.
-  const { ring: [a, b, c, d], height } = masses.hall;
-  volume(masses.hall, height);
-  const along = (p, q, t) => [THREE.MathUtils.lerp(p[0], q[0], t), THREE.MathUtils.lerp(p[1], q[1], t)];
-  BAYS.slice(1).forEach((to, i) => {
-    const from = BAYS[i];
-    [[from, (from + to) / 2], [(from + to) / 2, to]].forEach(([t0, t1], half) => {
-      const edge = [along(a, d, t0), along(b, c, t0), along(b, c, t1), along(a, d, t1)];
-      const roof = slab(edge, height, height + 0.4);
-      const { position } = roof.attributes;
-      const ridge = half ? t0 : t1;
-      const z0 = along(a, d, ridge)[1];
-      const run = Math.abs(along(a, d, t1)[1] - along(a, d, t0)[1]);
-      for (let k = 0; k < position.count; k += 1) {
-        position.setY(k, position.getY(k) + 2.6 * Math.max(0, 1 - Math.abs(position.getZ(k) - z0) / run));
-      }
-      roof.computeVertexNormals();
-      out.model.push(roof);
-    });
-  });
 
   // Seats around the plaza, and the wide steps north of it.
   const mix = (t) => BOWL.outer.map(([x, z], i) => [THREE.MathUtils.lerp(BOWL.inner[i][0], x, t), THREE.MathUtils.lerp(BOWL.inner[i][1], z, t)]);
@@ -103,50 +80,57 @@ export function campusParts(plan, masses, field) {
   return { parts: out, trees, hedges };
 }
 
-/** Mown pitch with thin lines, a path around it and rows of trees outside the path. */
-export function sportsField({ pitch: [x0, z0, x1, z1], path, trees: rows }) {
-  const out = { grass: [], turf: [], marking: [], paving: [], curb: [] };
-  const top = LAWN + 0.03;
-  const { box, width, radius } = path;
-  const outer = roundedRing(box, radius);
-  const inner = roundedRing(grow(box, -width), radius - width);
-  out.paving.push(slab(outer, LAWN - 0.1, top + 0.01, [inner]));
-  out.curb.push(slab(roundedRing(grow(box, 0.14), radius + 0.14), LAWN - 0.1, top + 0.03, [outer]), slab(inner, LAWN - 0.1, top + 0.03, [roundedRing(grow(box, -width - 0.14), radius - width - 0.14)]));
+/** The football pitch of the master plan: mown bands, lines and two goals with their nets. */
+export function sportsField({ ring, bands, goals: [north, south], middle, halfWidth }) {
+  const out = { grass: [], turf: [], marking: [], curb: [] };
+  const [a, b, c, d] = ring;
+  const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  // Everything is laid out from the north-west corner, then turned onto the outline of the plan.
+  const across = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]).normalize();
+  const down = new THREE.Vector3(d[0] - a[0], 0, d[1] - a[1]).normalize();
+  const onSite = new THREE.Matrix4().makeBasis(across, new THREE.Vector3(0, 1, 0), down).setPosition(a[0], 0, a[1]);
+  const put = (name, geometry) => out[name].push(geometry.applyMatrix4(onSite));
 
-  const STRIPES = 13;
-  const deep = (z1 - z0) / STRIPES;
-  for (let i = 0; i < STRIPES; i += 1) out[i % 2 ? 'grass' : 'turf'].push(block([x0 - 2.5, z0 + i * deep, x1 + 2.5, z0 + (i + 1) * deep], LAWN - 0.1, 0.13));
+  const top = LAWN + 0.02;
+  out.curb.push(slab(ring, 0, LAWN - 0.04, [inset(ring, 0.3)]));
+  bands.slice(1).forEach((to, i) => {
+    const edge = 0.3;
+    put(i % 2 ? 'grass' : 'turf', block([edge, i ? bands[i] : edge, wide - edge, i === bands.length - 2 ? to - edge : to], 0, LAWN));
+  });
 
-  const LINE = 0.06; // half the width of a line
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  const line = (b) => out.marking.push(block(b, top, 0.015));
-  const frame = ([a, b, c, d]) => [[a, b, c, b], [a, d, c, d], [a, b, a, d], [c, b, c, d]].forEach((l) => line(grow(l, LINE)));
+  const LINE = 0.09; // half the width of a line, a little over the real 6 cm so that it shows from afar
+  const line = (box) => put('marking', block(box, top - 0.02, 0.035));
+  const frame = ([x0, z0, x1, z1]) => [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]].forEach((l) => line(grow(l, LINE)));
   const circle = (x, z, r, from = 0, to = Math.PI * 2) => {
     const n = Math.max(8, Math.round((to - from) * 14));
     const arc = (q) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(from + ((to - from) * i) / n) * q, z + Math.sin(from + ((to - from) * i) / n) * q]);
-    out.marking.push(slab([...arc(r + LINE), ...arc(r - LINE).reverse()], top, top + 0.015));
+    put('marking', slab([...arc(r + LINE), ...arc(r - LINE).reverse()], top - 0.02, top + 0.015));
   };
-  frame([x0, z0, x1, z1]);
-  line(grow([x0, cz, x1, cz], LINE));
-  circle(cx, cz, 7);
-  circle(cx, cz, 0.12);
-  [[z0, 1], [z1, -1]].forEach(([z, s]) => {
-    [[13, 11], [6, 4]].forEach(([half, reach]) => frame([cx - half, Math.min(z, z + s * reach), cx + half, Math.max(z, z + s * reach)]));
-    const dip = Math.acos(3 / 7);
-    circle(cx, z + s * 8, 7, s * (Math.PI / 2) - dip, s * (Math.PI / 2) + dip);
-    // Goal frame.
-    [-2.5, 2.5].forEach((x) => out.marking.push(block([cx + x - 0.05, z - 0.05, cx + x + 0.05, z + 0.05], top, 2)));
-    out.marking.push(block([cx - 2.55, z - 0.05, cx + 2.55, z + 0.05], top + 2, 0.1));
-  });
+  const half = (north + south) / 2;
+  frame([middle - halfWidth, north, middle + halfWidth, south]);
+  line(grow([middle - halfWidth, half, middle + halfWidth, half], LINE));
+  circle(middle, half, 9.15);
+  circle(middle, half, 0.2);
 
-  const [left, right] = rows.inner;
-  const [near, far] = rows.ends;
-  const trees = [
-    ...series(near + 4, far - 3, rows.step).flatMap((z) => [[left, z], [right, z]]),
-    ...series(left + 3, right - 3, rows.step).map((x) => [x, far]),
-  ];
-  return { parts: out, trees: trees.map(([x, z]) => [x, z, LAWN]) };
+  const [GOAL, HIGH, DEEP] = [3.66, 2.44, 1.8];
+  [[north, 1], [south, -1]].forEach(([z, s]) => {
+    [[20.16, 16.5], [9.16, 5.5]].forEach(([w, reach]) => frame([middle - w, Math.min(z, z + s * reach), middle + w, Math.max(z, z + s * reach)]));
+    const dip = Math.acos(5.5 / 9.15);
+    circle(middle, z + s * 11, 9.15, s * (Math.PI / 2) - dip, s * (Math.PI / 2) + dip);
+    circle(middle, z + s * 11, 0.2);
+    const back = z - s * DEEP;
+    const bar = (x0, z0, x1, z1, y, height, r) => put('marking', block(grow([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)], r), y, height));
+    [-GOAL, GOAL].forEach((x) => {
+      bar(middle + x, z, middle + x, z, top, HIGH, 0.07);
+      bar(middle + x, back, middle + x, back, top, HIGH * 0.8, 0.03);
+      [0.5, 1, 1.5, 1.95].forEach((y) => bar(middle + x, z, middle + x, back, top + y, 0.02, 0.01));
+    });
+    bar(middle - GOAL, z, middle + GOAL, z, top + HIGH, 0.14, 0.07);
+    // The net, in meshes wide enough to read as one.
+    [0.03, 0.5, 1, 1.5, 1.95].forEach((y) => bar(middle - GOAL, back, middle + GOAL, back, top + y, 0.02, 0.01));
+    series(-GOAL, GOAL + 0.01, GOAL / 6).forEach((x) => bar(middle + x, back, middle + x, back, top, HIGH * 0.8, 0.01));
+  });
+  return { parts: out };
 }
 
 /** Lot of Gedung FK: ring drive, ramps to the parking floor and to the drop-off, planters and pond. */

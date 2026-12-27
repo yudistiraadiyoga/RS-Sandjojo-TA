@@ -42,7 +42,7 @@ export function terrainGeometry() {
 export function neighbours({ house }, seed) {
   const rand = seeded(seed);
   const open = (x, z) =>
-    (x > -250 && x < 104 && z > -96 && z < 330) || // campus, its streets and the green behind the field
+    (x > -250 && x < 104 && z > -96 && z < 330) || // campus, its streets and the green at its southern end
     (x > -300 && x < 260 && z > -300 && z < 0) || // open ground in front of the camera presets
     Math.abs(z + 70) < 30 || Math.abs(x - 78) < 26;
   const blocks = [];

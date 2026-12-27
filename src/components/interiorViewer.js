@@ -275,6 +275,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       z.mesh.visible = z.mesh.material.opacity > 0.004;
     });
     beyond.forEach((part) => {
+      if (!prefersReducedMotion()) part.model.update(clock);
       const open = part.model.uniforms.uOpen;
       const goal = !section || part.touches(section) ? 1 : 0;
       open.value += (goal - open.value) * (1 - Math.exp(-dt / 0.18));
@@ -465,11 +466,11 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     beyond = [];
   }
 
-  /** Goes on through the bridges: the near end of the neighbouring building, at its true place and level. */
+  /** Goes on where the buildings meet: the near end of the neighbour or, on a shared storey, all of it, at its true place and level. */
   async function joinBeyond(target, mine) {
     const { loadFloorModel } = await import('../three/interior/floorModel.js');
-    for (const { id, at, rise } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
-      const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at });
+    for (const { id, at, rise, whole } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
+      const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at, whole });
       const [x0, z0] = model?.data.origin ?? [];
       if (mine !== ticket || !model) {
         part.dispose();

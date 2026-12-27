@@ -294,7 +294,7 @@ export const PARKING_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_psb_gwt.jpg',
         description:
-          'Ground water tank terbagi menjadi dua tangki 86 m³ dan dua tangki 120 m³. Penampungan air hujan berada di sebelahnya, dengan ruang pompa dan filter.',
+          'Ground water tank berada di bawah pelat Semi-Basement, dari -3,20 m sampai dasar -8,00 m. Isinya dua tangki 86 m³, dua tangki 120 m³, dan penampungan air hujan. Ruang pompa dan filter berada di lantai ini.',
         circulation: 'Teknisi masuk dari area parkir staf ke pump room.',
         academicRole: 'Kapasitas ground water tank berjumlah 412 m³ dan dapat dipakai saat membahas cadangan air rumah sakit.',
         specs: [
