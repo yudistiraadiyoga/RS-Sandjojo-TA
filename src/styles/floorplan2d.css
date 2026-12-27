@@ -298,6 +298,46 @@
   pointer-events: none;
   transition: opacity 0.24s ease, background 0.24s ease;
 }
+.plan-level {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* The tip of the mark below stands on the point. */
+  margin-top: -6px;
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--plate) 88%, transparent);
+  color: var(--plate-ink);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+/* The same mark inside the plan of one installation. */
+.sec-level { pointer-events: none; }
+.sec-level path { fill: var(--mark); }
+.sec-level text {
+  fill: var(--plate-ink);
+  stroke: var(--plate);
+  stroke-width: 4px;
+  paint-order: stroke;
+  font: 600 14px/1 var(--f-mono);
+}
+/* The mark of a level on a CAD plan: a small triangle that points down. */
+.plan-level::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: solid transparent;
+  border-width: 6px 4px 0;
+  border-top-color: var(--mark);
+  transform: translateX(-50%);
+}
+.has-hover .plan-level { opacity: 0.2; }
 .has-hover .sec-num { opacity: 0.25; }
 .has-hover .sec-num.active { opacity: 1; background: var(--mark); }
 
@@ -497,4 +537,8 @@
   .cad-toolbar { flex-wrap: wrap; gap: 6px; }
   .cad-btn { white-space: nowrap; }
   .cap-text .cap-meta { display: none; }
+}
+
+@media (max-width: 600px) {
+  .plan-level { padding: 1px 2px; font-size: 9px; }
 }

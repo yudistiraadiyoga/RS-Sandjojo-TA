@@ -4,6 +4,7 @@
  */
 
 import { buildings, drawing } from '../config/projectConfig.js';
+import { PLAN_LEVELS } from '../data/planLevels.js';
 import { SECTION_SHAPES } from '../data/sectionShapes.js';
 import { painted, prefersReducedMotion } from '../utils/dom.js';
 
@@ -82,6 +83,9 @@ const SHELL = `
   </div>
 `;
 
+/** Levels from the section drawings, by the name of the sheet: hospital and parking share one. */
+const levelsOf = (floor) => PLAN_LEVELS[floor.planImage.match(/denah_(\w+)\.webp/)?.[1]] ?? [];
+
 const layerMarkup = (floor, shapes) => `
   <div class="cad-sheet">
     <img src="${floor.planImage}" alt="Denah 2D ${floor.title}" class="cad-img" width="${SHEET.w}" height="${SHEET.h}" draggable="false" />
@@ -104,6 +108,7 @@ const layerMarkup = (floor, shapes) => `
       <path class="cad-corners" d="" />
     </svg>
   </div>
+  ${levelsOf(floor).map(([text, , , cut]) => `<span class="plan-level" data-cut="${cut}">${text}</span>`).join('')}
   ${shapes.map(({ inst }) => `<span class="sec-num" data-inst="${inst.id}">${inst.num}</span>`).join('')}
 `;
 
@@ -143,11 +148,15 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
   let before = null; // the view to return to from an Instalasi
 
   function place() {
-    const { now, sheetEl, width, nums } = layer;
+    const { now, sheetEl, width, nums, levels } = layer;
     sheetEl.style.transform = `translate(${now.x}px, ${now.y}px) scale(${(SHEET.w * now.k) / width})`;
     // Numbers keep their size, so they travel on their own instead of with the sheet.
     nums.forEach(({ el, x, y }) => {
       el.style.transform = `translate(${now.x + x * now.k}px, ${now.y + y * now.k}px) translate(-50%, -50%)`;
+    });
+    // The tip of the level mark stands on its point.
+    levels.forEach(({ el, x, y }) => {
+      el.style.transform = `translate(${now.x + x * now.k}px, ${now.y + y * now.k}px) translate(-50%, -100%)`;
     });
   }
 
@@ -449,12 +458,14 @@ export function createPlanViewer(container, { onHoverInst, onSelectInst }) {
     el.className = 'cad-layer';
     el.innerHTML = layerMarkup(floor, shapes);
     const numEls = [...el.querySelectorAll('.sec-num')];
+    const levelEls = [...el.querySelectorAll('.plan-level')];
     return {
       el, floor, shapes,
       sheetEl: el.querySelector('.cad-sheet'),
       veilEl: el.querySelector('.cad-veil'),
       cornersEl: el.querySelector('.cad-corners'),
       nums: shapes.map(({ inst }, i) => ({ el: numEls[i], x: (inst.hx / 100) * SHEET.w, y: (inst.hy / 100) * SHEET.h })),
+      levels: levelsOf(floor).map(([, x, y], i) => ({ el: levelEls[i], x, y })),
       frame: floor.frame ?? frameOf(shapes),
       pxPerMetre: buildings.find((b) => b.id === floor.building).pxPerMetre,
       fit: 1, width: SHEET.w, touched: false, failed: false, large: false,
@@ -552,6 +563,10 @@ export function renderSectionFloorPlan(container, floor, inst, { blueprint = blu
       <image class="cad-img" href="${floor.planImage}" width="${SHEET.w}" height="${SHEET.h}" />
       <path class="cad-veil" d="${SHEET_PATH}${path}" fill-rule="evenodd" />
       <path class="section-zone active" d="${path}" fill-rule="evenodd" />
+      ${levelsOf(floor).filter(([, x, y]) => x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad).map(([text, x, y]) => `
+      <g class="sec-level" transform="translate(${x} ${y}) scale(${(Math.max(b.w, b.h) + pad * 2) / 900})">
+        <path d="M0 0l-5 -7h10z" /><text y="-10" text-anchor="middle">${text}</text>
+      </g>`).join('')}
     </svg>
   `;
   const large = new Image();

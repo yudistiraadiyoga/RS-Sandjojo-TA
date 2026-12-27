@@ -129,13 +129,14 @@
 
 .sec-preview {
   --plate: #fcfbf7;
+  --plate-ink: #132830;
   --mark: #8a5f1c;
   display: block;
   width: 100%;
   height: 100%;
   background: var(--plate);
 }
-.sec-preview.blueprint-mode { --plate: #0c1c30; --mark: var(--gold); }
+.sec-preview.blueprint-mode { --plate: #0c1c30; --plate-ink: #f2f0e6; --mark: var(--gold); }
 .sec-preview .cad-veil { opacity: 0.66; }
 .sec-preview .section-zone { pointer-events: none; }
 .sec-preview .section-zone.active { fill-opacity: 0.07; }
