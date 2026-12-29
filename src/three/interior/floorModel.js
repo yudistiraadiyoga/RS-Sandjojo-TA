@@ -106,9 +106,10 @@ float outside(vec2 p) { return smoothstep(.62, .38, texture2D(uMask, (p - uMaskB
 
 /**
  * Lets a room stand out: outside the mask walls are cut low, furniture shrinks, and all fades to the backdrop.
- * All materials of a floor share the uniforms, so one value moves the whole floor.
+ * All materials of a floor share the uniforms, so one value moves the whole floor. A `whole` part, such as a
+ * ramp, is not cut at the height of the walls.
  */
-function focusable(material, uniforms, { instanced = false } = {}) {
+function focusable(material, uniforms, { instanced = false, whole = false } = {}) {
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
@@ -129,11 +130,11 @@ function focusable(material, uniforms, { instanced = false } = {}) {
       .replace(
         '#include <clipping_planes_fragment>',
         instanced ? '' : `vOut = outside(vSpot.xz);
-          if (vSpot.y > mix(WALL_TOP, WALL_LOW, vOut)) discard;`
+          if (vSpot.y > mix(${whole ? '99.' : 'WALL_TOP'}, WALL_LOW, vOut)) discard;`
       )
       .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uBackdrop, vOut * .72);');
   };
-  material.customProgramCacheKey = () => `focus-${instanced}-${before.toString().length}`;
+  material.customProgramCacheKey = () => `focus-${instanced}-${whole}-${before.toString().length}`;
   return material;
 }
 
@@ -219,8 +220,9 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     if (name === 'Glass') {
       o.material = new THREE.MeshBasicMaterial({ color: 0x9fc4c4, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
       o.renderOrder = 2;
-    } else if (name === 'Caps') {
-      o.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    } else if (name === 'Caps' || name === 'Fittings') {
+      // Doors, frames and handles of an architect's model carry their light in their colours.
+      o.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: name === 'Fittings' ? THREE.DoubleSide : THREE.FrontSide });
     } else {
       const isWall = name === 'Walls';
       if (old.map) old.map.anisotropy = anisotropy;
@@ -230,8 +232,8 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
       if (TONES[name]) toned(o.material, TONES[name]);
     }
     // Furniture first, then walls, then floors: what they hide is then never shaded.
-    if (name === 'Walls' || name === 'Caps') o.renderOrder = -1;
-    focusable(o.material, uniforms);
+    if (name === 'Walls' || name === 'Caps' || name === 'Fittings') o.renderOrder = -1;
+    focusable(o.material, uniforms, { whole: name.startsWith('Floor_ramp') || name === 'Fittings' });
     o.matrixAutoUpdate = false;
     disposables.push(o.geometry, o.material);
     if (old.map) disposables.push(old.map);
