@@ -7,6 +7,7 @@
 const STEP = 0.4;
 const RATE = 10; // entries per second
 const FADE = 22;
+const GENTLE = 0.45; // a turn up to this many radians is taken at full speed
 
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -30,14 +31,19 @@ function trace(points, radius, loop) {
     return [at(prev, before), p, at(next, behind)];
   };
   const corners = points.map((_, i) => corner(i));
+  const sharp = ([a, p, b]) => {
+    const turn = Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]);
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > GENTLE;
+  };
   for (let i = 0; i < n; i += 1) {
     const [a, p, b] = corners[i];
     const length = dist(a, p) + dist(p, b);
     if (length > 0.01) {
+      const slow = loop || sharp(corners[i]);
       const count = Math.max(2, Math.round((length * 0.85) / STEP));
       for (let k = 0; k < count; k += 1) {
         const t = k / count;
-        dense.push([0, 1].map((c) => lerp(lerp(a[c], p[c], t), lerp(p[c], b[c], t), t)).concat(true));
+        dense.push([0, 1].map((c) => lerp(lerp(a[c], p[c], t), lerp(p[c], b[c], t), t)).concat(slow));
       }
     }
     if (loop || i < n - 1) line(b, corners[(i + 1) % n][0], false);

@@ -65,6 +65,15 @@ export function within([x, z], ring) {
   return inside;
 }
 
+/** Metres from a point to the nearest side of a ring. */
+export const distanceTo = ([x, z], ring) =>
+  Math.min(...ring.map(([ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    const [ux, uz] = [bx - ax, bz - az];
+    const t = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1)));
+    return Math.hypot(x - ax - ux * t, z - az - uz * t);
+  }));
+
 /**
  * Joins the doubled corners of every pair of triangles, which spares the GPU a third of the vertices.
  * Boxes and leaf cards come as such pairs; anything else passes through unchanged.

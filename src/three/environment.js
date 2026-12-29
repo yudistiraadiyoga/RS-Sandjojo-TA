@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masterPlan } from '../config/masterPlan.js';
 import { campusParts, facultyLot, sportsField } from './campus.js';
 import { finish } from './materials.js';
-import { block, boxRing, grow, series, slab, weld } from './shapes.js';
+import { block, grow, series, weld } from './shapes.js';
 import { groundMap, seeded, signTexture } from './textures.js';
 import { neighbours, terrainGeometry } from './terrain.js';
 import { broadTrees, farTrees, palms, scatter, shrubs, vary } from './vegetation.js';
@@ -13,44 +13,8 @@ import { PAINT, carGeometries } from './vehicles.js';
 
 const CURB = 0.13;
 
-function streetMarkings(asphalt) {
-  const parts = [];
-  const line = (box) => parts.push(block(box, 0.045, 0.012));
-  asphalt.forEach(({ box: [x0, z0, x1, z1], axis, lanes }) => {
-    const alongX = axis === 'x';
-    if ((alongX ? x1 - x0 : z1 - z0) < 60) return;
-    const from = alongX ? Math.max(x0, -320) : z0;
-    const to = Math.min(alongX ? x1 : z1, 320);
-    const put = (a, b, at, w) => line(alongX ? [a, at - w, b, at + w] : [at - w, a, at + w, b]);
-    const [near, far] = alongX ? [z0, z1] : [x0, x1];
-    put(from, to, near + 0.45, 0.05);
-    put(from, to, far - 0.45, 0.05);
-    lanes.forEach((at) => series(from, to - 4, 8).forEach((s) => put(s, s + 4, at, 0.055)));
-  });
-  // Zebra crossings at the lobby and between the hospital and FK on Jl. Perkebunan.
-  series(41, 45.6, 0.95).forEach((x) => line([x - 0.25, -52.5, x + 0.25, -47.2]));
-  series(37.6, 41.4, 0.95).forEach((z) => {
-    line([71.1, z - 0.25, 76.3, z + 0.25]);
-    line([80.3, z - 0.25, 85.3, z + 0.25]);
-  });
-  return parts;
-}
-
-/** Parking bays and direction arrows inside the site. */
-function siteMarkings() {
-  const parts = [];
-  const line = (box) => parts.push(block(box, 0.172, 0.012));
-  series(-53, -21, 2.6).forEach((x) => line([x - 0.035, -33.6, x + 0.035, -29.2]));
-  series(-18, 12, 3.4).forEach((z) => line([62.4, z - 0.035, 64.8, z + 0.035]));
-  series(4, 44, 13).forEach((x) => {
-    line([x, -37.05, x + 2.4, -36.9]);
-    [-1, 1].forEach((s) => {
-      const head = new THREE.BoxGeometry(1.1, 0.012, 0.16).toNonIndexed().rotateY(s * 0.6);
-      parts.push(head.translate(x + 0.42, 0.178, -36.98 + s * 0.3));
-    });
-  });
-  return parts;
-}
+/** Crossing from the hospital over Jl. Perkebunan, where the master plan draws it. */
+const crossing = () => [...series(71.6, 76.4, 0.95), ...series(80.7, 85.2, 0.95)].map((x) => block([x - 0.25, 27.3, x + 0.25, 30.3], 0.045, 0.012));
 
 function plantingPlaces(clumps) {
   const lift = ([x, z]) => [x, z, 0.3];
@@ -58,22 +22,13 @@ function plantingPlaces(clumps) {
   return {
     street: [
       ...clumps,
-      ...row(-24, 58, 11.5, (x) => [x, -59]),
-      ...row(-300, -50, 15, (x) => [x, -59.4]),
+      ...masterPlan.streets.trees,
+      ...row(-12, 330, 12, (x) => [x, -60.2]),
     ].map(lift),
     court: [[-4, 17], [-1.5, 24], [-4.2, 32], [8, 6], [11.6, 12], [8.2, 18], [10, 29], [11.8, 33.5]].map(lift),
-    palms: row(-20, 320, 14, (z) => [78.3, z]).filter(([, z]) => z < 80 || z > 94).map(lift),
+    palms: row(-26, 24, 10, (z) => [78.5, z]).map(lift),
     hedge: [
-      ...row(-6.6, 21.6, 1.7, (x) => [x, -41.6]),
-      ...row(37.2, 66, 1.7, (x) => [x, -41.6]),
-      ...row(-44.6, -19, 1.7, (x) => [x, -41.6]),
-      ...row(-38, -20.4, 1.8, (z) => [66.4, z]),
-      ...row(-11.4, 0.8, 1.8, (z) => [66.4, z]),
-      ...row(16.2, 28.6, 1.8, (z) => [66.4, z]),
-      ...row(9.6, 44, 1.6, (x) => [x, -34.75]),
-      ...row(-17.4, -2.9, 1.6, (z) => [59.3, z]),
-      [59.4, -34], [58.8, -33], [59.8, -32.6],
-      ...row(-27, 62, 3.1, (x) => [x, -55.4]),
+      ...row(-8, 118, 3.1, (x) => [x, -55.6]),
       ...row(14.4, 35, 2.1, (z) => [1.4, z]),
       ...row(3.8, 21, 2.1, (z) => [13.8, z]),
       ...row(26.4, 35, 2.1, (z) => [13.8, z]),
@@ -86,9 +41,8 @@ function lampPlaces() {
   const across = Math.PI / 2;
   return {
     posts: [
-      ...row(-27, 62, 22, (x) => ({ x, z: -53.8, turn: across })),
-      ...row(-300, -50, 34, (x) => ({ x, z: -53.8, turn: across })),
-      ...row(-26, 320, 29, (z) => ({ x: 69.4, z, turn: 0 })),
+      ...row(-12, 340, 22, (x) => ({ x, z: -54.6, turn: -across })),
+      ...masterPlan.streets.lamps.map(([x, z, turn]) => ({ x, z, turn, h: 1 })),
       // Campus paths: along the Boulevard, the north and south path and the University Access Road.
       ...[[-3, 89.6], [16, 95.2], [37, 95.6], [56, 97.4]].map(([x, z]) => ({ x, z, h: 1, turn: across })),
       ...row(-138, -24, 19, (x) => ({ x, z: 16.6, turn: across })),
@@ -97,7 +51,7 @@ function lampPlaces() {
       ...row(-24, 30, 27, (x) => ({ x: x * 0.2 - 130, z: x + 92, turn: 0 })),
     ],
     bollards: [
-      ...row(2, 46, 5.5, (x) => ({ x, z: -40.5, y: 0.13 })),
+      ...row(2, 46, 5.5, (x) => ({ x, z: -40.7, y: 0.13 })).filter(({ x }) => x < 23 || x > 35),
       ...row(-28, 2, 6, (z) => ({ x: 65.3, z, y: 0.13 })),
       ...row(16, 29, 6, (z) => ({ x: 65.3, z, y: 0.13 })),
       ...row(4, 35, 4.4, (z) => ({ x: 3.8, z, y: 0.13 })),
@@ -181,31 +135,21 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
     weld(mergeGeometries(pairs.flatMap(([name, parts]) => parts.map((g, i) => finish(g, name, i + 1)))));
 
   // Ground, streets and paving
-  const { asphalt } = layout.roads;
-  const campus = campusParts(masterPlan, layout.masses, layout.field);
+  const ramp = layout.basementRamp;
+  const campus = campusParts(masterPlan, layout.masses, layout.field, [layout.facultyParcel, ramp.box]);
   const field = sportsField(layout.field);
   const lot = facultyLot(masterPlan);
   const drawn = (name) => [campus, lot, field].flatMap(({ parts }) => parts[name] ?? []);
-  const walks = [
-    [-330, -46.6, 70.4, -44.4], [68.6, -44.4, 70.4, 330], [86, -65, 88.4, 330],
-    [-330, -77.4, 330, -75],
-  ];
-  const { hospital, ...others } = layout.parcels;
-  const ramp = layout.basementRamp;
   const [rx0, rz0, rx1, rz1] = ramp.box;
   const incline = new THREE.Shape([[-rz0, ramp.from], [-rz1, ramp.to], [-rz1, ramp.to - 0.3], [-rz0, ramp.from - 0.3]].map(([a, b]) => new THREE.Vector2(a, b)));
   const flatGround = finished([
     ['asphalt', [
-      ...asphalt.map((r) => block(r.box, -0.36, 0.4)), ...drawn('asphalt'),
+      ...drawn('asphalt'),
       new THREE.ExtrudeGeometry(incline, { depth: rx1 - rx0, bevelEnabled: false }).rotateY(Math.PI / 2).translate(rx0, 0, 0),
     ]],
-    ['marking', [...streetMarkings(asphalt), ...siteMarkings(), ...drawn('marking')]],
-    ['paving', [
-      ...[...Object.values(others), ...walks].map((b) => block(b, -0.3, 0.3 + CURB)),
-      slab(boxRing(hospital), -0.3, CURB, [boxRing(ramp.box)]),
-      ...drawn('paving'),
-    ]],
-    ['lane', [...layout.lanes.map((l) => (l.ring ? slab(l.ring, -0.2, CURB + 0.03) : block(l.box, -0.2, 0.2 + CURB + 0.035, l.radius))), ...drawn('lane')]],
+    ['marking', [...crossing(), ...drawn('marking')]],
+    ['paving', drawn('paving')],
+    ['lane', drawn('lane')],
     ['curb', [
       ...layout.greens.map((g) => block(g.box, -0.2, 0.48, g.radius)),
       ...drawn('curb'),

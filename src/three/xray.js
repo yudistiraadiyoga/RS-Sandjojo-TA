@@ -9,7 +9,7 @@ import { setSeeThrough } from './materials.js';
 const STOREY = { color: 0x5f7480, opacity: 0.42 };
 const GROUND = { color: 0x8b9aa2, opacity: 0.5 };
 // Streets run on for hundreds of metres; the drawing stops where the campus does.
-const FRAME = [-236, -80, 92, 232];
+const FRAME = [-262, -80, 104, 250];
 const LEVEL = 0.05;
 
 const lines = (positions, { color, opacity }) => {
@@ -20,7 +20,7 @@ const lines = (positions, { color, opacity }) => {
 
 /**
  * @param {THREE.Mesh[]} storeys the plain volumes of the storeys above ground
- * @param {{ roads: object, parcels: object, field: object }} layout
+ * @param {{ parcels: object, field: object }} layout
  */
 export function createXray(storeys, layout) {
   const upper = [];
@@ -34,15 +34,25 @@ export function createXray(storeys, layout) {
 
   const ground = [];
   const [west, north, east, south] = FRAME;
-  const { clamp } = THREE.MathUtils;
-  const side = ([ax, az], [bx, bz]) => ground.push(ax, LEVEL, az, bx, LEVEL, bz);
+  /** Adds the part of a side that lies inside the frame. */
+  const side = ([ax, az], [bx, bz]) => {
+    let [from, to] = [0, 1];
+    const cut = (start, step, low, high) => {
+      if (!step) {
+        if (start < low || start > high) to = -1;
+        return;
+      }
+      const [s, t] = [(low - start) / step, (high - start) / step];
+      from = Math.max(from, Math.min(s, t));
+      to = Math.min(to, Math.max(s, t));
+    };
+    cut(ax, bx - ax, west, east);
+    cut(az, bz - az, north, south);
+    if (from < to) ground.push(ax + (bx - ax) * from, LEVEL, az + (bz - az) * from, ax + (bx - ax) * to, LEVEL, az + (bz - az) * to);
+  };
   const ring = (points) => points.forEach((p, i) => side(p, points[(i + 1) % points.length]));
-  layout.roads.asphalt.forEach(({ box: [x0, z0, x1, z1], axis }) => {
-    const [a, b, c, d] = [clamp(x0, west, east), clamp(z0, north, south), clamp(x1, west, east), clamp(z1, north, south)];
-    // Only the kerbs along the street, so that crossings stay open.
-    if (axis === 'x') [b, d].forEach((z) => side([a, z], [c, z]));
-    else [a, c].forEach((x) => side([x, b], [x, d]));
-  });
+  const { outline, islands, kerb, medians } = masterPlan.streets;
+  [outline, ...islands, kerb, ...medians].forEach(ring);
   Object.values(layout.parcels).forEach(([x0, z0, x1, z1]) => ring([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]));
   [...masterPlan.buildings.map((b) => b.ring), layout.field.ring].forEach(ring);
 

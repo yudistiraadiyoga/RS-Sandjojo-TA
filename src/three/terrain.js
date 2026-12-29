@@ -1,7 +1,9 @@
 /** Rolling land beyond the flat site, with plain white blocks and tree cover around it. */
 
 import * as THREE from 'three';
+import { masterPlan } from '../config/masterPlan.js';
 import { finish } from './materials.js';
+import { distanceTo, within } from './shapes.js';
 import { seeded } from './textures.js';
 
 const CENTRE_Z = 60;
@@ -41,10 +43,13 @@ export function terrainGeometry() {
  */
 export function neighbours({ house }, seed) {
   const rand = seeded(seed);
+  // Free of the campus and of every street by `d` metres.
+  const { outline } = masterPlan.streets;
+  const onStreet = (x, z, d) => within([x, z], outline) || distanceTo([x, z], outline) < d;
   const open = (x, z) =>
-    (x > -250 && x < 104 && z > -96 && z < 330) || // campus, its streets and the green at its southern end
+    (x > -250 && x < 104 && z > -96 && z < 330) || // campus and the green at its southern end
     (x > -300 && x < 260 && z > -300 && z < 0) || // open ground in front of the camera presets
-    Math.abs(z + 70) < 30 || Math.abs(x - 78) < 26;
+    onStreet(x, z, 26);
   const blocks = [];
   for (let i = -15; i <= 15; i += 1) {
     for (let j = -12; j <= 15; j += 1) {
@@ -68,7 +73,7 @@ export function neighbours({ house }, seed) {
   });
 
   const trees = [];
-  const taken = (x, z) => (x > -240 && x < 92 && z > -82 && z < 238) || Math.abs(z + 70) < 14 || (x > 62 && x < 94)
+  const taken = (x, z) => onStreet(x, z, 7)
     || (x > -240 && x < 200 && z > -230 && z < 0)
     || blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + 4 && Math.abs(z - b.z) < b.d / 2 + 4);
   while (trees.length < 620) {

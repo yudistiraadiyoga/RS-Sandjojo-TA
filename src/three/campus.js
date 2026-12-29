@@ -38,10 +38,11 @@ function spread(area, perSquareMetre, rand) {
  * @param {object} plan src/config/masterPlan.js
  * @param {{campus: number[]}} masses heights, which the drawing does not give
  * @param {{ring: number[][]}} field ground that stays free of scattered trees
+ * @param {number[][]} openings boxes where the ground is drawn by something else
  */
-export function campusParts(plan, masses, field) {
+export function campusParts(plan, masses, field, openings) {
   const rand = seeded(1207);
-  const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [] };
+  const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [], marking: [] };
   const trees = [];
   const hedges = [];
   const solids = [...plan.buildings.map((b) => b.ring), field.ring];
@@ -60,6 +61,32 @@ export function campusParts(plan, masses, field) {
       spread(soil, 0.45, rand).forEach((p) => hedges.push([...p, CURB + 0.4]));
       if (Math.abs(ringArea(soil)) > 7) spread(soil, 0.03, rand).forEach((p) => trees.push([...p, CURB + 0.4]));
     });
+  });
+
+  // Streets with their kerbs and medians. The campus is one plate, open where the ramps go down.
+  const { streets, forecourt } = plan;
+  const lift = CURB + 0.03;
+  out.asphalt.push(slab(streets.outline, -0.36, 0.04, [...streets.islands, streets.kerb]));
+  out.paving.push(slab(streets.kerb, -0.3, CURB, openings.map(boxRing)), ...streets.footpaths.map(({ ring, holes }) => slab(ring, -0.3, CURB, holes)));
+  streets.medians.forEach((ring) => {
+    out.curb.push(slab(ring, -0.2, LAWN - 0.06));
+    out.grass.push(slab(inset(ring, 0.25), 0, LAWN));
+  });
+  const paint = (ring, y, holes) => out.marking.push(slab(ring, y, y + 0.012, holes));
+  streets.edges.forEach(({ ring, holes }) => paint(ring, 0.045, holes));
+  streets.dashes.forEach(([x0, z0, x1, z1]) => {
+    const k = 0.06 / Math.hypot(x1 - x0, z1 - z0);
+    const [a, b] = [(z1 - z0) * k, (x0 - x1) * k];
+    paint([[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]], 0.045);
+  });
+
+  // Lanes in front of the hospital and the parking building.
+  out.lane.push(slab(forecourt.lane, -0.2, lift));
+  out.curb.push(...forecourt.islands.map((ring) => slab(ring, 0, lift + 0.12)));
+  forecourt.arrows.forEach((ring) => paint(ring, lift));
+  forecourt.plots.forEach((plot) => {
+    planter(plot, CURB, 0.2, out);
+    plot.soil.forEach((soil) => spread(soil, 0.5, rand).forEach((p) => hedges.push([...p, CURB + 0.2])));
   });
 
   // Campus blocks as plain volumes with floor lines.
@@ -90,8 +117,8 @@ function trackRing({ center: [x, z], radius, straight }, out = 0, steps = 48) {
   return [...bend(0, 1), ...bend(Math.PI, -1)];
 }
 
-/** The field of the master plan with its mown bands, the 200 m track on it and the 60 m straight inside. */
-export function sportsField({ ring, bands, track, sprint }) {
+/** The field of the master plan with its mown bands, and on it a football pitch inside a 200 m track. */
+export function sportsField({ ring, bands, track, pitch }) {
   const out = { grass: [], turf: [], track: [], marking: [], curb: [] };
   const [a, b, , d] = ring;
   const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -129,13 +156,37 @@ export function sportsField({ ring, bands, track, sprint }) {
     mark(slab([at(r0, -LINE), at(r1, -LINE), at(r1, LINE), at(r0, LINE)], ground, ground + 0.015));
   }
 
-  // The 60 m straight, run northwards as well.
-  const side = (sprint.lanes * sprint.lane) / 2;
-  const whole = sprint.start + sprint.length + sprint.stop;
-  const [north, south] = [z - whole / 2, z + whole / 2];
-  put('track', block([x - side, north, x + side, south], 0, ground));
-  for (let n = 0; n <= sprint.lanes; n += 1) line(grow([x - side + n * sprint.lane, north, x - side + n * sprint.lane, south], LINE));
-  [south - sprint.start, north + sprint.stop].forEach((at) => line(grow([x - side, at, x + side, at], LINE * 2)));
+  // The pitch, its goals to the north and south.
+  const [side, end] = [pitch.width / 2, pitch.length / 2];
+  const frame = ([x0, z0, x1, z1]) => [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]].forEach((l) => line(grow(l, LINE)));
+  const circle = (cz, r, from = 0, to = Math.PI * 2) => {
+    const n = Math.max(8, Math.round((to - from) * 10));
+    const arc = (q) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(from + ((to - from) * i) / n) * q, cz + Math.sin(from + ((to - from) * i) / n) * q]);
+    mark(slab([...arc(r + LINE), ...arc(Math.max(0.01, r - LINE)).reverse()], ground, ground + 0.015));
+  };
+  frame([x - side, z - end, x + side, z + end]);
+  line(grow([x - side, z, x + side, z], LINE));
+  circle(z, pitch.circle);
+  circle(z, 0.15);
+  const [goal, high] = [pitch.goal[0] / 2, pitch.goal[1]];
+  const DEEP = 1;
+  [1, -1].forEach((s) => {
+    const at = z - s * end;
+    const box = (x0, z0, x1, z1) => [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)];
+    [pitch.area, pitch.goalArea].forEach(([w, reach]) => frame(box(x - w / 2, at, x + w / 2, at + s * reach)));
+    circle(at + s * pitch.spot, 0.15);
+    const back = at - s * DEEP;
+    const bar = (b, y, height, r) => mark(block(grow(b, r), ground + y, height));
+    [x - goal, x + goal].forEach((post) => {
+      bar([post, at, post, at], 0, high, 0.06);
+      bar([post, back, post, back], 0, high * 0.8, 0.03);
+      [0.5, 1, high * 0.8].forEach((y) => bar(box(post, at, post, back), y, 0.02, 0.01));
+    });
+    bar([x - goal, at, x + goal, at], high, 0.12, 0.06);
+    // The net, in meshes wide enough to read as one.
+    [0.03, 0.5, 1, high * 0.8].forEach((y) => bar([x - goal, back, x + goal, back], y, 0.02, 0.01));
+    series(x - goal, x + goal + 0.01, goal / 5).forEach((post) => bar([post, back, post, back], 0, high * 0.8, 0.01));
+  });
   return { parts: out };
 }
 
