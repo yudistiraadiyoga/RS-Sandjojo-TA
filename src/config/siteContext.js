@@ -69,16 +69,18 @@ export const greens = [
 ];
 
 /**
- * Lapangan sepak bola di tengah kawasan. Bidang rumput, batas jalurnya, dan kedua gawang (lebar 7,3 m) dari
- * Master Plan; `ring` mulai dari sudut barat laut, searah jarum jam. `bands` dan `goals` diukur dalam meter dari sisi
- * utara. Garis tepi samping dan marka tidak digambar, jadi mengikuti ukuran baku dan hanya indikatif.
+ * Lapangan di tengah kawasan: bidang rumput 68 x 102 m dan batas jalurnya dari Master Plan, dengan trek lari 200 m,
+ * 6 lintasan, di tengahnya. `ring` mulai dari sudut barat laut, searah jarum jam; `bands` diukur dari sisi utara.
+ *
+ * Ukuran trek dari World Athletics Track and Field Facilities Manual, Figure 8.3.6c (Standard Short Track):
+ * jari-jari tepi dalam 17,205 m, lintasan 1 m, dan lintasan lurus 60 m selebar 1,22 m di tengahnya. Bagian lurus
+ * dihitung agar garis lari lintasan 1 tepat 200 m. Kemiringan tikungan 10 derajat tidak digambar.
  */
 export const field = {
   ring: [[-90.1, 21.4], [-22.1, 20.9], [-21.4, 122.9], [-89.4, 123.4]],
   bands: [0, 14.2, 37.3, 62.3, 85.4, 102],
-  goals: [7, 96.3],
-  middle: 34.1,
-  halfWidth: 31,
+  track: { center: [34, 51], radius: 17.205, straight: 45.022, lanes: 6, lane: 1 },
+  sprint: { lanes: 8, lane: 1.22, start: 3, length: 60, stop: 12 },
 };
 
 /** Tinggi blok kampus, berurutan dengan `buildings` di masterPlan.js. Tingginya tidak digambar sehingga hanya indikatif. */

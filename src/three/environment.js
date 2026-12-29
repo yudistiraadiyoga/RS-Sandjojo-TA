@@ -213,6 +213,7 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
     ]],
     ['grass', [...layout.greens.map((g) => block(grow(g.box, -0.22), 0, 0.33, Math.max(0.2, g.radius - 0.22))), ...drawn('grass')]],
     ['turf', drawn('turf')],
+    ['track', drawn('track')],
   ]);
   // Drawn after the building and the site, so hidden ground is never shaded.
   add(mergeGeometries([flatGround, weld(terrainGeometry())]), site.ground).renderOrder = 1;

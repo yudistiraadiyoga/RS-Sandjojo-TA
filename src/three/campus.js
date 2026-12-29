@@ -80,10 +80,20 @@ export function campusParts(plan, masses, field) {
   return { parts: out, trees, hedges };
 }
 
-/** The football pitch of the master plan: mown bands, lines and two goals with their nets. */
-export function sportsField({ ring, bands, goals: [north, south], middle, halfWidth }) {
-  const out = { grass: [], turf: [], marking: [], curb: [] };
-  const [a, b, c, d] = ring;
+/** Outline of a running track, `out` metres outside its inner kerb. */
+function trackRing({ center: [x, z], radius, straight }, out = 0, steps = 48) {
+  const r = radius + out;
+  const bend = (from, side) => Array.from({ length: steps + 1 }, (_, i) => {
+    const a = from + (Math.PI * i) / steps;
+    return [x + Math.cos(a) * r, z + side * (straight / 2) + Math.sin(a) * r];
+  });
+  return [...bend(0, 1), ...bend(Math.PI, -1)];
+}
+
+/** The field of the master plan with its mown bands, the 200 m track on it and the 60 m straight inside. */
+export function sportsField({ ring, bands, track, sprint }) {
+  const out = { grass: [], turf: [], track: [], marking: [], curb: [] };
+  const [a, b, , d] = ring;
   const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
   // Everything is laid out from the north-west corner, then turned onto the outline of the plan.
   const across = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]).normalize();
@@ -91,45 +101,41 @@ export function sportsField({ ring, bands, goals: [north, south], middle, halfWi
   const onSite = new THREE.Matrix4().makeBasis(across, new THREE.Vector3(0, 1, 0), down).setPosition(a[0], 0, a[1]);
   const put = (name, geometry) => out[name].push(geometry.applyMatrix4(onSite));
 
-  const top = LAWN + 0.02;
   out.curb.push(slab(ring, 0, LAWN - 0.04, [inset(ring, 0.3)]));
   bands.slice(1).forEach((to, i) => {
     const edge = 0.3;
     put(i % 2 ? 'grass' : 'turf', block([edge, i ? bands[i] : edge, wide - edge, i === bands.length - 2 ? to - edge : to], 0, LAWN));
   });
 
-  const LINE = 0.09; // half the width of a line, a little over the real 6 cm so that it shows from afar
-  const line = (box) => put('marking', block(box, top - 0.02, 0.035));
-  const frame = ([x0, z0, x1, z1]) => [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]].forEach((l) => line(grow(l, LINE)));
-  const circle = (x, z, r, from = 0, to = Math.PI * 2) => {
-    const n = Math.max(8, Math.round((to - from) * 14));
-    const arc = (q) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(from + ((to - from) * i) / n) * q, z + Math.sin(from + ((to - from) * i) / n) * q]);
-    put('marking', slab([...arc(r + LINE), ...arc(r - LINE).reverse()], top - 0.02, top + 0.015));
-  };
-  const half = (north + south) / 2;
-  frame([middle - halfWidth, north, middle + halfWidth, south]);
-  line(grow([middle - halfWidth, half, middle + halfWidth, half], LINE));
-  circle(middle, half, 9.15);
-  circle(middle, half, 0.2);
+  const { center: [x, z], radius, straight, lanes, lane } = track;
+  const ground = LAWN + 0.03;
+  const LINE = 0.05; // half the width of a line, a little over the real 5 cm so that it shows from afar
+  const mark = (geometry) => put('marking', geometry);
+  const line = (box) => mark(block(box, ground, 0.015));
+  const half = straight / 2;
+  put('track', slab(trackRing(track, lanes * lane + 0.3), 0, ground, [trackRing(track)]));
+  put('curb', slab(trackRing(track), 0, ground + 0.05, [trackRing(track, -0.2)]));
+  put('grass', slab(trackRing(track, -0.2), 0, ground - 0.01));
+  for (let n = 1; n <= lanes; n += 1) mark(slab(trackRing(track, n * lane + LINE), ground, ground + 0.015, [trackRing(track, n * lane - LINE)]));
 
-  const [GOAL, HIGH, DEEP] = [3.66, 2.44, 1.8];
-  [[north, 1], [south, -1]].forEach(([z, s]) => {
-    [[20.16, 16.5], [9.16, 5.5]].forEach(([w, reach]) => frame([middle - w, Math.min(z, z + s * reach), middle + w, Math.max(z, z + s * reach)]));
-    const dip = Math.acos(5.5 / 9.15);
-    circle(middle, z + s * 11, 9.15, s * (Math.PI / 2) - dip, s * (Math.PI / 2) + dip);
-    circle(middle, z + s * 11, 0.2);
-    const back = z - s * DEEP;
-    const bar = (x0, z0, x1, z1, y, height, r) => put('marking', block(grow([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)], r), y, height));
-    [-GOAL, GOAL].forEach((x) => {
-      bar(middle + x, z, middle + x, z, top, HIGH, 0.07);
-      bar(middle + x, back, middle + x, back, top, HIGH * 0.8, 0.03);
-      [0.5, 1, 1.5, 1.95].forEach((y) => bar(middle + x, z, middle + x, back, top + y, 0.02, 0.01));
-    });
-    bar(middle - GOAL, z, middle + GOAL, z, top + HIGH, 0.14, 0.07);
-    // The net, in meshes wide enough to read as one.
-    [0.03, 0.5, 1, 1.5, 1.95].forEach((y) => bar(middle - GOAL, back, middle + GOAL, back, top + y, 0.02, 0.01));
-    series(-GOAL, GOAL + 0.01, GOAL / 6).forEach((x) => bar(middle + x, back, middle + x, back, top, HIGH * 0.8, 0.01));
-  });
+  // Races turn anticlockwise and finish at the north end of the east straight.
+  line([x + radius, z - half - LINE * 2, x + radius + lanes * lane, z - half + LINE * 2]);
+  // Starts of one lap: each lane begins as far into the first bend as its own bends are longer.
+  const run = (n) => radius + (n ? n * lane + 0.2 : 0.295);
+  for (let n = 1; n < lanes; n += 1) {
+    const turn = -(2 * Math.PI * (run(n) - run(0))) / run(n);
+    const at = (r, side) => [x + Math.cos(turn) * r - Math.sin(turn) * side, z - half + Math.sin(turn) * r + Math.cos(turn) * side];
+    const [r0, r1] = [radius + n * lane, radius + (n + 1) * lane];
+    mark(slab([at(r0, -LINE), at(r1, -LINE), at(r1, LINE), at(r0, LINE)], ground, ground + 0.015));
+  }
+
+  // The 60 m straight, run northwards as well.
+  const side = (sprint.lanes * sprint.lane) / 2;
+  const whole = sprint.start + sprint.length + sprint.stop;
+  const [north, south] = [z - whole / 2, z + whole / 2];
+  put('track', block([x - side, north, x + side, south], 0, ground));
+  for (let n = 0; n <= sprint.lanes; n += 1) line(grow([x - side + n * sprint.lane, north, x - side + n * sprint.lane, south], LINE));
+  [south - sprint.start, north + sprint.stop].forEach((at) => line(grow([x - side, at, x + side, at], LINE * 2)));
   return { parts: out };
 }
 

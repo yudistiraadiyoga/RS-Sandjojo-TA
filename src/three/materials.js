@@ -88,6 +88,7 @@ const FINISHES = {
   curb: { color: 0xebe8e1, layer: 'concrete' },
   grass: { color: 0xb0b8a3, layer: 'grass' },
   turf: { color: 0xbac2ad, layer: 'grass' },
+  track: { color: 0xb98374 },
   terrain: { color: 0xffffff, layer: 'grass' },
   marking: { color: 0xf8f7f3 },
   model: { color: 0xf4f3ef },
