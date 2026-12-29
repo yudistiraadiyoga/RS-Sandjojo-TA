@@ -36,7 +36,7 @@ function spread(area, perSquareMetre, rand) {
 
 /**
  * @param {object} plan src/config/masterPlan.js
- * @param {{campus: number[]}} masses heights, which the drawing does not give
+ * @param {{campus: number[], center: object[]}} masses heights of the campus blocks, which the drawing does not give, and blocks it leaves out
  * @param {{ring: number[][]}} field ground that stays free of scattered trees
  * @param {number[][]} openings boxes where the ground is drawn by something else
  */
@@ -45,7 +45,8 @@ export function campusParts(plan, masses, field, openings) {
   const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [], marking: [] };
   const trees = [];
   const hedges = [];
-  const solids = [...plan.buildings.map((b) => b.ring), field.ring];
+  const blocks = [...plan.buildings.map((b, i) => ({ ...b, height: masses.campus[i] })), ...masses.center];
+  const solids = [...blocks.map((b) => b.ring), field.ring];
 
   plan.lawns.forEach((ring) => {
     out.curb.push(slab(ring, -0.2, LAWN - 0.06));
@@ -90,13 +91,12 @@ export function campusParts(plan, masses, field, openings) {
   });
 
   // Campus blocks as plain volumes with floor lines.
-  const volume = ({ ring, holes = [] }, height) => {
+  blocks.forEach(({ ring, holes = [], height, storeys = series(3.8, height - 1, 3.8) }) => {
     out.model.push(slab(ring, 0, height, holes));
     const wide = inset(ring, -0.3);
     const cores = holes.map((h) => inset(h, 0.3)).filter(Boolean);
-    series(3.8, height - 1, 3.8).forEach((y) => out.model.push(slab(wide, y, y + 0.35, cores)));
-  };
-  plan.buildings.forEach((b, i) => volume(b, masses.campus[i]));
+    storeys.forEach((y) => out.model.push(slab(wide, y, y + 0.35, cores)));
+  });
 
   // Seats around the plaza, and the wide steps north of it.
   const mix = (t) => BOWL.outer.map(([x, z], i) => [THREE.MathUtils.lerp(BOWL.inner[i][0], x, t), THREE.MathUtils.lerp(BOWL.inner[i][1], z, t)]);

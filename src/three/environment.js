@@ -213,7 +213,7 @@ export function createEnvironment(layout, { site, sign, ground }, standing) {
 
   ground.map.value = paintGround({
     standing, hedges, cars, trees,
-    rings: [...masterPlan.buildings.map((b) => b.ring)],
+    rings: [...masterPlan.buildings, ...layout.masses.center].map((b) => b.ring),
   });
   ground.box.value.set(SHADE_BOX[0], SHADE_BOX[1], SHADE_BOX[2] - SHADE_BOX[0], SHADE_BOX[3] - SHADE_BOX[1]);
 

@@ -38,7 +38,7 @@ export const model = {
 export const cameraPresets = [
   { id: 'hero', label: 'Perspektif', pos: [118, 58, -176], target: [3, 14, 0], xray: false },
   { id: 'parking', label: 'Sisi parkir', pos: [-160, 48, -134], target: [2, 13, 0], xray: false },
-  { id: 'faculty', label: 'Gedung FK', pos: [-64, 62, 188], target: [17, 9, 50], xray: false },
+  { id: 'faculty', label: 'Gedung FK', pos: [-86, 60, 166], target: [17, 9, 50], xray: false },
   { id: 'basement', label: 'X-ray basement', pos: [104, 34, -158], target: [4, 6, 0], xray: true },
   { id: 'top', label: 'Tampak atas', pos: [3, 268, 40], target: [3, 8, 0], xray: false },
 ];

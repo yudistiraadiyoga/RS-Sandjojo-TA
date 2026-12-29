@@ -44,8 +44,23 @@ export const field = {
   pitch: { width: 30, length: 56, circle: 5, area: [18, 8], goalArea: [9, 3], spot: 6, goal: [5, 2] },
 };
 
-/** Tinggi blok kampus, berurutan dengan `buildings` di masterPlan.js. Tingginya tidak digambar sehingga hanya indikatif. */
-export const masses = { campus: [15, 13, 14, 14] };
+/**
+ * `campus`: tinggi blok kampus, berurutan dengan `buildings` di masterPlan.js. Tingginya tidak digambar sehingga hanya indikatif.
+ * `center`: Innovative Program Center. Master Plan hanya menulis namanya, jadi bentuk, tinggi, dan garis lantainya
+ * (`storeys`, tinggi lantai di atas dasar) diambil dari model SketchUp arsitek, diletakkan mengikuti Gedung FK.
+ */
+export const masses = {
+  campus: [15, 13, 14, 14],
+  center: [
+    {
+      ring: [[-3.1, 112.9], [-4.5, 169.7], [52.4, 170.7], [53.7, 115]],
+      holes: [[[13, 153.6], [13.7, 130.2], [36.6, 130.8], [35.9, 154.3]]],
+      height: 25.2,
+      storeys: [7, 12.6, 16.8, 21],
+    },
+    { ring: [[35.2, 170.7], [35, 181.2], [2.1, 180.2], [1.7, 194.4], [51.7, 195.8], [52.4, 170.7]], height: 12.6, storeys: [7] },
+  ],
+};
 
 export const signs = [
   { text: 'LOBI', background: '#5c5a56', at: [52.3, 5.1, -25.46], turn: 2.24, width: 4.2 },

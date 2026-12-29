@@ -54,7 +54,7 @@ export function createXray(storeys, layout) {
   const { outline, islands, kerb, medians } = masterPlan.streets;
   [outline, ...islands, kerb, ...medians].forEach(ring);
   Object.values(layout.parcels).forEach(([x0, z0, x1, z1]) => ring([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]));
-  [...masterPlan.buildings.map((b) => b.ring), layout.field.ring].forEach(ring);
+  [...[...masterPlan.buildings, ...layout.masses.center].map((b) => b.ring), layout.field.ring].forEach(ring);
 
   const group = new THREE.Group();
   group.name = 'Xray';
