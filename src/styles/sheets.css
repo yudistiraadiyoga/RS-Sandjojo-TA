@@ -1,0 +1,287 @@
+/* Plan sheets: the page Arsitektural and the viewer that Tata Ruang uses as well. */
+
+.sh-stage {
+  position: relative;
+  overflow: hidden;
+  background: #fbfaf6;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sh-stage.is-slide { touch-action: pan-y; }
+.sh-stage.is-dragging { cursor: grabbing; }
+.sh-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+}
+
+.sh-page {
+  position: relative;
+  height: calc(100dvh - 64px);
+  min-height: 420px;
+  margin-top: 64px; /* the bar of the site */
+  font-variant-numeric: lining-nums;
+  overflow: hidden;
+  color: var(--ink);
+  background: #fbfaf6;
+}
+.sh-board {
+  position: absolute;
+  inset: 0;
+  --sh-left: 320px;
+  --sh-right: 24px;
+  --sh-top: 20px;
+  --sh-bottom: 76px;
+}
+
+.sh-panel {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: calc(100% - 40px);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.sh-title {
+  margin: 0;
+  padding: 16px 18px 12px;
+  font: 600 21px/1.2 var(--f-serif);
+  font-variant-numeric: lining-nums;
+}
+.sh-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--border-light);
+}
+.sh-group {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.sh-group:nth-child(odd) { border-right: 1px solid var(--border-light); }
+.sh-group:nth-child(-n + 2) { border-bottom: 1px solid var(--border-light); }
+.sh-group:hover { color: var(--ink); }
+.sh-group[aria-pressed='true'] {
+  color: #fff;
+  background: var(--teal);
+}
+.sh-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sh-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 0;
+  border-bottom: 1px solid rgba(19, 40, 48, 0.08);
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.sh-row:last-child { border-bottom: 0; }
+.sh-row:hover { background: rgba(19, 40, 48, 0.04); }
+.sh-row-code,
+.sh-row-level {
+  font: 500 12px/1.3 var(--f-mono);
+  color: var(--ink-muted);
+}
+.sh-row[aria-current] { background: rgba(46, 125, 140, 0.12); }
+.sh-row[aria-current] .sh-row-code { color: var(--teal); font-weight: 600; }
+.sh-row[aria-current] .sh-row-name { font-weight: 600; }
+.sh-panel :focus-visible,
+.sh-tools :focus-visible,
+.sh-again:focus-visible {
+  outline: 2px solid var(--teal-bright);
+  outline-offset: -2px;
+}
+
+.sh-label {
+  position: absolute;
+  left: 340px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100% - 420px);
+  padding: 8px 16px 8px 10px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+}
+.sh-label p { margin: 0; }
+.sh-name {
+  font: 600 19px/1.2 var(--f-serif);
+  font-variant-numeric: lining-nums;
+}
+.sh-facts {
+  margin-top: 2px;
+  font: 400 12px/1.45 var(--f-mono);
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+}
+.sh-north {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink-muted);
+}
+.sh-north g { transform-origin: 20px 20px; }
+.sh-north .sh-needle { fill: var(--ink); stroke: none; }
+.sh-north text {
+  fill: var(--ink);
+  stroke: none;
+  font: 600 8px var(--f-sans);
+  text-anchor: middle;
+}
+.sh-bar {
+  flex: none;
+  width: 132px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border-light);
+  box-sizing: content-box;
+  font: 400 12px/1.4 var(--f-mono);
+  color: var(--ink-muted);
+}
+.sh-bar i {
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  border: 1px solid var(--ink);
+  border-top: 0;
+}
+.sh-again {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: 600 13px var(--f-sans);
+  text-decoration: underline;
+}
+
+.sh-tools {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.sh-tool {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.sh-tool + .sh-tool { border-top: 1px solid rgba(19, 40, 48, 0.08); }
+.sh-tool:hover { background: rgba(19, 40, 48, 0.05); }
+.sh-tool .icon { width: 16px; height: 16px; }
+
+@media (max-width: 1180px) {
+  .sh-label .sh-bar { display: none; }
+}
+
+/* Narrow screens: the sheet above, the groups and floors in two rows that scroll to the side below it. */
+@media (max-width: 860px) {
+  .sh-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .sh-board {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    --sh-left: 8px;
+    --sh-right: 8px;
+    --sh-top: 74px;
+    --sh-bottom: 12px;
+  }
+  .sh-panel {
+    position: static;
+    width: auto;
+    max-height: none;
+    flex: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: #fff;
+  }
+  /* The menu already names the page; the heading stays for screen readers. */
+  .sh-title { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sh-groups {
+    display: flex;
+    overflow-x: auto;
+    border-top: 0;
+    scrollbar-width: none;
+  }
+  .sh-group {
+    flex: 1 0 auto;
+    padding-inline: 14px;
+    border: 0 !important;
+  }
+  .sh-list {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 6px env(safe-area-inset-bottom);
+  }
+  .sh-row {
+    display: grid;
+    flex: none;
+    grid-template-columns: auto;
+    gap: 1px;
+    align-content: center;
+    justify-items: center;
+    width: auto;
+    min-width: 62px;
+    min-height: 56px;
+    padding: 6px 8px;
+    border: 0;
+  }
+  .sh-row-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sh-row-code { font-size: 14px; color: var(--ink); }
+  .sh-row-level { font-size: 11px; }
+  .sh-label {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    padding: 6px 12px 6px 8px;
+  }
+  .sh-tools {
+    right: 10px;
+    bottom: 148px;
+  }
+}

@@ -15,7 +15,7 @@ export function createHoverCard() {
       byId('hcElev').textContent = floor.elevation;
       byId('hcTitle').textContent = floor.title;
       byId('hcSummary').textContent = floor.summary;
-      byId('hcArea').textContent = floor.area;
+      byId('hcArea').textContent = [floor.area, floor.areaNote].filter(Boolean).join(' ');
       byId('hcCount').textContent = `${floor.installations.length} ${buildings.find((b) => b.id === floor.building).unit}`;
     },
   };

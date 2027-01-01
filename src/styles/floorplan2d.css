@@ -531,8 +531,8 @@
 @media (max-width: 640px) {
   .plan-shell { padding: 12px; gap: 12px; }
   .plan-topbar { flex-wrap: wrap; gap: 8px; }
-  .plan-topbar-actions { width: 100%; }
-  .plan-topbar-actions > button { flex: 1 1 auto; justify-content: center; padding: 10px 8px; white-space: nowrap; }
+  .plan-topbar-actions { width: 100%; gap: 6px; }
+  .plan-topbar-actions > button { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 6px; gap: 6px; font-size: 12.5px; white-space: nowrap; }
   .plan-crumb { white-space: nowrap; }
   .cad-toolbar { flex-wrap: wrap; gap: 6px; }
   .cad-btn { white-space: nowrap; }

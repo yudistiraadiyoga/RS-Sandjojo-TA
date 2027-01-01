@@ -63,6 +63,7 @@ export function createFloorExplorer(interior, { onEnter, onCovered, onLeave, onS
     byId('psZoneBadge').textContent = floor.zone;
     byId('psTitle').textContent = floor.title;
     byId('psArea').textContent = floor.area;
+    byId('psAreaLabel').textContent = ['luas lantai', floor.areaNote].filter(Boolean).join(' ');
     byId('psInstCount').textContent = floor.installations.length;
     byId('psDesc').textContent = floor.description;
     renderList();

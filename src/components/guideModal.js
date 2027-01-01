@@ -1,35 +1,39 @@
-import { buildings, model } from '../config/projectConfig.js';
-import { getFloorsByBuilding } from '../data/index.js';
-import { byId, focusWhenVisible, setLayerOpen } from '../utils/dom.js';
+import { pendingImages } from '../data/pendingAssetsConfig.js';
+import { FLOORS } from '../data/index.js';
 
-/** Instructions for swapping the model, plans and renders, opened from the footer. */
-export function createGuideModal() {
-  const modal = byId('guideModal');
-  const btnOpen = byId('btnOpenGuide');
-  const btnClose = byId('btnCloseGuide');
+let dialog = null;
 
-  const names = (building) =>
-    getFloorsByBuilding(building.id)
-      .map((f) => `<code>${f.meshName}</code>`)
-      .join(' ');
-  byId('guideNodes').innerHTML = [
-    ...buildings.map((b) => `${b.name}: ${names(b)}`),
-    `Tapak: <code>${model.siteNode}</code>`,
-  ].join('<br />');
+const row = ({ title, expected, src }) => `
+  <li><span>${title}</span><code>${expected}</code><span class="vi-guide-state ${src ? 'is-there' : ''}">${src ? 'terpasang' : 'menunggu'}</span></li>`;
 
-  const isOpen = () => modal.classList.contains('open');
-  function close() {
-    setLayerOpen(modal, false);
-    btnOpen.focus({ preventScroll: true });
-  }
-
-  btnOpen.addEventListener('click', () => {
-    setLayerOpen(modal, true);
-    focusWhenVisible(btnClose);
+function build() {
+  const rooms = FLOORS.flatMap((f) => f.installations.map((i) => ({ title: `${f.code} ${i.num} ${i.name}`, expected: i.suggestedFile, src: i.renderImage })));
+  dialog = document.createElement('dialog');
+  dialog.className = 'vi-guide';
+  dialog.setAttribute('aria-labelledby', 'guideTitle');
+  dialog.innerHTML = `
+    <header class="vi-guide-head">
+      <h2 id="guideTitle">Panduan mengganti aset</h2>
+      <button type="button" class="vi-btn" data-close><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>Tutup</button>
+    </header>
+    <div class="vi-guide-body" tabindex="0" role="region" aria-labelledby="guideTitle">
+      <p>Simpan gambar dengan nama persis seperti di daftar ini. Jenisnya boleh .webp, .jpg, atau .png. Gambar terpasang pada build berikutnya, tanpa mengubah kode.</p>
+      <p>Teks latar belakang dan profil arsitek diisi di <code>src/data/pendingAssetsConfig.js</code>. Model, denah, dan gambar kerja dijelaskan di <code>README.md</code>.</p>
+      ${pendingImages.map(({ place, entries }) => `<h3>${place.replace('&', '&amp;')}</h3><ul>${entries.map(row).join('')}</ul>`).join('')}
+      <h3>Hasil render tiap instalasi</h3>
+      <ul>${rooms.map(row).join('')}</ul>
+    </div>`;
+  document.body.append(dialog);
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
   });
-  btnClose.addEventListener('click', close);
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) close();
-  });
-  return { close, isOpen };
+  dialog.addEventListener('keydown', (e) => e.stopPropagation());
+  dialog.addEventListener('close', () => document.documentElement.classList.remove('is-locked'));
+}
+
+/** Names every file the site waits for, and what is in place already. */
+export function openGuide() {
+  if (!dialog) build();
+  document.documentElement.classList.add('is-locked');
+  dialog.showModal();
 }

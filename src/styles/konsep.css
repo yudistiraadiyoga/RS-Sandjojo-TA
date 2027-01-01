@@ -1,0 +1,362 @@
+/* The frame of the Konsep pages, and the parts every chapter uses */
+.kp-layout {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: clamp(32px, 4vw, 72px);
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: calc(64px + clamp(32px, 6vh, 64px)) var(--gutter) clamp(56px, 9vh, 104px);
+}
+
+.kp-nav {
+  position: sticky;
+  top: 96px;
+  align-self: start;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.kp-nav-title {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.kp-nav ul { margin: 0; padding: 0; list-style: none; }
+.kp-chapters > li { border-top: 1px solid var(--border-light); }
+.kp-chapters > li > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.kp-chapters > li > a:hover { color: var(--teal-bright); }
+.kp-chapters > .is-current > a { color: var(--timber); font-weight: 600; }
+.kp-nav .kp-parts { padding: 0 0 12px; }
+.kp-parts a {
+  display: block;
+  padding: 6px 0 6px 14px;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.kp-parts a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.kp-parts a.is-read { color: var(--ink); font-weight: 600; }
+
+.kp-title {
+  margin: 0;
+  font-family: var(--f-serif);
+  font-size: clamp(44px, 5.4vw, 88px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.kp-body { margin-top: clamp(32px, 6vh, 64px); }
+
+.kp-section { scroll-margin-top: 88px; }
+.kp-section + .kp-section {
+  margin-top: clamp(56px, 9vh, 104px);
+  padding-top: clamp(28px, 4vh, 44px);
+  border-top: 1px solid var(--border-light);
+}
+.kp-h2 {
+  margin: 0 0 16px;
+  font-family: var(--f-serif);
+  font-size: clamp(29px, 2.5vw, 40px);
+  font-weight: 600;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.kp-h3 {
+  margin: 0 0 6px;
+  font-family: var(--f-serif);
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.kp-section p { margin: 0; max-width: 66ch; font-size: 16px; line-height: 1.68; }
+.kp-section p + p { margin-top: 0.9em; }
+.kp-section .kp-caption,
+.kp-caption {
+  margin: 10px 0 0;
+  max-width: 76ch;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* A picture with its text beside it. The picture is what the chapter is about, so it gets most of the width. */
+.kp-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: 24px clamp(24px, 3vw, 48px);
+  align-items: end;
+}
+
+/* Buttons that switch a picture or a layer */
+.kp-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.kp-switch button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.kp-switch button:hover { border-color: var(--teal); }
+.kp-switch button.active {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+}
+
+.kp-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--teal);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.kp-link:hover { text-decoration-thickness: 2px; }
+.kp-links { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 12px; }
+
+.kp-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: clamp(64px, 10vh, 112px);
+  border-top: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-light);
+}
+.kp-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  gap: 2px 16px;
+  align-items: center;
+  padding: 20px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.kp-step span { grid-column: 2; color: var(--ink-muted); font-size: 13.5px; }
+.kp-step b {
+  grid-column: 2;
+  font-family: var(--f-serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.kp-step .icon { grid-column: 1; grid-row: 1 / 3; width: 18px; height: 18px; transition: transform 0.24s var(--ease-arch); }
+.kp-step.is-right {
+  grid-column: 2;
+  grid-template-columns: 1fr auto;
+  padding-left: 20px;
+  border-left: 1px solid var(--border-light);
+  text-align: right;
+}
+.kp-step.is-right span,
+.kp-step.is-right b { grid-column: 1; }
+.kp-step.is-right .icon { grid-column: 2; }
+.kp-step:hover b { color: var(--teal-bright); }
+.kp-step.is-left:hover .icon { transform: translateX(-4px); }
+.kp-step.is-right:hover .icon { transform: translateX(4px); }
+
+@media (max-width: 1100px) {
+  .kp-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 64px; }
+  /* The chapters become one row under the bar. */
+  .kp-nav {
+    top: 64px;
+    z-index: 10;
+    max-height: none;
+    margin: 0 calc(-1 * var(--gutter));
+    overflow: visible;
+    border-bottom: 1px solid var(--border-light);
+    background: var(--paper);
+  }
+  .kp-nav-title,
+  .kp-nav .kp-parts { display: none; }
+  .kp-nav .kp-chapters {
+    position: relative;
+    display: flex;
+    gap: 24px;
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .kp-chapters > li { flex: none; border: 0; }
+  .kp-chapters > li > a { font-size: 14px; }
+  .kp-chapters > .is-current > a { box-shadow: inset 0 -2px var(--timber); }
+  .kp-title { margin-top: 12px; }
+  .kp-section { scroll-margin-top: 128px; }
+}
+@media (max-width: 760px) {
+  .kp-pair { grid-template-columns: 1fr; }
+    .kp-step b { font-size: 21px; }
+  .kp-step .icon { display: none; }
+  .kp-step { column-gap: 0; }
+  .kp-step.is-right { padding-left: 16px; }
+}
+
+.kp-stepper { margin-top: 20px; }
+.kp-step-stage { display: grid; margin-top: 12px; }
+.kp-step-stage > * {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, visibility 0s 0.28s;
+}
+.kp-step-stage > .is-shown { opacity: 1; visibility: visible; transition: opacity 0.28s ease; }
+.kp-section .kp-step-text { margin-top: 12px; }
+.kp-after { margin-top: clamp(28px, 5vh, 48px); }
+
+/* Massing, drawn from the outline of every storey */
+.ms-frame { margin-top: 4px; }
+.ms-drawing {
+  display: block;
+  width: 100%;
+  max-height: 74vh;
+  margin: 8px 0 12px;
+}
+.ms-lot { fill: #efece3; stroke: rgba(19, 40, 48, 0.34); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ms-street { fill: var(--ink-muted); font: 500 17px var(--f-sans); letter-spacing: 0.02em; }
+.ms-storey path { stroke: #4f6068; stroke-width: 0.9; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: fill 0.28s ease, stroke 0.28s ease; }
+.ms-top { fill: #fff; }
+/* A wall that faces the viewer squarely is lighter than one seen at an angle. */
+.ms-wall { fill: color-mix(in srgb, #fbfaf6 calc(var(--lit) * 100%), #c9ced0); }
+.has-chosen .ms-storey:not(.is-chosen) path { stroke: rgba(79, 96, 104, 0.34); }
+.is-chosen .ms-top { fill: #f0d6a0; }
+.is-chosen .ms-wall { fill: color-mix(in srgb, #e2b765 calc(var(--lit) * 100%), #a97f3c); }
+.kp-section .ms-text { min-height: 3.4em; }
+@media (max-width: 760px) {
+  .ms-street { font-size: 30px; }
+  .kp-section .ms-text { min-height: 6.8em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-step-stage > *, .ms-storey path, .kp-step .icon { transition: none !important; }
+}
+
+/* External circulation: a picture of the model with the routes over it */
+.xf { margin-top: 20px; }
+.xf-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.xf-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+.xf-kind:hover { border-color: var(--teal); }
+.xf-kind:has(:checked) { border-color: rgba(19, 40, 48, 0.42); background: #fff; color: var(--ink); }
+.xf-kind:has(:focus-visible) { outline: 2px solid var(--teal-bright); outline-offset: 2px; }
+.xf-kind input { width: 16px; height: 16px; margin: 0; accent-color: var(--kind); outline: none; }
+.xf-sample { width: 30px; height: 12px; }
+.xf-sample path { fill: none; stroke: var(--kind); stroke-width: 3; stroke-linecap: round; }
+.xf-sample .xf-head { fill: var(--kind); stroke: none; }
+
+.xf-frame {
+  margin-top: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+}
+.xf-stage { position: relative; min-width: 760px; }
+.xf-stage img,
+.xf-stage svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.xf-route { transition: opacity 0.24s ease, visibility 0.24s; }
+.xf-route.is-off { opacity: 0; visibility: hidden; }
+.xf-route path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.xf-casing { stroke: rgba(255, 255, 255, 0.86); stroke-width: 11; }
+.xf-line { stroke: var(--kind); stroke-width: 5; }
+.xf-hidden { stroke: var(--kind); stroke-width: 4; stroke-dasharray: 2 12; }
+.xf-route.is-walk .xf-casing { stroke-width: 8; }
+.xf-route.is-walk .xf-line { stroke-width: 4; stroke-dasharray: 1 10; }
+.xf-route .xf-arrow { fill: var(--kind); stroke: #fff; stroke-width: 2.5; paint-order: stroke; }
+.xf-tag {
+  position: absolute;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.xf-tag.is-street { background: rgba(247, 246, 242, 0.8); color: var(--ink-muted); font-weight: 500; }
+
+.kp-stage3d {
+  position: relative;
+  height: min(78vh, 760px);
+  margin-top: 20px;
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.kp-section .kp-stage-note { padding: 24px; color: var(--ink-muted); }
+
+/* Zones and links per floor */
+.kp-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 32px clamp(24px, 3vw, 44px);
+  margin-top: 32px;
+}
+.kp-scroll { margin-top: 32px; overflow-x: auto; }
+.kp-table {
+  width: 100%;
+  align-self: start;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.kp-table caption {
+  padding-bottom: 8px;
+  font-family: var(--f-serif);
+  font-size: 21px;
+  font-weight: 600;
+  text-align: left;
+}
+.kp-table th,
+.kp-table td {
+  padding: 9px 12px 9px 0;
+  border-top: 1px solid var(--border-light);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+.kp-table thead th { border-top: 0; color: var(--ink-muted); font-size: 13px; }
+.kp-table tbody th { width: 3.6em; }
+.kp-table a { display: inline-block; margin: -9px 0; padding: 9px 0; color: var(--timber); font-family: var(--f-mono); font-weight: 500; text-decoration: none; }
+.kp-table a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.kp-table.is-wide { min-width: 620px; }
+.kp-figure { margin: 32px 0 0; }
+.kp-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--border-light); border-radius: 4px; }
+
+/* A picture that is still to come does not need the room of one that is there. */
+.kp-after .pa-empty,
+.kp-stepper .pa-empty { aspect-ratio: auto; min-height: clamp(210px, 32vh, 320px); }

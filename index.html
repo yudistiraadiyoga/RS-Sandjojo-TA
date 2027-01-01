@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307131e'/%3E%3Cpath d='M7 25V11h8V7h10v18zM15 11v14' fill='none' stroke='%23e8c47c' stroke-width='2'/%3E%3C/svg%3E" />
-  <title>{{project.pageTitle}}</title>
-  <meta name="description" content="{{project.pageDescription}}" />
-  <meta name="theme-color" content="#e8ecef" />
+  <title></title>
+  <meta name="description" content="" />
+  <meta name="theme-color" content="#f7f6f2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- Loaded beside the page: a slow font server must not hold back the first picture. -->
@@ -15,82 +15,50 @@
   <link rel="stylesheet" href="/src/styles/main.css" />
 </head>
 <body>
-  <a class="skip-link" href="#konsep">Lewati model 3D</a>
+  <a class="skip-link" href="#page" id="skipLink">Lewati ke isi halaman</a>
 
+  <!-- The names and addresses of the chapters are those of src/routes.js; npm run check compares them. -->
   <header class="topbar" id="topbar">
-    <a href="#hero" class="brand">{{project.shortName}}</a>
-    <nav class="topnav" aria-label="Bagian halaman">
-      <a href="#hero" class="nav-link nav-model">Model 3D</a>
-      <a href="#konsep" class="nav-link">Konsep</a>
-      <a href="#potongan" class="nav-link">Potongan<span class="nav-more"> 3D</span></a>
-      <a href="#susunan" class="nav-link">Susunan<span class="nav-more"> lantai</span></a>
+    <a href="/" class="tb-brand">{{project.officialName}}</a>
+    <button type="button" class="tb-toggle" id="menuToggle" aria-expanded="false" aria-controls="topnav">
+      <svg class="icon tb-icon-open" aria-hidden="true"><use href="#i-menu" /></svg><svg class="icon tb-icon-close" aria-hidden="true"><use href="#i-close" /></svg>Menu
+    </button>
+    <nav class="tb-nav" id="topnav" aria-label="Halaman">
+      <ul class="tb-list">
+        <li class="tb-item tb-has-sub" id="konsepItem">
+          <button type="button" class="tb-link" id="konsepToggle" aria-expanded="false" aria-controls="konsepMenu">Konsep<svg class="icon tb-chevron" aria-hidden="true"><use href="#i-chevron" /></svg></button>
+          <ul class="tb-sub" id="konsepMenu">
+            <li><a href="/konsep/bentuk">Bentuk</a></li>
+            <li><a href="/konsep/orientasi-view">Orientasi &amp; View</a></li>
+            <li><a href="/konsep/tata-ruang">Tata Ruang</a></li>
+            <li><a href="/konsep/rasio-tata-guna-lahan">Rasio Tata Guna Lahan</a></li>
+            <li><a href="/konsep/fasad">Fasad</a></li>
+          </ul>
+        </li>
+        <li class="tb-item"><a class="tb-link" href="/">Visualisasi 3D</a></li>
+        <li class="tb-item"><a class="tb-link" href="/arsitektural">Arsitektural</a></li>
+        <li class="tb-item"><a class="tb-link" href="/struktural">Struktural</a></li>
+        <li class="tb-item"><a class="tb-link" href="/mep">MEP</a></li>
+      </ul>
     </nav>
+    <span class="tb-progress" id="routeProgress" aria-hidden="true"></span>
   </header>
 
-  <section id="hero" class="hero-section">
-    <canvas id="scene3d" aria-label="{{labels.canvas}}"></canvas>
-    <!-- A picture of the same view, until the model behind it can be turned. Made by npm run poster. -->
-    <img class="hero-poster" src="{{model.poster}}" alt="" fetchpriority="high" />
-    <div class="hero-scrim"></div>
+  <!-- The 3D page stays in the document once it has been opened, so the way back to it takes no time. -->
+  <main id="landing" tabindex="-1"><!-- landing --><!-- /landing --></main>
+  <main id="page" tabindex="-1"></main>
 
-    <div id="loader3d" class="loader-3d" role="status">Menyiapkan model 3D…</div>
-
-    <aside class="floor-rail" aria-label="Pilih lantai">
-      <div class="rail-tabs" role="group" aria-label="Pilih gedung" id="railTabs"></div>
-      <div class="rail-list" id="railList"></div>
-    </aside>
-
-    <!-- The title gives way to the floor caption, so neither ever covers the building. -->
-    <div class="hero-copy" id="heroCopy">
-      <h1 class="hero-title">{{project.heroTitle}}</h1>
-      <p class="hero-byline">{{project.byline}}</p>
-      <p class="hero-hint">{{labels.heroHint}}</p>
-    </div>
-
-    <div class="hover-card" id="hoverCard" aria-live="polite">
-      <p class="hc-code-row"><span class="hc-code" id="hcCode"></span><span class="hc-elev" id="hcElev"></span></p>
-      <h2 class="hc-title" id="hcTitle"></h2>
-      <p class="hc-summary" id="hcSummary"></p>
-      <p class="hc-meta"><span id="hcArea"></span><span id="hcCount"></span></p>
-    </div>
-
-    <div class="cam-bar" role="group" aria-label="Sudut kamera" id="camBar"></div>
-  </section>
-
-  <main class="editorial-main">
-    <section id="konsep" class="ed-section">
-      <div class="ed-container" id="conceptContent"></div>
-    </section>
-
-    <section id="potongan" class="ed-section cut-section">
-      <div class="ed-container" id="cutawayContent"></div>
-    </section>
-
-    <section id="susunan" class="ed-section ed-stack-section">
-      <div class="ed-container" id="stackContent"></div>
-    </section>
-  </main>
-
-  <footer class="ed-footer">
-    <div class="ed-container footer-inner">
-      <div>
-        <p class="footer-title">{{project.fullName}}</p>
-        <p>{{project.author}}. Pembimbing: {{project.supervisor}}</p>
-        <p>{{project.institution}}.</p>
-      </div>
-      <button type="button" class="footer-guide" id="btnOpenGuide">Panduan mengganti aset</button>
-    </div>
-  </footer>
-
-  <!-- Icon set for the plan explorer and modal: one 16px grid, one stroke -->
+  <!-- Icon set for every page: one 16px grid, one stroke -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" /></symbol>
     <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4" /></symbol>
+    <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></symbol>
     <symbol id="i-left" viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4" /></symbol>
     <symbol id="i-right" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></symbol>
     <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></symbol>
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></symbol>
     <symbol id="i-minus" viewBox="0 0 16 16"><path d="M3 8h10" /></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2 5h12M2 11h12" /></symbol>
   </svg>
 
   <!-- Tone curves for the CAD sheet: deepen thin grey lines, or remap ink to blueprint -->
@@ -111,147 +79,6 @@
       </feComponentTransfer>
     </filter>
   </svg>
-
-  <div class="plan-overlay" id="planOverlay" aria-hidden="true">
-    <div class="plan-shell">
-      <div class="plan-topbar">
-        <div class="plan-crumb">
-          <span class="plan-crumb-bldg" id="poBuilding"></span>
-          <span class="pill-sep"></span>
-          <span class="plan-crumb-code" id="poCode"></span>
-          <span class="plan-crumb-elev" id="poElev"></span>
-        </div>
-
-        <div class="view-switch" id="poViews" role="group" aria-label="Tampilan lantai">
-          <button type="button" class="view-switch-btn" data-po-view="model">Model 3D Lantai</button>
-          <button type="button" class="view-switch-btn" data-po-view="cad">Denah CAD 2D</button>
-        </div>
-
-        <div class="plan-topbar-actions">
-          <button type="button" class="po-step-btn" id="btnPrevFloor" title="Lantai di bawahnya"><svg class="icon" aria-hidden="true"><use href="#i-down" /></svg>Lantai bawah</button>
-          <button type="button" class="po-step-btn" id="btnNextFloor" title="Lantai di atasnya"><svg class="icon" aria-hidden="true"><use href="#i-up" /></svg>Lantai atas</button>
-          <button type="button" class="po-close-btn" id="btnClosePlan"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>Kembali ke 3D</button>
-        </div>
-      </div>
-
-      <div class="plan-body">
-        <div class="plan-stage">
-          <div id="planCanvas" class="plan-canvas"></div>
-          <div id="floorModel" class="floor-model">
-            <p class="floor-model-note">Tata ruang, alat, dan tempat tidur mengikuti gambar kerja. Warna, cahaya, kendaraan, dan aktivitas orang bersifat indikatif.</p>
-            <button type="button" class="cad-btn floor-model-reset" id="btnResetModel">Reset sudut pandang</button>
-          </div>
-        </div>
-
-        <aside class="plan-sidebar">
-          <h2 class="ps-title" id="psTitle"></h2>
-          <p class="ps-zone" id="psZoneBadge"></p>
-
-          <div class="ps-metrics">
-            <div>
-              <div class="ps-m-val" id="psArea"></div>
-              <div class="ps-m-lbl">luas lantai</div>
-            </div>
-            <div>
-              <div class="ps-m-val" id="psInstCount"></div>
-              <div class="ps-m-lbl" id="psUnit"></div>
-            </div>
-            <div>
-              <div class="ps-m-val" id="psGrid"></div>
-              <div class="ps-m-lbl">modul grid</div>
-            </div>
-          </div>
-
-          <p class="ps-desc" id="psDesc"></p>
-
-          <h3 class="ps-list-heading" id="psListHeading"></h3>
-          <div class="ps-inst-list" id="psInstList"></div>
-
-          <button type="button" class="btn-primary-light" id="btnOpenFirstInst">Mulai dari nomor 01</button>
-        </aside>
-      </div>
-    </div>
-  </div>
-
-  <div class="inst-modal" id="instModal" aria-hidden="true">
-    <div class="inst-dialog" role="dialog" aria-modal="true" aria-labelledby="imTitle">
-      <button type="button" class="im-close" id="btnCloseInst" aria-label="Tutup detail instalasi"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
-
-      <div class="im-grid">
-        <div class="im-media">
-          <div class="im-view-tabs" role="group" aria-label="Tampilan gambar instalasi">
-            <button type="button" class="im-view-tab" data-im-view="model">3D Ruangan</button>
-            <button type="button" class="im-view-tab" data-im-view="plan">Denah Section 2D</button>
-            <button type="button" class="im-view-tab" data-im-view="render">Hasil Render</button>
-          </div>
-
-          <div class="im-visual-stack" id="imVisualStack">
-            <div class="im-model-frame" id="imModelFrame"></div>
-            <div class="im-section-frame" id="imSectionFrame"></div>
-            <div class="im-render-frame" id="imRenderFrame"></div>
-          </div>
-
-          <div class="im-media-caption">
-            <span id="imPlanTag"></span>
-            <span id="imMediaTag"></span>
-          </div>
-        </div>
-
-        <div class="im-content">
-          <h3 class="im-title" id="imTitle"></h3>
-          <div class="im-meta-row">
-            <span class="im-num" id="imNum"></span>
-            <span class="im-cat" id="imCategory"></span>
-            <span class="im-area" id="imArea"></span>
-          </div>
-          <p class="im-desc" id="imDesc"></p>
-
-          <div class="im-info-blocks">
-            <div class="im-block">
-              <div class="im-block-lbl">Sirkulasi dan akses</div>
-              <p id="imCirc"></p>
-            </div>
-            <div class="im-block">
-              <div class="im-block-lbl">Peran pendidikan</div>
-              <p id="imAcad"></p>
-            </div>
-          </div>
-
-          <div class="im-specs-wrap">
-            <div class="im-block-lbl">Spesifikasi dan fasilitas</div>
-            <ul class="im-specs" id="imSpecs"></ul>
-          </div>
-
-          <div class="im-nav-row">
-            <button type="button" class="po-step-btn" id="btnPrevInst"><svg class="icon" aria-hidden="true"><use href="#i-left" /></svg>Sebelumnya</button>
-            <button type="button" class="po-step-btn" id="btnNextInst">Berikutnya<svg class="icon" aria-hidden="true"><use href="#i-right" /></svg></button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="inst-modal" id="guideModal" aria-hidden="true">
-    <div class="inst-dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
-      <button type="button" class="im-close" id="btnCloseGuide" aria-label="Tutup panduan"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
-      <h2 class="im-title" id="guideTitle">Mengganti model dan render</h2>
-      <ol class="guide-steps">
-        <li>
-          <strong>Render dari Google Flow.</strong>
-          Simpan gambar ke <code>public/renders/</code>, lalu isi <code>renderImage: '/renders/nama_file.jpg'</code> pada instalasi terkait di <code>src/data/hospitalFloors.js</code>, <code>parkingFloors.js</code>, atau <code>fkFloors.js</code>.
-        </li>
-        <li>
-          <strong>Model tampilan luar.</strong>
-          Bentuk tiap lantai ada di <code>scripts/exterior/</code>. Setelah diubah, jalankan <code>npm run build:exterior</code>. Nama lantai di dalam model tetap seperti ini.<br />
-          <span id="guideNodes"></span>
-        </li>
-        <li>
-          <strong>Denah.</strong>
-          Lembar dari <code>{{drawing.source}}</code> tersimpan di <code>public/denah/</code>. Langkah lengkap ada di <code>README.md</code>.
-        </li>
-      </ol>
-    </div>
-  </div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

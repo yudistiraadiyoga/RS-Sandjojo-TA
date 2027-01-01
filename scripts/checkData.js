@@ -1,13 +1,15 @@
 /** Memeriksa data, aset, dan nama node model 3D. Jalankan dengan `npm run check`. */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as config from '../src/config/projectConfig.js';
-import { BRIDGES } from '../src/data/bridges.js';
-import { cutaways } from '../src/data/cutaways.js';
-import { CUTAWAY_SHAPES } from '../src/data/cutawayShapes.js';
-import { concept } from '../src/data/editorial.js';
+import { BRIDGES, CONNECTIONS } from '../src/data/bridges.js';
+import { bentuk, fasad } from '../src/data/conceptText.js';
+import { EXTERNAL_FLOW } from '../src/data/conceptExternalFlow.js';
+import { MASS } from '../src/data/conceptMass.js';
 import { FLOORS } from '../src/data/index.js';
+import { coloredPlans, pendingImages, teachingRooms } from '../src/data/pendingAssetsConfig.js';
 import { SECTION_SHAPES } from '../src/data/sectionShapes.js';
+import { CHAPTERS, findRoute } from '../src/routes.js';
 
 const FLOOR_FIELDS = ['id', 'meshName', 'building', 'code', 'shortLabel', 'title', 'elevation', 'area', 'zone', 'planImage', 'summary', 'description'];
 const INST_FIELDS = ['id', 'num', 'name', 'area', 'category', 'color', 'suggestedFile', 'description', 'circulation', 'academicRole'];
@@ -56,9 +58,20 @@ for (const i of installations) {
 
 Object.keys(SECTION_SHAPES).forEach((id) => expect(instIds.includes(id), `sectionShapes.js: "${id}" tidak ada di data lantai`));
 config.buildings.forEach((b) => expect(presetIds.includes(b.camera), `Gedung ${b.id}: preset kamera "${b.camera}" tidak ada`));
-[...config.floorStack.blocks.flatMap((b) => b.bridges?.floors ?? []), concept.feature.floor, ...concept.topics.map((t) => t.floor)].forEach((id) =>
-  expect(floorIds.includes(id), `Lantai "${id}" dirujuk, tetapi tidak ada di data`)
-);
+config.viewMenu.forEach((v) => expect(presetIds.includes(v.preset), `View Menu "${v.label}": preset kamera "${v.preset}" tidak ada`));
+[
+  ...config.pits.map((p) => p.floor),
+  ...MASS.map((m) => m.id),
+  ...bentuk.views.flatMap((v) => v.storeys),
+  ...coloredPlans.map((p) => p.floor).filter(Boolean),
+].forEach((id) => expect(floorIds.includes(id), `Lantai "${id}" dirujuk, tetapi tidak ada di data`));
+teachingRooms.forEach((r) => expect(instIds.includes(r.inst), `Ruang pendidikan ${r.id}: instalasi "${r.inst}" tidak ada di data`));
+[EXTERNAL_FLOW.image, ...fasad.sisi.map((s) => s.src)].forEach((image) => expect(inPublic(image), `Berkas public${image} tidak ditemukan; jalankan npm run build:views`));
+
+// The menu is written in index.html, so that it shows at once; its links have to be real pages.
+const menu = [...readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/<a [^>]*href="(\/[^"#?]*)"/g)].map((m) => m[1]);
+menu.forEach((path) => expect(findRoute(path), `index.html: tautan "${path}" bukan halaman di routes.js`));
+CHAPTERS.forEach((c) => expect(menu.includes(c.path), `index.html: bab "${c.label}" tidak ada di menu Konsep`));
 
 /** Nama mesh di berkas alat bersama; lantai menempatkannya lewat `items` dan `walk`. */
 const kitParts = new Set(['kit', 'teknik'].flatMap((kit) => readGltf(`/interior/${kit}.glb`).meshes.map((m) => m.name)));
@@ -76,13 +89,7 @@ for (const id of config.interiorFloors) {
   );
 }
 
-BRIDGES.flatMap((b) => b.floors).forEach((id) => expect(floorIds.includes(id), `bridges.js: lantai "${id}" tidak ada di data`));
-
-for (const { id, sheet } of cutaways) {
-  [id, ...(sheet ? [`${id}_2d`] : [])].flatMap((file) => [`${file}.webp`, `${file}_hd.webp`]).forEach((file) => expect(inPublic(`/potongan/${file}`), `Potongan ${id}: berkas public/potongan/${file} tidak ditemukan`));
-  expect(CUTAWAY_SHAPES[id], `Potongan ${id}: letak lantai tidak ada di cutawayShapes.js`);
-  Object.keys(CUTAWAY_SHAPES[id]?.floors ?? {}).forEach((floor) => expect(floorIds.includes(floor), `cutawayShapes.js: lantai "${floor}" tidak ada di data`));
-}
+[...BRIDGES, ...CONNECTIONS].flatMap((b) => b.floors).forEach((id) => expect(floorIds.includes(id), `bridges.js: lantai "${id}" tidak ada di data`));
 
 if (inPublic(config.model.url)) {
   const nodes = readNodeNames(config.model.url);
@@ -99,4 +106,15 @@ if (problems.length) {
 } else {
   const renders = installations.filter((i) => i.renderImage).length;
   console.log(`Data lengkap: ${FLOORS.length} lantai, ${installations.length} instalasi, ${renders} render terpasang.`);
+  // Found by name, so a picture may have another extension than the one that is asked for.
+  const there = (file) => {
+    const at = file.lastIndexOf('/');
+    const folder = new URL(`../${file.slice(0, at + 1)}`, import.meta.url);
+    const stem = file.slice(at + 1).replace(/\.[^.]+$/, '');
+    return existsSync(folder) && readdirSync(folder).some((name) => name.replace(/\.[^.]+$/, '') === stem);
+  };
+  pendingImages.forEach(({ place, entries }) => {
+    const waiting = entries.filter((e) => !there(e.expected)).length;
+    if (waiting) console.log(`  ${place}: ${waiting} dari ${entries.length} gambar menyusul`);
+  });
 }

@@ -28,6 +28,9 @@ const EDGE = 10; // pixels between a bridge button and the edge of the picture
 const RESET_ROW = 46; // height at the bottom taken by the reset button
 const TOUCHES = 4; // metres between an Instalasi and a bridge for both to stay on show
 const ROOM_TURNS = [0.42, 1.2, -0.42, -1.2];
+const SHIFT_S = 0.14; // time constant for the picture to move clear of the panels over it
+const PICTURE = { ratio: 3 / 2, width: 1600, tilt: 1.02 }; // the picture of a room for its card
+const NO_INSET = { left: 0, right: 0, top: 0, bottom: 0 };
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -135,6 +138,26 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   }
 
   const frame = { w: 1, h: 1 };
+  let inset = NO_INSET; // pixels along each side that panels cover
+  const shift = { x: 0, y: 0 }; // how far the middle of the picture is moved because of them
+
+  /** The lens a view is set for: its aspect, and the share of the picture that panels leave free. */
+  const lensNow = () => ({
+    aspect: camera.aspect,
+    wide: Math.max(0.3, 1 - (inset.left + inset.right) / frame.w),
+    high: Math.max(0.3, 1 - (inset.top + inset.bottom) / frame.h),
+  });
+
+  /** Moves the picture towards the middle of the free part, by `share` of the way that is left. */
+  function shiftPicture(share = 1) {
+    const goal = { x: (inset.left - inset.right) / 2, y: (inset.top - inset.bottom) / 2 };
+    const left = Math.hypot(goal.x - shift.x, goal.y - shift.y);
+    if (left < 0.01 && share < 1) return;
+    const part = left < 0.5 ? 1 : share;
+    shift.x += (goal.x - shift.x) * part;
+    shift.y += (goal.y - shift.y) * part;
+    camera.setViewOffset(frame.w, frame.h, -shift.x, -shift.y, frame.w, frame.h);
+  }
   const noteCorner = { right: 0, top: Infinity };
 
   function resize() {
@@ -148,13 +171,13 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    shiftPicture();
     if (running) draw();
   }
 
   // --- Views
   /** Camera at `tilt` from straight above and `turn` round the building, as near as these points of the floor allow. */
-  function framed(points, tilt, turn, margin, bottom = 0) {
+  function framed(points, tilt, turn, margin, bottom = 0, lens = lensNow()) {
     const middle = new THREE.Box2().setFromPoints(points).getCenter(new THREE.Vector2());
     const target = new THREE.Vector3(middle.x, 1, middle.y);
     const back = new THREE.Vector3(Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), Math.sin(tilt) * Math.cos(turn));
@@ -169,7 +192,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     const reachOf = () =>
       Math.max(...corners.map((c) => {
         const p = c.clone().sub(shift);
-        return p.dot(back) + Math.max(Math.abs(p.dot(above)) / half, Math.abs(p.dot(right)) / half / camera.aspect);
+        return p.dot(back) + Math.max(Math.abs(p.dot(above)) / half / lens.high, Math.abs(p.dot(right)) / half / lens.aspect / lens.wide);
       }));
     for (let pass = 0; pass < 5; pass += 1) {
       const far = reachOf();
@@ -261,6 +284,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     if (!model) return;
     if (move) stepMove(dt);
     else controls.update();
+    shiftPicture(1 - Math.exp(-dt / SHIFT_S));
     if (!prefersReducedMotion()) {
       clock += dt;
       model.update(clock);
@@ -546,6 +570,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     changedAt = performance.now();
     floor = target;
     section = null;
+    inset = NO_INSET;
     showPits(null);
     active = null;
     root.classList.remove('is-room');
@@ -640,10 +665,54 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     draw();
   }
 
+  /** Tells which sides of the picture panels cover, so a room stands in the middle of what is left. */
+  function fit(next) {
+    inset = { ...NO_INSET, ...next };
+    if (!renderer) return;
+    resize();
+    if (section && model && !turned) flyTo(roomView(section), LEAVE_MS, 1);
+  }
+
+  /**
+   * A picture of the room from lower down and another side than the view on show, as a blob.
+   * @returns {Promise<Blob|null>} null when the visitor has gone on in the meantime
+   */
+  async function picture(inst) {
+    const mine = ticket;
+    await model?.furnishing?.catch(() => {});
+    while (move && mine === ticket) await new Promise((done) => setTimeout(done, 80));
+    if (mine !== ticket || section !== inst || !model) return null;
+    const { domElement } = renderer;
+    const dots = renderer.getPixelRatio();
+    const w = Math.min(domElement.width, domElement.height * PICTURE.ratio, PICTURE.width);
+    const h = w / PICTURE.ratio;
+    const eye = new THREE.PerspectiveCamera(FOV, PICTURE.ratio, 0.5, 600);
+    const lens = { aspect: PICTURE.ratio, wide: 1, high: 1 };
+    const shown = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)).theta;
+    const views = ROOM_TURNS.filter((turn) => Math.abs(turn - shown) > 0.1).map((turn) => framed(pointsOf(inst), PICTURE.tilt, turn, 1, 0, lens));
+    const view = views.reduce((a, b) => (b.distance < a.distance ? b : a));
+    eye.position.copy(view.position);
+    eye.lookAt(view.target);
+    const { uStand, uFocus } = model.uniforms;
+    const before = [uStand.value, uFocus.value];
+    [uStand.value, uFocus.value] = [1, 1];
+    renderer.setViewport(0, 0, w / dots, h / dots);
+    renderer.render(scene, eye);
+    const copy = document.createElement('canvas');
+    [copy.width, copy.height] = [Math.round(w), Math.round(h)];
+    copy.getContext('2d').drawImage(domElement, 0, domElement.height - h, w, h, 0, 0, copy.width, copy.height);
+    renderer.setViewport(0, 0, frame.w, frame.h);
+    [uStand.value, uFocus.value] = before;
+    draw();
+    return new Promise((done) => copy.toBlob(done, 'image/webp', 0.86));
+  }
+
   return {
     root,
     show,
     still,
+    fit,
+    picture,
     placeSection,
     stepSection: (inst) => swap(() => placeSection(inst)),
     run,
@@ -681,6 +750,7 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     },
     leave() {
       section = null;
+      inset = NO_INSET;
       showPits(null);
       root.classList.remove('is-room');
       return flyTo(home ?? floorView(), LEAVE_MS, 0);

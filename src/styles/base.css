@@ -4,14 +4,18 @@
 
 html {
   scroll-behavior: smooth;
-  background: var(--navy-deep);
+  scroll-padding-top: 84px;
+  background: var(--paper);
+  accent-color: var(--teal);
 }
+/* A dialog or the compact menu is open over the page. */
+html.is-locked { overflow: hidden; }
 
 body {
   margin: 0;
   font-family: var(--f-sans);
-  color: var(--on-dark);
-  background: var(--navy-deep);
+  color: var(--ink);
+  background: var(--paper);
   font-variant-numeric: lining-nums;
   text-wrap: pretty;
   overflow-x: hidden;
@@ -25,14 +29,18 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--teal-bright);
   outline-offset: 2px;
 }
-.editorial-main :focus-visible,
-.ed-footer :focus-visible,
-.topbar.light-mode :focus-visible {
-  outline-color: var(--teal-bright);
+.plan-overlay :focus-visible,
+.vi-lightbox :focus-visible {
+  outline-color: var(--gold);
 }
+/* The page as a whole takes focus after a change of page; that needs no ring. */
+main:focus { outline: none; }
+main[hidden] { display: none; }
+
+button, input { font: inherit; }
 
 ::selection {
   background: var(--gold);

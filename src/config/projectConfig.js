@@ -6,21 +6,24 @@
  */
 
 export const project = {
+  // Nama resmi, dipakai di bilah atas, halaman pertama, dan kaki halaman.
+  officialName: 'Rumah Sakit Pendidikan Utama Sandjojo Soegijapranata',
   shortName: 'Sandjojo',
-  heroTitle: 'Rumah Sakit Pendidikan Sandjojo Soegijapranata',
-  fullName: 'Rumah Sakit Pendidikan Utama Terintegrasi Sandjojo Soegijapranata',
-  byline: 'Tugas akhir Arsitektur UKDW, Putri Pramesti Ferari (61200528)',
-  author: 'Putri Pramesti Ferari, 61200528',
+  architect: 'Putri Pramesti Ferari',
+  studentId: '61200528',
   supervisor: 'Dr.-Ing. Gregorius Sri Wuryanto P. U., S.T., M.Arch.',
-  institution: 'Program Studi Arsitektur, Universitas Kristen Duta Wacana',
-  pageTitle: 'RS Pendidikan Sandjojo Soegijapranata, Tugas Akhir Arsitektur',
+  program: 'Program Studi Arsitektur',
+  university: 'Universitas Kristen Duta Wacana',
+  thesisTitle:
+    'Perancangan Rumah Sakit Pendidikan Utama Terintegrasi Sandjojo Soegijapranata dengan Pendekatan Integrated Academic – Medical Design dan Cross-Programming',
   pageDescription:
-    'Presentasi tugas akhir Putri Pramesti Ferari: model 3D, denah CAD, dan penjelasan tiap instalasi rumah sakit serta Gedung FK.',
+    'Presentasi tugas akhir Putri Pramesti Ferari: model 3D, konsep, gambar kerja, struktur, dan MEP Rumah Sakit Pendidikan Utama Sandjojo Soegijapranata.',
 };
 
 export const labels = {
-  heroHint: 'Klik lantai untuk membukanya. Seret untuk memutar model.',
   canvas: 'Model 3D rumah sakit dan Gedung FK. Pilih lantai lewat daftar lantai.',
+  // Satu sebutan untuk bagian lahan di Bab Rasio Tata Guna Lahan, dipakai di semua navigasi.
+  landUse: 'Lahan Hijau & Lahan Perkerasan',
 };
 
 export const model = {
@@ -34,13 +37,33 @@ export const model = {
   floorsAhead: ['GF', 'L1'],
 };
 
-/** Preset pertama adalah tampilan awal. Satuan meter, sumbu y ke atas. */
+/**
+ * Sudut pandang kamera. Preset pertama adalah tampilan awal dan dasar gambar poster.
+ * Satuan meter, sumbu y ke atas. Nama yang tampil di menu ada di `viewMenu`.
+ */
 export const cameraPresets = [
-  { id: 'hero', label: 'Perspektif', pos: [118, 58, -176], target: [3, 14, 0], xray: false },
-  { id: 'parking', label: 'Sisi parkir', pos: [-160, 48, -134], target: [2, 13, 0], xray: false },
-  { id: 'faculty', label: 'Gedung FK', pos: [-86, 60, 166], target: [17, 9, 50], xray: false },
-  { id: 'basement', label: 'X-ray basement', pos: [104, 34, -158], target: [4, 6, 0], xray: true },
-  { id: 'top', label: 'Tampak atas', pos: [3, 268, 40], target: [3, 8, 0], xray: false },
+  { id: 'hero', pos: [118, 58, -176], target: [3, 14, 0], xray: false },
+  { id: 'masterplan', pos: [150, 330, -330], target: [-26, 0, 42], xray: false },
+  { id: 'parking', pos: [-160, 48, -134], target: [2, 13, 0], xray: false },
+  { id: 'basement', pos: [104, 34, -158], target: [4, 6, 0], xray: true },
+  { id: 'faculty', pos: [-86, 60, 166], target: [17, 9, 50], xray: false },
+];
+
+/** Isi View Menu di halaman Visualisasi 3D, berurutan. `preset` adalah id pada cameraPresets. */
+export const viewMenu = [
+  { preset: 'masterplan', label: 'Masterplan' },
+  { preset: 'hero', label: 'Gedung Hospital' },
+  { preset: 'parking', label: 'Gedung Parkir' },
+  { preset: 'basement', label: 'Basement' },
+  { preset: 'faculty', label: 'Gedung FK' },
+];
+
+/** Potongan pada menu Section View. `id` diteruskan ke createSectionView().show(). */
+export const sectionViews = [
+  { id: 'A', label: 'Potongan A-A' },
+  { id: 'B', label: 'Potongan B-B' },
+  { id: 'C', label: 'Potongan C-C' },
+  { id: 'D', label: 'Potongan D-D' },
 ];
 
 /**
@@ -64,22 +87,11 @@ export const drawing = {
 };
 
 /**
- * Diagram susunan lantai. Lebar dan jarak dalam meter, elevasi mengikuti data lantai.
- * `gap` adalah jarak ke blok berikutnya.
+ * Struktur di bawah lantai terendah. Pelat bawahnya diberi elevasi; tombolnya membuka lantai tempat instalasi itu digambar.
+ * `outline` adalah dinding bak menurut denah dan Potongan A-A, [x, z] dalam meter pada sumbu model; tutupnya pelat lantai di atasnya.
+ * `inner` adalah sekat antarbak menurut denah, [x0, z0, x1, z1].
  */
-export const floorStack = {
-  blocks: [
-    { building: 'parking', label: 'Blok Barat', name: 'Gedung Parkir, Blok Barat', width: 35, gap: 9, topFloorHeight: 4.2, bridges: { side: 'right', length: 9, floors: ['P2', 'P3', 'P4'] } },
-    { building: 'hospital', label: 'Blok Timur', name: 'Rumah Sakit, Blok Timur', width: 64, gap: 16, topFloorHeight: 4.2 },
-    { building: 'faculty', label: 'Gedung FK', name: 'Gedung Fakultas Kedokteran', width: 57, topFloorHeight: 3, bridges: { side: 'left', length: 16, floors: ['F1', 'F2', 'F4', 'F6'] } },
-  ],
-  // Struktur di bawah lantai terendah. Pelat bawahnya diberi elevasi; tombolnya membuka lantai tempat instalasi itu digambar.
-  // `outline` adalah dinding bak menurut denah dan Potongan A-A, [x, z] dalam meter pada sumbu model; tutupnya pelat lantai di atasnya.
-  // `inner` adalah sekat antarbak menurut denah, [x0, z0, x1, z1].
-  pits: [
-    { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-8,00 m', height: 4.8, floor: 'PSB', inst: 'psb-gwt', outline: [[-51.85, -31.23], [-33.45, -31.23], [-33.45, -18.88], [-45.95, -18.88], [-45.95, -22.48], [-51.85, -22.48]], inner: [[-45.89, -31.23, -45.89, -22.48], [-45.78, -28.69, -33.45, -28.69], [-45.78, -26.09, -33.45, -26.09], [-45.78, -22.57, -33.45, -22.57]] },
-    { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1', inst: 'b1-ipal', outline: [[-3.65, -26.53], [21.25, -26.53], [21.25, -20.88], [-3.65, -20.88]] },
-  ],
-  // Mulai elevasi ini rumah sakit juga menempati blok barat.
-  joined: { building: 'hospital', above: 20 },
-};
+export const pits = [
+  { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-8,00 m', height: 4.8, floor: 'PSB', inst: 'psb-gwt', outline: [[-51.85, -31.23], [-33.45, -31.23], [-33.45, -18.88], [-45.95, -18.88], [-45.95, -22.48], [-51.85, -22.48]], inner: [[-45.89, -31.23, -45.89, -22.48], [-45.78, -28.69, -33.45, -28.69], [-45.78, -26.09, -33.45, -26.09], [-45.78, -22.57, -33.45, -22.57]] },
+  { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1', inst: 'b1-ipal', outline: [[-3.65, -26.53], [21.25, -26.53], [21.25, -20.88], [-3.65, -20.88]] },
+];

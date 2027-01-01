@@ -1,37 +1,38 @@
-import { byId, crossFade, focusWhenVisible, reveal, setLayerOpen, setPressed, transitionsDone } from '../utils/dom.js';
-import { renderRenderPlaceholder, renderSectionFloorPlan } from './floorPlan2D.js';
-import { hasInterior } from './interiorViewer.js';
+import { crossFade, byId, focusWhenVisible, reveal, setLayerOpen, transitionsDone } from '../utils/dom.js';
+import { openLightbox } from './lightbox.js';
 
 /**
- * Detail of one Instalasi: its room in 3D, plan section, or render, then the explanation.
- * `interior` is the 3D viewer it borrows from the floor view.
+ * Select Instalasi: the room in 3D over the whole screen, its render in the lower left corner and the
+ * explanation in the lower right. `interior` is the 3D viewer it borrows from the floor view.
  * `onLeave` names the Instalasi that was on show when the detail closed.
  */
 export function createInstalasiModal(interior, { onToggle, onLeave }) {
   const modal = byId('instModal');
-  const dialog = modal.querySelector('.inst-dialog');
-  const visualStack = byId('imVisualStack');
-  const sectionFrame = byId('imSectionFrame');
-  const renderFrame = byId('imRenderFrame');
-  const modelFrame = byId('imModelFrame');
-  const content = modal.querySelector('.im-content');
+  const stage = byId('imModelFrame');
+  const info = byId('imInfo');
+  const body = byId('imBody');
+  const card = byId('imRenderCard');
+  const btnInfo = byId('btnInfo');
   const btnClose = byId('btnCloseInst');
-  const viewTabs = [...modal.querySelectorAll('[data-im-view]')];
+  const top = modal.querySelector('.vi-top');
+  const narrow = window.matchMedia('(max-width: 760px)');
 
   let floor = null;
   let inst = null;
   let opener = null;
-  let view = 'plan';
+  let expanded = true;
+  const pictures = new Map(); // pictures taken from the model, by Instalasi, as object URLs
 
   const isOpen = () => modal.classList.contains('open');
 
-  function open(nextFloor, nextInst, { view: firstView = 'plan' } = {}) {
+  /** @param {{ view?: 'model'|'plan' }} [from] 'model' when the viewer has already moved in on this Instalasi */
+  function open(nextFloor, nextInst, { view = 'plan' } = {}) {
     const wasOpen = isOpen();
-    // Texts differ in length; the dialog may grow but never shrinks while stepping through them.
-    content.style.minHeight = wasOpen ? `${content.offsetHeight}px` : '';
     floor = nextFloor;
     inst = nextInst;
 
+    byId('imCode').textContent = floor.code;
+    byId('imFloor').textContent = `${floor.shortLabel}, ${floor.elevation}`;
     byId('imNum').textContent = inst.num;
     byId('imCategory').textContent = inst.category;
     byId('imArea').textContent = inst.area;
@@ -39,67 +40,103 @@ export function createInstalasiModal(interior, { onToggle, onLeave }) {
     byId('imDesc').textContent = inst.description;
     byId('imCirc').textContent = inst.circulation;
     byId('imAcad').textContent = inst.academicRole;
-    byId('imSpecs').innerHTML = inst.specs.map((s) => `<li>${s}</li>`).join('');
+    byId('imSpecs').replaceChildren(...inst.specs.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    body.scrollTop = 0;
+    renderCard();
 
     if (wasOpen) {
-      showImages();
-      if (view === 'model') interior.stepSection(inst);
-      setCaption();
-      reveal(content.querySelectorAll('.im-title, .im-meta-row, .im-desc, .im-info-blocks p, .im-specs'));
+      // A model that is still loading goes to the Instalasi that is on show by then.
+      if (interior.isReady(floor)) interior.stepSection(inst).then(takePicture);
+      reveal([info.querySelector('.vi-info-head'), body]);
       return;
     }
     clearStills();
-    viewTabs.find((tab) => tab.dataset.imView === 'model').hidden = !hasInterior(floor);
-    setView(firstView, { arrived: firstView === 'model' });
+    setExpanded(!narrow.matches);
     opener = document.activeElement;
     setLayerOpen(modal, true);
-    showImages(transitionsDone(dialog));
     focusWhenVisible(btnClose);
     onToggle(true);
+    placeModel(view === 'model');
   }
 
-  const clearStills = () => modelFrame.querySelectorAll(':scope > .interior-still').forEach((el) => el.remove());
+  const clearStills = () => stage.querySelectorAll(':scope > .interior-still').forEach((el) => el.remove());
 
-  function showImages(entrance) {
-    crossFade(sectionFrame, (layer) => renderSectionFloorPlan(layer, floor, inst), { sources: [floor.planImage], entrance });
-    const { name, renderImage } = inst;
-    const build = renderImage
-      ? (layer) => {
-          layer.innerHTML = `<img src="${renderImage}" alt="Render ${name}" class="im-render-img" />`;
-        }
-      : (layer) => renderRenderPlaceholder(layer, inst);
-    crossFade(renderFrame, build, { sources: renderImage ? [renderImage] : [], entrance });
-  }
-
-  function setCaption() {
-    byId('imPlanTag').textContent =
-      view === 'model' ? `Ruang ${floor.code} dari gambar kerja; warna, cahaya, dan aktivitas indikatif` : `Potongan denah ${floor.code}, elevasi ${floor.elevation}`;
-    byId('imMediaTag').textContent = view === 'render' && inst.renderImage ? 'Contoh render, bukan hasil akhir' : '';
-  }
-
-  /** `arrived`: the 3D viewer has already moved in on this Instalasi. */
-  async function setView(next, { arrived = false } = {}) {
-    view = next;
-    visualStack.className = `im-visual-stack view-${next}`;
-    viewTabs.forEach((tab) => setPressed(tab, tab.dataset.imView === next));
-    setCaption();
-    if (next !== 'model') {
-      interior.run(false);
-      return;
-    }
-    const [target, targetInst] = [floor, inst];
-    modelFrame.append(interior.root);
+  async function placeModel(arrived) {
+    const target = floor;
+    stage.append(interior.root);
     if (!arrived) {
       if (!interior.isReady(target) && !(await interior.show(target))) return;
-      if (view !== 'model' || inst !== targetInst || !isOpen()) return;
-      interior.placeSection(targetInst);
+      if (floor !== target || !isOpen()) return;
+      interior.fit(covered());
+      interior.placeSection(inst);
+    } else {
+      interior.fit(covered());
     }
     interior.run(true);
+    takePicture();
+  }
+
+  /** The part of the picture that lies under the panels. */
+  function covered() {
+    const frame = stage.getBoundingClientRect();
+    const right = info.getBoundingClientRect();
+    const left = card.getBoundingClientRect();
+    const bar = top.getBoundingClientRect();
+    // The card makes way for the explanation on a narrow screen.
+    if (narrow.matches) return { top: bar.bottom - frame.top, bottom: frame.bottom - (expanded ? right.top : left.top) };
+    // The card is low and narrow: half its width keeps the room clear of it without making it small.
+    return { top: bar.bottom - frame.top, bottom: 24, right: expanded ? frame.right - right.left : 0, left: (left.right - frame.left) / 2 };
+  }
+
+  // --- Explanation
+  function setExpanded(on) {
+    expanded = on;
+    info.classList.toggle('is-folded', !on);
+    btnInfo.setAttribute('aria-expanded', String(on));
+    btnInfo.firstElementChild.textContent = on ? 'Ringkas penjelasan' : 'Baca penjelasan';
+    body.inert = !on;
+  }
+
+  // --- Render
+  function renderCard() {
+    const { name, renderImage, suggestedFile } = inst;
+    const picture = renderImage ?? pictures.get(inst.id);
+    const build = (layer) => {
+      layer.innerHTML = `
+        <button type="button" class="vi-render-open" ${picture ? '' : 'disabled'}>
+          <span class="vi-render-frame">${picture ? `<img src="${picture}" alt="" width="600" height="400" />` : ''}</span>
+          <span class="vi-render-text">
+            <span class="vi-render-title">Hasil Render</span>
+            <span class="vi-render-note"></span>
+          </span>
+        </button>`;
+      const button = layer.querySelector('button');
+      button.setAttribute('aria-label', renderImage ? `Perbesar hasil render ${name}` : `Hasil render ${name} belum ada. Perbesar cuplikan model 3D`);
+      layer.querySelector('.vi-render-note').innerHTML = renderImage
+        ? 'Klik untuk memperbesar'
+        : `${picture ? 'Render menyusul, ini cuplikan model 3D' : 'Render menyusul'}<code></code>`;
+      const file = layer.querySelector('code');
+      if (file) file.textContent = suggestedFile;
+      button.addEventListener('click', () =>
+        openLightbox({ src: picture, alt: name, caption: renderImage ? `Hasil render, ${name}` : `${name}, cuplikan model 3D. Hasil render menunggu ${suggestedFile}` })
+      );
+    };
+    crossFade(card, build, { sources: picture ? [picture] : [] });
+  }
+
+  /** Until there is a render, the card shows the room in the model from another side. */
+  async function takePicture() {
+    const target = inst;
+    if (target.renderImage || pictures.has(target.id)) return;
+    const blob = await interior.picture(target);
+    if (!blob) return;
+    pictures.set(target.id, URL.createObjectURL(blob));
+    if (isOpen() && inst === target) renderCard();
   }
 
   function close() {
-    // The picture stays in the closing dialog while the viewer returns to the floor view.
-    if (view === 'model' && interior.isReady(floor)) modelFrame.append(interior.still());
+    // The picture stays in the closing view while the viewer returns to the floor view.
+    if (interior.isReady(floor)) stage.append(interior.still());
     setLayerOpen(modal, false);
     transitionsDone(modal).then(() => {
       if (!isOpen()) clearStills();
@@ -114,24 +151,27 @@ export function createInstalasiModal(interior, { onToggle, onLeave }) {
     open(floor, list[(list.indexOf(inst) + delta + list.length) % list.length]);
   }
 
-  viewTabs.forEach((tab) =>
-    tab.addEventListener('click', () => {
-      setView(tab.dataset.imView);
-      reveal([visualStack]);
-    })
-  );
-  btnClose.addEventListener('click', close);
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) close();
+  btnInfo.addEventListener('click', () => {
+    setExpanded(!expanded);
+    transitionsDone(info).then(() => isOpen() && interior.fit(covered()));
   });
+  btnClose.addEventListener('click', close);
   byId('btnPrevInst').addEventListener('click', () => step(-1));
   byId('btnNextInst').addEventListener('click', () => step(1));
+  byId('btnResetInst').addEventListener('click', () => interior.reset());
+  new ResizeObserver(() => isOpen() && interior.fit(covered())).observe(modal);
+  // On a narrow screen the render lies on top of the explanation.
+  new ResizeObserver(() => {
+    modal.style.setProperty('--vi-info-height', `${info.offsetHeight + 20}px`);
+    if (narrow.matches && isOpen()) interior.fit(covered());
+  }).observe(info);
 
   return {
     open,
     close,
     isOpen,
     onKey(e) {
+      // Inside the explanation the arrows scroll.
       if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowRight') step(1);
     },

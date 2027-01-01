@@ -1,0 +1,307 @@
+/* View Menu */
+.vi-section {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.vi-bar {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 32px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vi-menu,
+.vi-back {
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+}
+.vi-menu { display: flex; }
+.vi-view,
+.vi-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #3c5058;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.vi-back { background: rgba(255, 255, 255, 0.94); font-weight: 600; }
+.vi-back[hidden] { display: none; }
+.vi-view:hover,
+.vi-back:hover { color: var(--ink); }
+.vi-view.active {
+  background: var(--teal);
+  color: #fff;
+}
+.vi-drop { position: relative; display: flex; }
+.vi-drop-btn .icon { width: 12px; height: 12px; transform: rotate(180deg); transition: transform 0.2s var(--ease-arch); }
+.vi-drop.is-open .vi-drop-btn .icon { transform: none; }
+.vi-drop-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 168px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background: #fff;
+}
+.vi-drop-list[hidden] { display: none; }
+.vi-drop-item {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+.vi-drop-item:hover { background: rgba(19, 40, 48, 0.07); }
+.vi-drop-item.active { color: var(--timber); font-weight: 600; }
+
+@media (max-width: 1240px) and (min-width: 981px) {
+  .vi-view { padding: 0 11px; }
+}
+@media (max-width: 980px) {
+  /* Above the floors, in rows of three. */
+  .vi-bar {
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: 128px;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    max-width: 560px;
+  }
+  .is-section .vi-bar { bottom: 16px; }
+  .vi-menu { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .vi-view { padding: 0 6px; }
+  .vi-drop-btn { width: 100%; }
+}
+@media (max-width: 640px) {
+  .vi-bar { bottom: 178px; }
+}
+
+/* Select Instalasi */
+.vi-inst {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #eceeef;
+  color: var(--ink);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease-out, visibility 0.3s;
+}
+.vi-inst.open {
+  opacity: 1;
+  visibility: visible;
+}
+.vi-stage { position: absolute; inset: 0; }
+
+.vi-top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  pointer-events: none;
+}
+.vi-crumb {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.vi-code {
+  color: var(--timber);
+  font-family: var(--f-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+}
+.vi-nav { display: flex; gap: 6px; pointer-events: auto; }
+.vi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.vi-btn:hover { border-color: var(--teal); }
+.vi-btn-main { border-color: var(--teal); background: var(--teal); color: #fff; font-weight: 600; }
+.vi-btn-main:hover { background: #0f313b; }
+
+.vi-render {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  width: clamp(228px, 19vw, 344px);
+  /* The card keeps its place while a picture fades in over the one before. */
+  min-height: 240px;
+}
+.fade-layer { position: absolute; inset: auto 0 0; }
+.vi-render-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  text-align: left;
+  overflow: hidden;
+}
+.vi-render-open:not(:disabled) { cursor: zoom-in; }
+.vi-render-open:disabled { cursor: default; }
+.vi-render-open:not(:disabled):hover { border-color: var(--teal); }
+.vi-render-frame {
+  display: block;
+  aspect-ratio: 3 / 2;
+  background: #e4e3dc;
+}
+.vi-render-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vi-render-text { display: block; padding: 10px 14px 12px; }
+.vi-render-title { display: block; font-size: 14px; font-weight: 600; }
+.vi-render-note { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 12.5px; line-height: 1.45; }
+.vi-render-note code { display: block; font-family: var(--f-mono); font-size: 11.5px; overflow-wrap: anywhere; }
+
+.vi-info {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  width: clamp(340px, 27vw, 480px);
+  max-height: calc(100dvh - 92px);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.95);
+}
+.vi-info-head { padding: 18px 22px 0; }
+.vi-info-title {
+  margin: 0;
+  font-family: var(--f-serif);
+  font-size: clamp(25px, 1.9vw, 32px);
+  font-weight: 600;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.vi-info-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 8px 0 0;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+}
+.vi-info-meta span:not(:nth-child(2)) { color: var(--timber); font-family: var(--f-mono); font-weight: 500; }
+.vi-info-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 2px 22px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.vi-info-toggle:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.vi-info-toggle .icon { transition: transform 0.24s var(--ease-arch); }
+.is-folded .vi-info-toggle .icon { transform: rotate(180deg); }
+.vi-info-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 22px 18px;
+  font-size: var(--read);
+  line-height: 1.6;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(19, 40, 48, 0.3) transparent;
+}
+.is-folded .vi-info-body { display: none; }
+.vi-info-body p { margin: 0; }
+.vi-info-body h3 { margin: 16px 0 2px; font-size: 1em; font-weight: 600; }
+.vi-info-body ul { margin: 4px 0 0; padding-left: 18px; }
+.vi-info-body li { padding-left: 2px; }
+.vi-info-body .vi-info-note {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1100px) {
+  .vi-nav .vi-btn:not(.vi-btn-main) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 760px) {
+  .vi-top { padding: 10px 12px; }
+  .vi-crumb { flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.3; }
+  .vi-code { font-size: 24px; }
+  .vi-nav { gap: 4px; }
+  .vi-btn { padding: 0 10px; }
+  #btnResetInst { display: none; }
+
+  /* The text lies along the bottom, and the render becomes a row above it. */
+  .vi-info {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-height: 62dvh;
+  }
+  .vi-info-head { padding: 14px 16px 0; }
+  .vi-info-title { font-size: 23px; }
+  .vi-info-toggle { margin: 0 16px; }
+  .vi-info-body { padding: 0 16px 16px; font-size: 15px; }
+  .vi-render {
+    left: 12px;
+    right: 12px;
+    bottom: var(--vi-info-height, 150px);
+    width: auto;
+    min-height: 74px;
+  }
+  .vi-render-open { display: flex; align-items: center; }
+  .vi-render-frame { flex: none; width: 108px; }
+  .vi-render-text { padding: 6px 12px; }
+  .vi-inst:has(.vi-info:not(.is-folded)) .vi-render { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vi-inst, .vi-info-toggle .icon, .vi-drop-btn .icon { transition: none !important; }
+}

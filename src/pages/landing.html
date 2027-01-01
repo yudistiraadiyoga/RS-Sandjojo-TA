@@ -1,0 +1,129 @@
+
+<section id="hero" class="hero-section" aria-label="Visualisasi 3D">
+  <canvas id="scene3d" aria-label="{{labels.canvas}}"></canvas>
+  <!-- A picture of the same view, until the model behind it can be turned. Made by npm run poster. -->
+  <img class="hero-poster" src="{{model.poster}}" alt="" fetchpriority="high" />
+  <div class="hero-scrim"></div>
+
+  <div id="loader3d" class="loader-3d" role="status">Menyiapkan model 3D…</div>
+
+  <aside class="floor-rail" aria-label="Pilih lantai">
+    <div class="rail-tabs" role="group" aria-label="Pilih gedung" id="railTabs"></div>
+    <div class="rail-list" id="railList"></div>
+  </aside>
+
+  <!-- The title gives way to the floor caption, so neither ever covers the building. -->
+  <div class="hero-copy" id="heroCopy">
+    <h1 class="hero-title">{{project.officialName}}</h1>
+    <a class="ld-down" href="#latar-belakang">Latar belakang dan galeri<svg class="icon" aria-hidden="true"><use href="#i-down" /></svg></a>
+  </div>
+
+  <div class="hover-card" id="hoverCard" aria-live="polite">
+    <p class="hc-code-row"><span class="hc-code" id="hcCode"></span><span class="hc-elev" id="hcElev"></span></p>
+    <h2 class="hc-title" id="hcTitle"></h2>
+    <p class="hc-summary" id="hcSummary"></p>
+    <p class="hc-meta"><span id="hcArea"></span><span id="hcCount"></span></p>
+  </div>
+
+  <!-- Filled by components/sectionView.js while a section is open. -->
+  <div class="vi-section" id="sectionHost"></div>
+  <div class="vi-bar" id="viewMenu" role="group" aria-label="Sudut pandang"></div>
+</section>
+
+<div class="ld-below" id="landingBelow"></div>
+
+  <div class="plan-overlay" id="planOverlay" aria-hidden="true">
+    <div class="plan-shell">
+      <div class="plan-topbar">
+        <div class="plan-crumb">
+          <span class="plan-crumb-bldg" id="poBuilding"></span>
+          <span class="pill-sep"></span>
+          <span class="plan-crumb-code" id="poCode"></span>
+          <span class="plan-crumb-elev" id="poElev"></span>
+        </div>
+
+        <div class="view-switch" id="poViews" role="group" aria-label="Tampilan lantai">
+          <button type="button" class="view-switch-btn" data-po-view="model">Model 3D Lantai</button>
+          <button type="button" class="view-switch-btn" data-po-view="cad">Denah CAD 2D</button>
+        </div>
+
+        <div class="plan-topbar-actions">
+          <button type="button" class="po-step-btn" id="btnPrevFloor" title="Lantai di bawahnya"><svg class="icon" aria-hidden="true"><use href="#i-down" /></svg>Lantai bawah</button>
+          <button type="button" class="po-step-btn" id="btnNextFloor" title="Lantai di atasnya"><svg class="icon" aria-hidden="true"><use href="#i-up" /></svg>Lantai atas</button>
+          <button type="button" class="po-close-btn" id="btnClosePlan"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>Kembali ke 3D</button>
+        </div>
+      </div>
+
+      <div class="plan-body">
+        <div class="plan-stage">
+          <div id="planCanvas" class="plan-canvas"></div>
+          <div id="floorModel" class="floor-model">
+            <p class="floor-model-note">Tata ruang, alat, dan tempat tidur mengikuti gambar kerja. Warna, cahaya, kendaraan, dan aktivitas orang bersifat indikatif.</p>
+            <button type="button" class="cad-btn floor-model-reset" id="btnResetModel">Reset sudut pandang</button>
+          </div>
+        </div>
+
+        <aside class="plan-sidebar">
+          <h2 class="ps-title" id="psTitle"></h2>
+          <p class="ps-zone" id="psZoneBadge"></p>
+
+          <div class="ps-metrics">
+            <div>
+              <div class="ps-m-val" id="psArea"></div>
+              <div class="ps-m-lbl" id="psAreaLabel"></div>
+            </div>
+            <div>
+              <div class="ps-m-val" id="psInstCount"></div>
+              <div class="ps-m-lbl" id="psUnit"></div>
+            </div>
+            <div>
+              <div class="ps-m-val" id="psGrid"></div>
+              <div class="ps-m-lbl">modul grid</div>
+            </div>
+          </div>
+
+          <p class="ps-desc" id="psDesc"></p>
+
+          <h3 class="ps-list-heading" id="psListHeading"></h3>
+          <div class="ps-inst-list" id="psInstList"></div>
+
+          <button type="button" class="btn-primary-light" id="btnOpenFirstInst">Mulai dari nomor 01</button>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail of one Instalasi: the model fills the screen, the render and the text lie over it. -->
+  <div class="vi-inst" id="instModal" role="dialog" aria-modal="true" aria-labelledby="imTitle" aria-hidden="true">
+    <div class="vi-stage" id="imModelFrame"></div>
+
+    <div class="vi-top">
+      <p class="vi-crumb"><span class="vi-code" id="imCode"></span><span id="imFloor"></span></p>
+      <div class="vi-nav">
+        <button type="button" class="vi-btn" id="btnPrevInst" title="Instalasi sebelumnya"><svg class="icon" aria-hidden="true"><use href="#i-left" /></svg><span>Sebelumnya</span></button>
+        <button type="button" class="vi-btn" id="btnNextInst" title="Instalasi berikutnya"><span>Berikutnya</span><svg class="icon" aria-hidden="true"><use href="#i-right" /></svg></button>
+        <button type="button" class="vi-btn" id="btnResetInst">Reset sudut</button>
+        <button type="button" class="vi-btn vi-btn-main" id="btnCloseInst"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>Tutup</button>
+      </div>
+    </div>
+
+    <div class="vi-render" id="imRenderCard"></div>
+
+    <section class="vi-info" id="imInfo" aria-labelledby="imTitle">
+      <header class="vi-info-head">
+        <h2 class="vi-info-title" id="imTitle"></h2>
+        <p class="vi-info-meta"><span id="imNum"></span><span id="imCategory"></span><span id="imArea"></span></p>
+      </header>
+      <button type="button" class="vi-info-toggle" id="btnInfo" aria-expanded="true" aria-controls="imBody"><span></span><svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></button>
+      <div class="vi-info-body" id="imBody">
+        <p id="imDesc"></p>
+        <h3>Sirkulasi dan akses</h3>
+        <p id="imCirc"></p>
+        <h3>Peran pendidikan</h3>
+        <p id="imAcad"></p>
+        <h3>Spesifikasi dan fasilitas</h3>
+        <ul id="imSpecs"></ul>
+        <p class="vi-info-note">Ruang, alat, dan tempat tidur mengikuti gambar kerja. Warna, cahaya, dan aktivitas orang bersifat indikatif.</p>
+      </div>
+    </section>
+  </div>

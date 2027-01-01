@@ -1,6 +1,6 @@
-# Website presentasi RS Pendidikan Sandjojo Soegijapranata
+# Website presentasi Rumah Sakit Pendidikan Utama Sandjojo Soegijapranata
 
-Website presentasi tugas akhir Putri Pramesti Ferari (61200528), Arsitektur UKDW. Isinya model 3D yang bisa dijelajahi per lantai, denah CAD, dan penjelasan 56 instalasi rumah sakit serta 41 ruang Gedung FK.
+Website presentasi tugas akhir Putri Pramesti Ferari (61200528), Arsitektur UKDW. Isinya lima halaman: Konsep (lima bab), Visualisasi 3D, Arsitektural, Struktural, dan MEP.
 
 Dibangun dengan Vite, JavaScript biasa, dan Three.js.
 
@@ -18,9 +18,13 @@ Di Windows, klik dua kali `start-latihan.bat` setelah `npm install`.
 | Perintah | Kegunaan |
 | --- | --- |
 | `npm run dev` | Server lokal, halaman diperbarui saat berkas disimpan |
-| `npm run check` | Memeriksa data, gambar, dan nama node model 3D |
+| `npm run check` | Memeriksa data, gambar, dan nama node model 3D, lalu menyebut gambar yang masih ditunggu |
 | `npm run build` | Membuat versi siap unggah di `dist/` |
 | `npm run preview` | Melihat hasil `dist/` di http://localhost:4173 |
+| `npm run check:routes` | Membuka semua halaman dan menu di Chrome, pada lebar laptop dan ponsel |
+| `npm run check:floors` | Membuka semua lantai di Chrome |
+| `npm run build:exterior` | Membuat model eksterior |
+| `npm run build:views` | Memotret model untuk halaman Konsep |
 
 Font dimuat dari Google Fonts. Tanpa internet, halaman tetap berjalan dengan font bawaan komputer.
 
@@ -28,52 +32,66 @@ Font dimuat dari Google Fonts. Tanpa internet, halaman tetap berjalan dengan fon
 
 ```
 public/
-  models/   model 3D (.glb)
-  denah/    lembar denah CAD (.webp), dan `_hd.webp` untuk diperbesar
-  potongan/ gambar potongan 3D dan lembar potongan 2D (.webp)
-  renders/  hasil render instalasi
+  models/   model eksterior (.glb)
+  section/  model Potongan A-A sampai D-D (.glb)
+  xray/     struktur dan jaringan MEP (.json)
+  lembar/   denah 2D sebagai garis (.sheet)
+  denah/    lembar denah di tampilan lantai (.webp), dan `_hd.webp` untuk diperbesar
   interior/ model potongan lantai dan ruang (.glb), peta cahaya (.webp), dan letak perabot serta orang (.json)
-  draco/    pembaca kompresi untuk isi interior/
+  konsep/   gambar halaman Konsep
+  renders/  render A3 dan render instalasi
+  branding/ foto arsitek dan logo UKDW
+  draco/    pembaca kompresi model
 scripts/
-  checkData.js        pemeriksaan untuk npm run check
-  checkFloors.js      membuka semua lantai di Chrome, untuk npm run check:floors
-  makePoster.js       gambar halaman pertama, untuk npm run poster
-  exterior/           pembuat model eksterior .glb, untuk npm run build:exterior
+  checkData.js, checkRoutes.js, checkFloors.js   pemeriksaan
+  makePoster.js, makeExternalView.js             gambar yang dipotret dari model 3D
+  exterior/                                      pembuat model eksterior dan Section View
 src/
+  routes.js           alamat, judul, dan deskripsi setiap halaman
+  router.js           perpindahan halaman
+  pages/              satu berkas untuk satu halaman; bab Konsep di pages/konsep/
   config/
-    projectConfig.js  judul, penulis, path model, kamera, gedung, skala denah
-    masterPlan.js     garis jalan, plaza, dan taman dari 0.MASTER PLAN.dwg
+    projectConfig.js  judul, penulis, path model, kamera, View Menu, gedung, skala denah
+    sectionConfig.js  letak bidang potong, sudut pandang, dan elevasi Section View
+    masterPlan.js     garis jalan, plaza, dan taman kawasan
     siteContext.js    taman, massa sekitar, rute kendaraan, dan jalur orang pada tampilan 3D
   data/
-    hospitalFloors.js lantai dan instalasi rumah sakit
-    parkingFloors.js  dek dan instalasi parkir
-    fkFloors.js       lantai dan ruang Gedung FK
+    pendingAssetsConfig.js  semua gambar dan teks yang menyusul
+    hospitalFloors.js, parkingFloors.js, fkFloors.js   lantai dan instalasi
+    conceptText.js    teks bab Bentuk, Orientasi & View, dan Fasad
+    capacity.js, landUse.js      angka bab Rasio Tata Guna Lahan
+    bridges.js        jembatan antargedung
+    sheets.js         daftar lembar halaman Arsitektural
+    structure.js, mep.js, mepEquipment.js   isi halaman Struktural dan MEP
     sectionShapes.js  kontur ruang di atas denah
-    cutaways.js       daftar dan teks potongan 3D
-    cutawayShapes.js  letak setiap lantai pada gambar potongan
-    editorial.js      teks halaman di bawah model 3D
-    index.js          penggabung data dan fungsi pencarian lantai
   components/         satu berkas untuk satu bagian tampilan
-  three/              material, tekstur, langit, vegetasi, bangunan konteks, kendaraan, dan orang pada tampilan 3D
-  styles/             main.css mengimpor berkas lainnya
-  utils/dom.js        fungsi bantu tampilan
-  main.js             menghubungkan data dengan komponen
+  three/              material, langit, vegetasi, kendaraan, orang, dan Section View pada tampilan 3D
+  styles/             main.css mengimpor gaya bersama; gaya satu halaman diimpor halamannya
 ```
+
+## Memasang gambar dan teks yang menyusul
+
+Semua bahan yang ditunggu tercatat di `src/data/pendingAssetsConfig.js`. Simpan gambar dengan nama persis yang tertulis pada bingkai kosongnya, lalu jalankan `npm run build`. Gambar terpasang tanpa mengubah kode. Daftar nama dan ukurannya ada di `public/konsep/README.md`, `public/renders/README.md`, dan `public/branding/README.md`, juga di tombol **Panduan mengganti aset** di kaki halaman.
+
+Teks Latar Belakang diisi pada `background.paragraphs` di berkas yang sama.
 
 ## Memperbarui model 3D luar
 
-Tampilan luar ketiga gedung digambar oleh `npm run build:exterior`, yang menulis `public/models/RS_Sandjojo_Sample.glb`.
+Tampilan luar ketiga gedung digambar oleh `npm run build:exterior`, yang menulis `public/models/RS_Sandjojo_Sample.glb`. Isinya mengikuti `RS_Terintegrasi_Fasad_Belakang.skp`.
 
-1. Ubah sumbernya di `scripts/exterior/`:
-   - `hospital.json`: kontur, dinding luar, kolom, teras, dan ramp tiap lantai RS dan parkir, dibaca dari denah. Satuannya meter, dengan sumbu yang sama seperti di `siteContext.js`.
-   - `hospital.mjs`: elevasi lantai dari potongan A-A, lalu dek parkir split-level dengan rampnya.
-   - `faculty.mjs`: Gedung FK dan jembatannya.
-   - `skin.bin` dan `skin.json`: fasad kedua gedung dari model SketchUp arsitek, dengan tinggi yang sudah dicocokkan ke elevasi DWG.
+1. Sumbernya ada di `scripts/exterior/`:
+   - `skin.bin` dan `skin.json`: fasad, pelat, parkir split-level, jembatan, taman, dan atap dari model SketchUp.
+   - `hospital.json`: garis pelat, kolom, dan letak mobil tiap lantai. Satuannya meter, dengan sumbu yang sama seperti di `siteContext.js`.
+   - `hospital.mjs` dan `faculty.mjs`: bidang yang bisa diklik dan isi yang tidak ada di model SketchUp.
 2. Jalankan `npm run build:exterior`, lalu `npm run check`. Pemeriksaan ini menyebut nama lantai yang tidak ada di model. Nama lantainya tetap: `Hospital_B1` sampai `Hospital_RF`, `Parking_SB` sampai `Parking_L4`, dan `FK_SB` sampai `FK_RF`.
 3. Bila ukuran atau letak bangunan berubah, sesuaikan `cameraPresets` di `projectConfig.js`.
-4. Jalankan `npm run build`, `npm run poster`, lalu `npm run build` lagi, supaya gambar halaman pertama ikut baru.
+4. Jalankan `npm run build:views`, `npm run build`, `npm run poster`, lalu `npm run build` lagi, supaya gambar yang dipotret dari model ikut baru.
 
-Ekspor `.glb` langsung dari SketchUp tidak bisa dipasang di sini, karena halaman ini memerlukan data tambahan yang ditulis oleh `npm run build:exterior`.
+Ekspor `.glb` langsung dari SketchUp tidak bisa dipasang di sini, karena halaman ini memerlukan data tambahan yang ditulis oleh `npm run build:exterior`. Skrip yang membaca SketchUp ada di folder `cad-source/`, di luar repo ini.
+
+## Section View
+
+`public/section/A.glb` sampai `D.glb` ditulis oleh `node scripts/exterior/section.mjs <folder hasil potong>`. Folder itu dibuat oleh skrip di `cad-source/v6/section/`, di luar repo ini. Sudut pandang, keterangan, dan kode elevasinya diatur di `src/config/sectionConfig.js`.
 
 ## Mengganti denah
 
@@ -82,10 +100,6 @@ Ekspor `.glb` langsung dari SketchUp tidak bisa dipasang di sini, karena halaman
 3. Bila batas ruang bergeser, ubah koordinatnya di `sectionShapes.js`. Satuannya piksel pada lembar denah, sehingga posisi kursor di aplikasi gambar bisa langsung dipakai.
 
 Ukuran lembar tercatat di `drawing.sheet`, dan skala tiap gedung di `buildings` (`pxPerMetre`), keduanya di `projectConfig.js`.
-
-## Mengganti potongan 3D
-
-Setiap gambar punya dua berkas di `public/potongan/`: `<id>.webp` selebar 1800 piksel, dan `<id>_hd.webp` untuk diperbesar. Lembar potongan 2D memakai akhiran `_2d` dan `_2d_hd`. Bila sudut pandangnya berubah, `cutawayShapes.js` harus ikut diganti, karena berkas itu mencatat letak lantai yang bisa diklik.
 
 ## Model 3D lantai dan ruangan
 
@@ -97,24 +111,14 @@ Lantai yang tercantum di `interiorFloors` (`src/config/projectConfig.js`) punya 
 - `npm run check:floors` membuka semua lantai di Chrome dan gagal bila ada model atau denah yang tidak tampil, error di konsol, atau berkas 404. Jalankan setelah `npm run build`, atau tambahkan `-- https://rsa-sandjojo.my.id` untuk memeriksa situs yang tayang.
 - Isi `public/interior/` dibuat di Blender dengan skrip di folder `blender-pipeline/`, di luar repo ini. Jangan menyuntingnya dengan tangan.
 - Setelah berkas lantai baru ada di `public/interior/`, tambahkan `id` lantainya ke `interiorFloors` di `src/config/projectConfig.js`, lalu jalankan `npm run check`.
-- Berkas DWG dan DXF tidak disimpan di repo.
-
-## Memasukkan render Google Flow
-
-1. Simpan gambar JPG atau WebP ke `public/renders/`. Nama berkas yang disarankan tertulis di slot render yang kosong. Lebar 1600 sampai 2000 piksel sudah cukup.
-2. Pada instalasi terkait di `hospitalFloors.js`, `parkingFloors.js`, atau `fkFloors.js`, ganti `renderImage: null` menjadi:
-
-   ```js
-   renderImage: '/renders/render_gf_ugd.jpg',
-   ```
-
-3. Jalankan `npm run check`.
+- Berkas DWG, DXF, SKP, BLEND, dan PDF tidak disimpan di repo.
 
 ## Menyunting teks
 
 - Judul, penulis, dan pembimbing: `src/config/projectConfig.js`
 - Lantai dan instalasi: `src/data/hospitalFloors.js`, `src/data/parkingFloors.js`, dan `src/data/fkFloors.js`
-- Halaman konsep dan susunan lantai: `src/data/editorial.js`
+- Bab Konsep: `src/data/conceptText.js`
+- Latar Belakang dan bio arsitek: `src/data/pendingAssetsConfig.js`
 
 Jangan mengubah nilai `id` dan `meshName`, karena keduanya menghubungkan teks dengan denah dan model.
 
@@ -159,5 +163,3 @@ npx vercel --prod   # alamat utama
 2. Ganti data di `src/data/`. Setiap lantai harus memakai `building` yang terdaftar di `buildings`.
 3. Ganti aset di `public/`.
 4. Jalankan `npm run check` sampai tidak ada masalah tersisa.
-
-Diagram susunan lantai dirancang untuk dua blok yang berdampingan. Proyek dengan jumlah blok lain perlu menyesuaikan `src/components/floorStack.js`.

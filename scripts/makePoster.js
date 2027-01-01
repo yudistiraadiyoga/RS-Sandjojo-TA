@@ -16,7 +16,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu'
 const page = await browser.newPage({ viewport: SIZE });
 await page.goto(server.resolvedUrls.local[0]);
 await page.locator('#loader3d.hidden').waitFor({ state: 'attached', timeout: 60000 });
-await page.addStyleTag({ content: 'body *:not(#hero, #scene3d) { visibility: hidden !important }' });
+await page.addStyleTag({ content: 'body *:not(#landing, #hero, #scene3d) { visibility: hidden !important }' });
 await page.waitForTimeout(4000);
 const shot = (await page.screenshot()).toString('base64');
 const webp = await page.evaluate(async (png) => {

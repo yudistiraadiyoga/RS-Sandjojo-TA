@@ -15,6 +15,18 @@ export const BRIDGES = [
   { floors: ['L4', 'P4'], at: [-7.86, -23] },
 ];
 
+/**
+ * Jembatan ke Gedung FK pada model SketchUp terbaru, yang dipakai model eksterior. `garden` jembatan taman yang terbuka.
+ * Denah pada DWG menggambar jembatannya di lantai 1, 2, 4, dan 6 (daftar di atas, dipakai interior); ubah di sini bila sudah dipastikan.
+ */
+const FK_BRIDGES = [['L1', 'F1'], ['L2', 'F2', 'garden'], ['L3', 'F3'], ['L4', 'F4', 'garden'], ['L5', 'F5']];
+
+/** Lantai yang tersambung, untuk halaman Konsep. */
+export const CONNECTIONS = [
+  ...FK_BRIDGES.map(([hospital, faculty, garden]) => ({ floors: [hospital, faculty], place: garden ? 'Gedung FK, jembatan taman' : 'Gedung FK, jembatan tertutup' })),
+  ...BRIDGES.filter(({ floors }) => floors[1].startsWith('P')).map(({ floors, whole }) => ({ floors, place: whole ? 'Gedung Parkir, jalur mobil' : 'Gedung Parkir, jembatan' })),
+];
+
 /** @returns {{ id: string, at: number[], rise: number, whole: boolean }[]} the floors that `floorId` runs on into, and how much higher they lie */
 export const neighboursOf = (floorId) =>
   BRIDGES.filter(({ floors }) => floors.includes(floorId)).map(({ floors, at, level = [0, 0], whole = false }) => {

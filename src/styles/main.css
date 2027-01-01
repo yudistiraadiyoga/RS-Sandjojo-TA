@@ -1,8 +1,12 @@
+/* On every page. What only one page needs is imported by its own module in src/pages. */
 @import './tokens.css';
 @import './base.css';
+@import './topbar.css';
+@import './figures.css';
+@import './footer.css';
+/* The markup of the 3D page is part of the document at /, so its looks have to be there from the start. */
 @import './hero3d.css';
-@import './editorial.css';
-@import './cutaway.css';
+@import './landing.css';
 @import './floorplan2d.css';
-@import './modal.css';
-@import "./interior.css";
+@import './interior.css';
+@import './viewer.css';

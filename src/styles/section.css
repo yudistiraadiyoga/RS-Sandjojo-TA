@@ -1,0 +1,94 @@
+/* Section View: names and levels beside the cut model. The model below takes the pointer. */
+.hero-section.is-section .vi-section {
+  pointer-events: none;
+}
+/* The veil of the start view would wash out the ground of the cut model. */
+.is-section .hero-scrim {
+  background:
+    linear-gradient(180deg, rgba(243, 245, 247, 0.6) 0%, rgba(243, 245, 247, 0) 11%),
+    radial-gradient(ellipse 30% 20% at 8% 95%, rgba(243, 245, 247, 0.8) 0%, rgba(243, 245, 247, 0) 100%);
+}
+.sv-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.sv-side,
+.sv-level {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  color: #3c5058;
+  /* Keeps the figures readable where the model runs behind them. */
+  text-shadow: 0 0 2px #eef1f3, 0 0 4px #eef1f3, 0 0 6px #eef1f3;
+  will-change: transform;
+}
+.sv-level {
+  margin: -8px 0 0 -14px;
+  padding-left: 20px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+.sv-level::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 15px;
+  border-top: 1px solid rgba(60, 80, 88, 0.55);
+}
+.sv-level b { font-weight: 600; color: var(--ink); }
+.sv-side {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The column on the left of the model reads towards it. */
+.sv-column:first-child .sv-level {
+  margin-left: 0;
+  padding: 0 20px 0 0;
+  translate: -100% 0;
+}
+.sv-column:first-child .sv-level::before { left: auto; right: 0; }
+.sv-column:first-child .sv-side { margin-left: -6px; translate: -100% 0; }
+
+.sv-caption {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 32px;
+  width: min(360px, 30vw);
+  color: var(--ink);
+}
+.sv-caption h2 {
+  margin: 0;
+  font-family: var(--f-serif);
+  font-size: clamp(24px, 2vw, 32px);
+  font-weight: 500;
+  line-height: 1.1;
+}
+.sv-caption p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #3c5058;
+}
+.sv-wait {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 32px;
+  margin: 0;
+  padding: 13px 18px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+}
+@media (max-width: 980px) {
+  .sv-caption { top: 80px; bottom: auto; right: var(--gutter); width: auto; max-width: 560px; }
+  .sv-caption h2 { font-size: 22px; }
+  .sv-caption p { margin-top: 4px; font-size: 13px; }
+  .sv-wait { bottom: 84px; }
+  .sv-level { font-size: 10px; }
+}

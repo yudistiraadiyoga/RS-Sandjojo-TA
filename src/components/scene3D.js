@@ -10,18 +10,22 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { PICK_LAYER, createBuilding } from '../three/building.js';
 import { CameraTravel } from '../three/cameraTravel.js';
 import { CHANGE_SECONDS, Compositor } from '../three/compositor.js';
 import { createEnvironment } from '../three/environment.js';
 import { LIVE_LAYER, createLivingSite } from '../three/livingSite.js';
 import { MAX_FLOORS, createMaterials } from '../three/materials.js';
+import { createSection } from '../three/section.js';
 import { SUN_DIRECTION, createEnvironmentMap, createSky } from '../three/sky.js';
 import { prepareSurfaces } from '../three/textures.js';
 import { createXray } from '../three/xray.js';
+import { asset } from '../utils/assets.js';
 import { breathe } from '../utils/device.js';
 import { whenIdle } from '../utils/dom.js';
+
+const draco = new DRACOLoader(new THREE.LoadingManager().setURLModifier(asset)).setDecoderPath('/draco/');
 
 const DIM = 0.86;
 // Presets are composed for 16:10 and wider; narrower canvases pull the camera back.
@@ -56,6 +60,7 @@ const CLEARANCE = 9;
 // The entered floor glows less, so its facade stays readable up close.
 const ENTERED_GLOW = 0.4;
 const VIEW_SHIFT = 0.12;
+const ORBIT = { minDistance: 30, maxDistance: 1100, minPolarAngle: 0.14, maxPolarAngle: Math.PI * 0.54, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity };
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -107,6 +112,10 @@ export class BuildingScene3D {
     this.composeDirty = true; // only the picture on the canvas has to be put together again
     this.fading = false;
 
+    this.section = null; // the section on show in place of the whole building
+    this.sections = new Map(); // id -> promise of its model
+    this.onCamera = null; // called whenever the picture of the scene is drawn from a new place
+
     this.userMoved = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.pointerEvent = null;
@@ -118,7 +127,7 @@ export class BuildingScene3D {
     prepareSurfaces();
     this._initScene();
     this._initLights();
-    this._loadModel();
+    this.loading = this._loadModel();
     this._bindEvents();
     this._animate = this._animate.bind(this);
     this.renderer.setAnimationLoop(this._animate);
@@ -147,10 +156,7 @@ export class BuildingScene3D {
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
-    this.controls.minDistance = 30;
-    this.controls.maxDistance = 1100;
-    this.controls.minPolarAngle = 0.14;
-    this.controls.maxPolarAngle = Math.PI * 0.54;
+    Object.assign(this.controls, ORBIT);
     this.controls.addEventListener('start', () => {
       this.travel.stop();
       this.userMoved = true;
@@ -173,8 +179,9 @@ export class BuildingScene3D {
     const sky = new THREE.HemisphereLight(0xf5f7fa, 0xe3dfd8, 2.35);
 
     const sun = new THREE.DirectionalLight(0xfff8ee, 1.6);
+    this.sun = sun;
     sun.target.position.set(4, 0, 10);
-    sun.position.copy(SUN_DIRECTION).multiplyScalar(240).add(sun.target.position);
+    this._lightFrom(SUN_DIRECTION);
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
     const cam = sun.shadow.camera;
@@ -195,6 +202,12 @@ export class BuildingScene3D {
     [sky, sun, fill].forEach((light) => light.layers.enable(LIVE_LAYER));
   }
 
+  _lightFrom(direction) {
+    this.sun.position.copy(direction).multiplyScalar(240).add(this.sun.target.position);
+    this.sun.updateMatrix();
+    this.sun.updateMatrixWorld(true);
+  }
+
   /** Goes in small steps, so the page keeps answering while the scene is being put together. */
   async _loadModel() {
     try {
@@ -205,7 +218,7 @@ export class BuildingScene3D {
       this._compileAhead();
       await breathe();
       await this.materials.paint();
-      const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await this.modelFile, '');
+      const { scene } = await new GLTFLoader().setDRACOLoader(draco).parseAsync(await this.modelFile, '');
       // The signs are drawn once, so their typeface has to be there; a slow font server is not waited for.
       await Promise.race([document.fonts.load('600 58px "Plus Jakarta Sans"').catch(() => {}), new Promise((done) => setTimeout(done, 800))]);
       await this._build(scene);
@@ -300,10 +313,17 @@ export class BuildingScene3D {
     compositor.compose(dt);
   }
 
+  /** Where a point of the model stands on the canvas, in CSS pixels. */
+  locate(point) {
+    const at = new THREE.Vector3(...point).project(this.camera);
+    return { x: ((at.x + 1) / 2) * this.size.w, y: ((1 - at.y) / 2) * this.size.h, hidden: at.z > 1 };
+  }
+
   _drawMotion() {
     this.sky.position.copy(this.camera.position);
     this.sky.updateMatrixWorld(true);
     this.compositor.drawMotion();
+    this.onCamera?.();
   }
 
   /** The placeholder ground of the .glb gives way to the detailed site, under the same node. */
@@ -313,7 +333,7 @@ export class BuildingScene3D {
     });
     // Whatever stands on or in the ground leaves its contact shade there.
     const standing = [...this.floors].filter(([name]) => this.underground.has(name)).flatMap(([, f]) => f.targets);
-    this.environment = createEnvironment(this.siteLayout, this.materials, standing);
+    this.environment = createEnvironment(this.siteLayout, this.materials, standing, this.building.ground);
     node.add(this.environment.group);
   }
 
@@ -336,7 +356,7 @@ export class BuildingScene3D {
       this._resize();
       if (this.userMoved) return;
       if (this.entered) this.returnView = this._presetView();
-      else this.travel.jump(this._presetView());
+      else this.travel.jump(this._homeView());
     });
 
     const unmute = () => {
@@ -352,7 +372,7 @@ export class BuildingScene3D {
 
     this.canvas.addEventListener('pointermove', (e) => {
       // A mouse can report several moves per frame; the frame loop looks at the last one only.
-      if (!e.buttons && !this.externalHover) this.pointerEvent = { clientX: e.clientX, clientY: e.clientY };
+      if (!e.buttons && !this.externalHover && !this.section) this.pointerEvent = { clientX: e.clientX, clientY: e.clientY };
     });
 
     this.canvas.addEventListener('pointerleave', () => {
@@ -374,7 +394,7 @@ export class BuildingScene3D {
 
     this.canvas.addEventListener('pointerup', (e) => {
       const moved = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-      if (moved > 6) return;
+      if (moved > 6 || this.section) return;
       const floor = this.getFloor(this._floorAt(e));
       if (floor) this.onSelectFloor?.(floor);
     });
@@ -398,10 +418,20 @@ export class BuildingScene3D {
     this.camera.updateProjectionMatrix();
   }
 
-  _presetView() {
-    const { pos, target } = this.preset;
+  /** How much further a narrow canvas takes the camera away. The haze thins out with it. */
+  _pullBack() {
     const pullBack = Math.max(1, BASE_ASPECT / this.camera.aspect) * (this.camera.aspect < 1 ? 1.08 : 1);
     this.scene.fog.density = FOG_DENSITY / pullBack;
+    return pullBack;
+  }
+
+  _homeView() {
+    return this.section ? this.section.home(this._pullBack()) : this._presetView();
+  }
+
+  _presetView() {
+    const { pos, target } = this.preset;
+    const pullBack = this._pullBack();
     const t = new THREE.Vector3(...target);
     return { pos: new THREE.Vector3(...pos).sub(t).multiplyScalar(pullBack).add(t), target: t, shift: VIEW_SHIFT };
   }
@@ -436,6 +466,10 @@ export class BuildingScene3D {
   /** Orbiting and zooming never take the camera into a wall, where the near plane would cut it open. */
   _keepOutside() {
     const { camera, bounds, controls } = this;
+    if (this.section) {
+      this.section.keepInFront(camera);
+      return;
+    }
     if (camera.position.y < 2) camera.position.y = 2;
     if (!bounds.containsPoint(camera.position)) return;
     const out = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
@@ -464,7 +498,7 @@ export class BuildingScene3D {
   }
 
   highlightFloorFromUI(meshName) {
-    if (!this.ready || this.entered || (meshName && this.muted)) return;
+    if (!this.ready || this.entered || this.section || (meshName && this.muted)) return;
     this.externalHover = Boolean(meshName);
     this._setHovered(meshName);
   }
@@ -547,16 +581,83 @@ export class BuildingScene3D {
     this.floors.forEach(({ index }, name) => {
       this.building.setShown(index, !on || this.underground.has(name));
     });
-    if (this.environment) this.environment.group.visible = !on;
-    this.xray.visible = on;
+    this._arrange();
+  }
+
+  /** Shows what belongs to the state the scene is in: the solid building, the see-through one, or a section. */
+  _arrange() {
+    const { section, seeThrough } = this;
+    this.building.group.visible = !section;
+    if (this.environment) this.environment.group.visible = !section && !seeThrough;
+    this.xray.visible = !section && seeThrough;
     this.renderer.shadowMap.needsUpdate = true;
     this.compositor.history = null;
     this.sceneDirty = true;
   }
 
+  /**
+   * Puts a section in place of the building, while the picture of before fades out over it.
+   * @param {string} id
+   * @param {Parameters<typeof createSection>[2] & { file: string }} cut
+   * @returns {Promise<boolean>} false when another view was asked for in the meantime
+   */
+  async openSection(id, cut) {
+    this.wanted = id;
+    // A link can ask for a section while the building is still on its way.
+    await this.loading;
+    if (!this.ready) throw new Error('Model 3D belum tersedia');
+    if (!this.sections.has(id)) {
+      const model = this._loadSection(cut);
+      model.catch(() => this.sections.delete(id));
+      this.sections.set(id, model);
+    }
+    const section = await this.sections.get(id);
+    if (this.wanted !== id) return false;
+    this._swap(section);
+    return true;
+  }
+
+  /** Back to the whole building, in the view that was chosen last. */
+  closeSection() {
+    this.wanted = null;
+    if (this.section) this._swap(null);
+  }
+
+  async _loadSection(cut) {
+    const { scene } = await new GLTFLoader().setDRACOLoader(draco).loadAsync(asset(cut.file));
+    await breathe();
+    const section = createSection(scene, this.materials, cut);
+    section.group.visible = false;
+    this.scene.add(section.group);
+    return section;
+  }
+
+  _swap(section) {
+    if (!reducedMotion.matches) this.compositor.hold(CHANGE_SECONDS);
+    if (this.section) this.section.group.visible = false;
+    this.pointerEvent = null;
+    this.externalHover = false;
+    this._setHovered(null);
+    this._stepFade(0, { snap: true });
+    this.section = section;
+    this.xrayActive = !section && this.preset.xray;
+    this._setSeeThrough(this.wantsXray);
+    Object.assign(this.controls, ORBIT);
+    if (section) {
+      section.group.visible = true;
+      section.hold(this.controls);
+      this.liveOpacity = 0;
+      this.living?.setOpacity(0);
+      this.canvas.style.cursor = 'grab';
+    }
+    this._lightFrom(section?.sun ?? SUN_DIRECTION);
+    this.userMoved = false;
+    this.travel.jump(this._homeView());
+  }
+
   /** Traffic and people are drawn anew in every frame, so they fade by themselves. */
   _fadeLiving(dt) {
-    const goal = this.seeThrough ? 0 : 1;
+    const goal = this.seeThrough || this.section ? 0 : 1;
     if (!this.living || this.liveOpacity === goal) return;
     const step = reducedMotion.matches ? 1 : dt / CHANGE_SECONDS;
     this.liveOpacity = goal > this.liveOpacity ? Math.min(goal, this.liveOpacity + step) : Math.max(goal, this.liveOpacity - step);
@@ -694,7 +795,7 @@ export class BuildingScene3D {
         this.composeDirty = true;
       }
     }
-    const lively = this.living && !reducedMotion.matches;
+    const lively = this.living && !this.section && !reducedMotion.matches;
     if (lively) this.living.step(dt);
     if (!lively && !this.composeDirty && !compositor.blending) return;
     this.composeDirty = false;
