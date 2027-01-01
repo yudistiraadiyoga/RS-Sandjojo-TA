@@ -109,6 +109,9 @@ function geometries() {
     ],
     far: crownGeometry({ clumps: ROUND.slice(0, 4), cards: 5, card: 0.2, seed: 7 }),
     shrub: crownGeometry({ clumps: [[0, 0.4, 0, 0.42, 0.4], [0.28, 0.3, 0.12, 0.3, 0.3]], cards: 11, card: 0.22, seed: 9 }),
+    // Small plants of the roof gardens: a low bush, and a tuft for grasses and flowers.
+    bush: crownGeometry({ clumps: [[0, 0.42, 0, 0.42, 0.42]], cards: 9, card: 0.25, seed: 12 }),
+    tuft: crownGeometry({ clumps: [[0, 0.45, 0, 0.3, 0.42]], cards: 5, card: 0.34, seed: 13 }),
     trunk: finish(trunkGeometry(), 'bark'),
     palm: palmGeometry(),
     palmTrunk: finish(new THREE.CylinderGeometry(0.014, 0.024, 0.94, 6).translate(0, 0.47, 0), 'bark'),
@@ -180,15 +183,19 @@ export function palms(items, { palm, surface }) {
 
 export const shrubs = (items, { leaf }) => scatter(geometries().shrub, leaf, items);
 
-/** The same plants as plain geometries for a roof garden, which is merged into the building. */
-export function plantGeometries({ trees, shrubs: low }) {
+/**
+ * The same plants as plain geometries for a roof garden, which is merged into the building.
+ * @param {{kind: 't'|'s'|'g'|'v', x: number, y: number, z: number, h: number, w: number, d?: number}[]} items trees, bushes,
+ *   tufts and panels of a green wall, with their size in metres
+ */
+export function plantGeometries(items, seed) {
   const g = geometries();
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const tint = new THREE.Color();
-  const place = (geometry, { x, y, z, h, w, turn: angle, color }) => {
+  const place = (geometry, { x, y, z, h, w, d = w, turn: angle, color }) => {
     const out = geometry.clone();
-    matrix.compose(new THREE.Vector3(x, y, z), turn.setFromAxisAngle(UP, angle), new THREE.Vector3(h * w, h, h * w));
+    matrix.compose(new THREE.Vector3(x, y, z), turn.setFromAxisAngle(UP, angle), new THREE.Vector3(w, h, d));
     out.applyMatrix4(matrix);
     if (color === undefined) return out;
     const c = out.attributes.color;
@@ -196,8 +203,13 @@ export function plantGeometries({ trees, shrubs: low }) {
     for (let i = 0; i < c.count; i += 1) c.setXYZ(i, c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b);
     return out;
   };
-  return {
-    leaves: [...low.map((it) => place(g.shrub, it)), ...trees.map((it) => place(g.broad[crownOf(it)], it))],
-    trunks: bare(trees).map((it) => place(g.trunk, it)),
-  };
+  const dressed = vary(items.map(({ x, z, y }) => [x, z, y]), { h: 1, seed }).map((v, i) => ({ ...v, ...items[i], look: v.kind }));
+  const trees = dressed.filter((it) => it.kind === 't');
+  // Crowns reach about 0.55 from their middle, bushes 0.5 and panels hang flat on their wall.
+  const leaves = dressed.map((it) => {
+    if (it.kind === 't') return place(g.broad[crownOf({ kind: it.look })], { ...it, w: it.w / 1.1 });
+    if (it.kind === 'v') return place(g.shrub, { ...it, turn: 0, w: Math.max(0.3, it.w), d: Math.max(0.3, it.d) });
+    return place(it.kind === 'g' ? g.tuft : g.bush, it);
+  });
+  return { leaves, trunks: bare(trees).map((it) => place(g.trunk, { ...it, w: it.h })) };
 }

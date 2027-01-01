@@ -10,7 +10,6 @@ const STOREY = { color: 0x5f7480, opacity: 0.42 };
 const GROUND = { color: 0x8b9aa2, opacity: 0.5 };
 // Streets run on for hundreds of metres; the drawing stops where the campus does.
 const FRAME = [-262, -80, 104, 250];
-const LEVEL = 0.05;
 
 const lines = (positions, { color, opacity }) => {
   const geometry = new THREE.BufferGeometry();
@@ -20,9 +19,10 @@ const lines = (positions, { color, opacity }) => {
 
 /**
  * @param {THREE.Mesh[]} storeys the plain volumes of the storeys above ground
- * @param {{ parcels: object, field: object }} layout
+ * @param {{ groundLevel: number, parcels: object, field: object }} layout
  */
 export function createXray(storeys, layout) {
+  const LEVEL = layout.groundLevel + 0.05;
   const upper = [];
   const corner = new THREE.Vector3();
   storeys.forEach((mesh) => {

@@ -56,9 +56,9 @@ const FINISHES = {
   fkSoffit: { color: 0xa89079, layer: 'deck' },
   fkFloor: { color: 0xdfdcd5, layer: 'paving' },
   // Skin after the architect's SketchUp model, its colours held back to the soft light of the site.
-  terracotta: { color: 0xad9183, vary: 0.05 },
+  terracotta: { color: 0xb5998b, vary: 0.05 },
   screenGreen: { color: 0x9aa08c },
-  crimson: { color: 0xb8685d },
+  crimson: { color: 0xc4857a },
   bandGrey: { color: 0xc9c6bf, layer: 'concrete' },
   fkWhite: { color: 0xf4f2ed },
   fkGrey: { color: 0xc6c4bf, layer: 'concrete' },
@@ -68,6 +68,34 @@ const FINISHES = {
   fkUnder: { color: 0xdcd9d2 },
   fkDark: { color: 0x7d7973 },
   fkGold: { color: 0xc2b78a },
+  // The model of the architect in its own tones, a step softer.
+  wallCream: { color: 0xece7dc, layer: 'concrete' },
+  planterGrey: { color: 0xb4b1aa, layer: 'concrete' },
+  roofCream: { color: 0xe9e3d6, layer: 'concrete' },
+  roofJoint: { color: 0xcbc3b4 },
+  frameGrey: { color: 0x97948f },
+  frameBrown: { color: 0x86725f },
+  darkMetal: { color: 0x726e69 },
+  stoneMid: { color: 0xc0bcb5, layer: 'concrete' },
+  stoneDark: { color: 0x918e88, layer: 'concrete' },
+  pavingPale: { color: 0xdedad2, layer: 'paving' },
+  brick: { color: 0xc6ac9b, layer: 'paving' },
+  jointGrey: { color: 0xb3aea6 },
+  taupe: { color: 0xcbc2b3, layer: 'concrete' },
+  lawn: { color: 0xa2af8f, layer: 'grass' },
+  soil: { color: 0x9a8878 },
+  hallWood: { color: 0x94796a, layer: 'timber' },
+  hallSlat: { color: 0xb39a83, layer: 'timber', vary: 0.06 },
+  // Sections: what the cut passes through, the ground below, the rooms by use, and the furniture of the model.
+  cut: { color: 0x5b5651 },
+  earth: { color: 0xd8d0c4 },
+  maketTop: { color: 0xe6e2da },
+  zone_public: { color: 0xeddfcd }, zone_ward: { color: 0xecd6c0 }, zone_clinic: { color: 0xdde4d8 },
+  zone_sterile: { color: 0xcfdfd8 }, zone_critical: { color: 0xcfdbe3 }, zone_staff: { color: 0xe9d8c1 },
+  zone_wet: { color: 0xcddde0 }, zone_service: { color: 0xdedbd4 }, zone_garden: { color: 0xc3cfb3 },
+  kitA: { color: 0xf1eee8 }, kitB: { color: 0xdcd8d0 }, kitC: { color: 0xc2beb7 }, kitD: { color: 0xa19a93 },
+  kitE: { color: 0x7f7a75 }, kitF: { color: 0xd0bb9f }, kitG: { color: 0xbcc6bf }, kitH: { color: 0xb8a18a },
+  kitP: { color: 0x857c74 },
   // Letters on the facades.
   sign: { color: 0x5c5a56 },
   signRed: { color: 0xb06157 },
@@ -366,6 +394,29 @@ function patchGlass(shader) {
   totalEmissiveRadiance *= inside * ( 1.0 - frame ) * upright;`);
 }
 
+/**
+ * The white net of the rear facade: wires 14 mm thick, 50 mm apart across and 134 mm up, drawn per pixel. Where they
+ * are finer than a pixel they blend into a veil of the same density, so the net never shimmers.
+ */
+function patchNet(shader) {
+  worldVarying(shader);
+  shader.vertexShader = `attribute vec2 net;\nvarying vec2 vNet;\n${shader.vertexShader}`;
+  after(shader, 'vertexShader', 'begin_vertex', 'vNet = net;');
+  shader.fragmentShader = `varying vec2 vNet;
+float wire( float at, float gap, float r ) {
+  float px = max( fwidth( at ), 1e-5 );
+  float near = clamp( ( r - abs( fract( at / gap + 0.5 ) - 0.5 ) * gap ) / px + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * r / px );
+  return mix( near, 2.0 * r / gap, smoothstep( 0.3, 0.7, px / gap ) );
+}
+${shader.fragmentShader}`;
+  after(shader, 'fragmentShader', 'color_fragment', `
+  if ( vNet.y > 0.5 ) {
+    float across = wire( vNet.x, 0.05, 0.007 );
+    float up = wire( vWorld.y, 0.134, 0.007 );
+    diffuseColor = vec4( 0.91, 0.90, 0.86, 1.0 - ( 1.0 - across ) * ( 1.0 - up ) );
+  }`);
+}
+
 /** Applies the patches and names the variant for the shader cache. */
 function build(material, name, ...patches) {
   // Two-pass drawing of see-through double-sided faces would recompile on every frame.
@@ -418,7 +469,7 @@ export function createMaterials(reflections) {
   const solid = patchFloors(opacities, 'solid');
   const building = {
     solid: { surface: surface('solid', solid), glass: glass('solid', 0x8a9499, 0.42, solid), leaf: leaf('solid', solid) },
-    clear: setSeeThrough(build(new THREE.MeshLambertMaterial({ color: 0xdfe8ec, opacity: 0.3 }), 'clear', patchFloors(opacities, 'clear')), true),
+    clear: setSeeThrough(build(new THREE.MeshLambertMaterial({ color: 0xdfe8ec, opacity: 0.3 }), 'clear', patchNet, patchFloors(opacities, 'clear')), true),
     depth: floorDepth(opacities, 'depth', {}),
     leafDepth: floorDepth(opacities, 'leaf-depth', { map: leafMap, alphaTest: 0.4, side: THREE.DoubleSide }),
   };
@@ -437,8 +488,6 @@ export function createMaterials(reflections) {
     /** Neighbouring blocks: plain matte white. */
     house: build(new THREE.MeshLambertMaterial({ color: 0xf4f3ef }), 'plain', patchSite),
   };
-
-  const sign = (map) => build(new THREE.MeshLambertMaterial({ map }), 'plain', patchSite);
 
   async function paint() {
     const { texture, repeat } = await surfaceLayers();
@@ -461,5 +510,5 @@ export function createMaterials(reflections) {
     return group;
   }
 
-  return { building, site, sign, ground, textures, opacities: opacities.value, paint, samples };
+  return { building, site, ground, textures, opacities: opacities.value, paint, samples };
 }

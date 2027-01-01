@@ -8,6 +8,7 @@ export class Kit {
     this.parts = new Map();
     this.shrubs = [];
     this.trees = [];
+    this.plants = [];
   }
 
   add(finish, ...geometries) {

@@ -131,7 +131,7 @@ function contactMaterial(uniforms) {
  * @param {object} layout src/config/siteContext.js
  * @param {THREE.PerspectiveCamera} camera
  */
-export function createLivingSite({ traffic, walks, people }, camera) {
+export function createLivingSite({ groundLevel, traffic, walks, people }, camera) {
   const group = new THREE.Group();
   group.name = 'Site_Living';
   const rand = seeded(909);
@@ -152,7 +152,7 @@ export function createLivingSite({ traffic, walks, people }, camera) {
       tone: kind === 'ambulans' ? VAN : PAINT[(i * 5) % PAINT.length],
       move(t, out) {
         routes[route].at((((t - start) % period) + period) % period, out);
-        out[6] = ROAD;
+        out[6] += ROAD + groundLevel;
       },
     });
   });
@@ -172,12 +172,12 @@ export function createLivingSite({ traffic, walks, people }, camera) {
         ...dress(role),
         move(t, out) {
           walk.at(t + start, out);
-          out[6] = y;
+          out[6] += y;
         },
       });
     });
   });
-  people.forEach(([x, z, y = 0.16], i) => {
+  people.forEach(([x, z, y], i) => {
     const turn = rand() * Math.PI * 2;
     cast.push({
       ...dress(i % 4 === 1 ? 'medis' : 'pengunjung'),

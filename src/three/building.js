@@ -1,6 +1,7 @@
 /**
  * Takes the finished building out of the .glb, which scripts/exterior/build.mjs writes: one mesh for
  * each kind of material. The floor number travels with each vertex, so floors still fade one by one.
+ * The ground that the architect modelled comes as meshes of its own, so the X-ray can take it away with the campus.
  * The plain shape of every floor stays in the scene for picking, on a layer the camera does not draw.
  */
 
@@ -52,7 +53,11 @@ function unpack(mesh) {
     fill('storey', 1, (d, i) => {
       d[i] = wall.getZ(i);
     });
-  } else if (uv) out.setAttribute('uv', uv);
+  } else if (uv) {
+    out.setAttribute('uv', uv);
+    // The see-through panes carry the pattern of the net there.
+    if (!tone) out.setAttribute('net', uv);
+  }
   else if (tone) {
     projectUVs(out);
     fill('surface', 2, (d, i) => {
@@ -67,31 +72,40 @@ function unpack(mesh) {
  * @param {THREE.Object3D} model scene of the .glb
  * @param {ReturnType<import('./materials.js').createMaterials>} materials
  */
-export function createBuilding(model, { building, opacities }) {
+export function createBuilding(model, { building, site, opacities }) {
   const group = new THREE.Group();
   group.name = 'Building';
+  const ground = new THREE.Group();
+  ground.name = 'Site_Modelled';
   const { solid, clear, depth, leafDepth } = building;
   const solids = [];
-  const add = (kind, material, depthMaterial) => {
-    const source = model.getObjectByName(`Building_${kind}`);
+  const add = (name, material, depthMaterial, home = group) => {
+    const source = model.getObjectByName(name);
     if (!source) return null;
     source.removeFromParent();
     const mesh = new THREE.Mesh(unpack(source), material);
     mesh.receiveShadow = true;
     mesh.castShadow = Boolean(depthMaterial);
     if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
-    group.add(mesh);
-    solids.push(mesh);
+    home.add(mesh);
+    if (home === group) solids.push(mesh);
     return mesh;
   };
-  add('surface', solid.surface, depth);
-  add('glass', solid.glass, depth);
-  add('leaf', solid.leaf, leafDepth);
-  const panes = add('clear', clear);
+  add('Building_surface', solid.surface, depth);
+  add('Building_glass', solid.glass, depth);
+  add('Building_leaf', solid.leaf, leafDepth);
+  const panes = add('Building_clear', clear);
   if (panes) panes.renderOrder = 20;
+  // The ground comes after the building, so hidden ground is never shaded.
+  const earth = add('Site_surface', site.ground, null, ground);
+  if (earth) Object.assign(earth, { castShadow: true, renderOrder: 1 });
+  const plants = add('Site_leaf', site.leaf, null, ground);
+  if (plants) plants.castShadow = true;
+  add('Site_water', site.water, null, ground);
 
   return {
     group,
+    ground,
     solids,
     /** A floor that is not shown casts no shadow either. */
     setShown(index, shown) {

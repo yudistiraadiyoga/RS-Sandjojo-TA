@@ -86,19 +86,3 @@ export function leafTexture() {
   tex.needsUpdate = true;
   return tex;
 }
-
-/** Sign: light letters on a coloured panel. */
-export function signTexture(text, background) {
-  const [canvas, ctx] = canvasOf(512, 96);
-  ctx.fillStyle = background;
-  ctx.fillRect(0, 0, 512, 96);
-  ctx.fillStyle = '#fff4e0';
-  ctx.font = '600 58px "Plus Jakarta Sans", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 256, 51);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}

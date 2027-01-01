@@ -7,18 +7,20 @@
 const STEP = 0.4;
 const RATE = 10; // entries per second
 const FADE = 22;
+const WIDTH = 7; // numbers per entry
 const GENTLE = 0.45; // a turn up to this many radians is taken at full speed
 
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-/** Samples the path every STEP metres, with corners rounded to `radius`. */
-function trace(points, radius, loop) {
+/** Samples the path every STEP metres as [x, z, bend, y], with corners rounded to `radius`. */
+function trace(path, radius, loop) {
+  const points = path.map(([x, z, y = 0]) => [x, z, y]);
   const n = points.length;
   const dense = [];
   const line = (a, b, slow) => {
     const count = Math.max(1, Math.round(dist(a, b) / STEP));
-    for (let i = 0; i < count; i += 1) dense.push([lerp(a[0], b[0], i / count), lerp(a[1], b[1], i / count), slow]);
+    for (let i = 0; i < count; i += 1) dense.push([lerp(a[0], b[0], i / count), lerp(a[1], b[1], i / count), slow, lerp(a[2], b[2], i / count)]);
   };
   const corner = (i) => {
     const p = points[(i + n) % n];
@@ -27,7 +29,7 @@ function trace(points, radius, loop) {
     const next = points[(i + 1) % n];
     const [before, behind] = [dist(p, prev), dist(p, next)];
     const cut = Math.min(radius, before * 0.5, behind * 0.5);
-    const at = (q, d) => [lerp(p[0], q[0], cut / d), lerp(p[1], q[1], cut / d)];
+    const at = (q, d) => [0, 1, 2].map((c) => lerp(p[c], q[c], cut / d));
     return [at(prev, before), p, at(next, behind)];
   };
   const corners = points.map((_, i) => corner(i));
@@ -43,18 +45,20 @@ function trace(points, radius, loop) {
       const count = Math.max(2, Math.round((length * 0.85) / STEP));
       for (let k = 0; k < count; k += 1) {
         const t = k / count;
-        dense.push([0, 1].map((c) => lerp(lerp(a[c], p[c], t), lerp(p[c], b[c], t), t)).concat(slow));
+        const [x, z, y] = [0, 1, 2].map((c) => lerp(lerp(a[c], p[c], t), lerp(p[c], b[c], t), t));
+        dense.push([x, z, slow, y]);
       }
     }
     if (loop || i < n - 1) line(b, corners[(i + 1) % n][0], false);
   }
-  dense.push(loop ? [...dense[0]] : [...points[n - 1], false]);
+  const [x, z, y] = points[n - 1];
+  dense.push(loop ? [...dense[0]] : [x, z, false, y]);
   return dense;
 }
 
 /**
  * @param {object} route
- * @param {number[][]} route.path corners as [x, z]
+ * @param {number[][]} route.path corners as [x, z] or [x, z, y], with y the height above the usual ground
  * @param {number} route.speed metres per second on a straight
  * @param {number} [route.corner] metres per second in a bend
  * @param {number} [route.radius] of the bends, in metres
@@ -95,9 +99,9 @@ export function timetable({ path, speed, corner = speed, radius = 6, loop = fals
   const pace = period ? period / natural : 1;
   const duration = natural * pace;
 
-  // Evenly spaced entries: x, z, heading, metres travelled, speed, size.
+  // Evenly spaced entries: x, z, heading, metres travelled, speed, size, height.
   const count = Math.ceil(duration * RATE) + 1;
-  const table = new Float32Array(count * 6);
+  const table = new Float32Array(count * WIDTH);
   let m = 0;
   let turn = null;
   for (let k = 0; k < count; k += 1) {
@@ -112,15 +116,15 @@ export function timetable({ path, speed, corner = speed, radius = 6, loop = fals
     table.set(
       [
         lerp(dense[a.i][0], dense[b.i][0], f), lerp(dense[a.i][1], dense[b.i][1], f), turn, s, a.i === b.i ? 0 : lerp(v[a.i], v[b.i], f) / pace,
-        loop ? 1 : Math.min(1, s / FADE, (length - s) / FADE),
+        loop ? 1 : Math.min(1, s / FADE, (length - s) / FADE), lerp(dense[a.i][3], dense[b.i][3], f),
       ],
-      k * 6
+      k * WIDTH
     );
   }
 
   return {
     duration,
-    /** Writes [x, z, heading, metres, speed, size]; size is 0 before and after a one-way trip. */
+    /** Writes [x, z, heading, metres, speed, size, height]; size is 0 before and after a one-way trip. */
     at(seconds, out) {
       if (!loop && (seconds < 0 || seconds >= duration)) {
         out.fill(0);
@@ -129,9 +133,9 @@ export function timetable({ path, speed, corner = speed, radius = 6, loop = fals
       const k = (loop ? ((seconds % duration) + duration) % duration : seconds) * RATE;
       const i = Math.min(Math.floor(k), count - 2);
       const f = Math.min(1, k - i);
-      for (let c = 0; c < 6; c += 1) {
-        const a = table[i * 6 + c];
-        const b = table[i * 6 + 6 + c];
+      for (let c = 0; c < WIDTH; c += 1) {
+        const a = table[i * WIDTH + c];
+        const b = table[(i + 1) * WIDTH + c];
         out[c] = a + (b - a) * f;
       }
       return out;

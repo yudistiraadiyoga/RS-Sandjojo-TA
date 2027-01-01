@@ -3,7 +3,7 @@
  * their water and dashed edges show through it, as on a plan, while their Instalasi is on show.
  */
 import * as THREE from 'three';
-import { floorStack } from '../../config/projectConfig.js';
+import { pits as allPits } from '../../config/projectConfig.js';
 
 const LINE = 0x2f5d73;
 const WATER = 0x5f9db4;
@@ -11,7 +11,7 @@ const UNDER = -0.45; // below the slab that the walls of a floor model reach dow
 
 /** @returns {null | { group: THREE.Group, disposables: object[], tags: { inst: string, text: string, spot: THREE.Vector3 }[], show: (instId: string | null) => void, baseOf: (instId: string) => number | undefined }} */
 export function createPits(floorId, [x0, z0]) {
-  const pits = floorStack.pits.filter((p) => p.floor === floorId);
+  const pits = allPits.filter((p) => p.floor === floorId);
   if (!pits.length) return null;
   const group = new THREE.Group();
   const disposables = [];

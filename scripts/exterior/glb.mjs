@@ -1,102 +1,94 @@
-/** Writes meshes to a .glb with small integer attributes and meshopt compression. */
+/** Writes meshes to a .glb with Draco compression, with the encoder that comes with three.js. */
 
-import { MeshoptEncoder } from 'meshoptimizer';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { compileFunction } from 'node:vm';
 
-
+// The encoder is a classic script inside a package of modules, so it cannot be imported or required.
+const path = fileURLToPath(import.meta.resolve('three/examples/jsm/libs/draco/draco_encoder.js'));
+const script = { exports: {} };
+compileFunction(readFileSync(path, 'utf8'), ['module', 'exports', '__filename', '__dirname'], { filename: path })(script, script.exports, path, '');
+// Ready at once. Never await it: the object answers to `then` with itself, which would wait for ever.
+const draco = script.exports();
 
 const align = (n) => (n + 3) & ~3;
+/** Bits per number: positions to 2.5 mm over the whole site, normals to half a degree. */
+const BITS = { POSITION: 16, NORMAL: 8, GENERIC: 14, TEX_COORD: 12 };
+const TYPES = {
+  position: ['POSITION', 5126], normal: ['NORMAL', 5126], float: ['GENERIC', 5126], uv: ['TEX_COORD', 5126], byte: ['GENERIC', 5121], unit: ['COLOR', 5121],
+};
 
-/** Copies the listed components of every vertex into one padded buffer of the given type. */
-function packed(array, size, count, Type, scale, normalise) {
-  const stride = align(size * Type.BYTES_PER_ELEMENT) / Type.BYTES_PER_ELEMENT;
-  const out = new Type(count * stride);
-  for (let i = 0; i < count; i += 1) for (let k = 0; k < size; k += 1) {
-    const v = array[i * size + k] * (scale ?? 1);
-    out[i * stride + k] = Type === Float32Array ? v : Math.round(normalise ? Math.max(-1, Math.min(1, v)) * normalise : v);
-  }
-  return { out, stride: stride * Type.BYTES_PER_ELEMENT };
+/** One mesh as Draco bytes, with the number Draco gave to each attribute. */
+function encode({ index, count, attributes }) {
+  const builder = new draco.MeshBuilder();
+  const mesh = new draco.Mesh();
+  const encoder = new draco.Encoder();
+  builder.AddFacesToMesh(mesh, index.length / 3, index);
+  const ids = Object.fromEntries(Object.entries(attributes).map(([name, { array, size, as }]) => {
+    const [type, component] = TYPES[as];
+    if (component === 5126) return [name, builder.AddFloatAttributeToMesh(mesh, draco[type], count, size, Float32Array.from(array))];
+    const bytes = Uint8Array.from(array, (v) => Math.round(as === 'unit' ? Math.max(0, Math.min(1, v)) * 255 : v));
+    return [name, builder.AddUInt8Attribute(mesh, draco[type], count, size, bytes)];
+  }));
+  Object.entries(BITS).forEach(([type, bits]) => encoder.SetAttributeQuantization(draco[type], bits));
+  encoder.SetSpeedOptions(3, 5);
+  encoder.SetEncodingMethod(draco.MESH_EDGEBREAKER_ENCODING);
+  const out = new draco.DracoInt8Array();
+  const length = encoder.EncodeMeshToDracoBuffer(mesh, out);
+  if (!length) throw new Error('Draco gagal memampatkan mesh');
+  const bytes = Uint8Array.from({ length }, (_, i) => out.GetValue(i) & 255);
+  [out, encoder, mesh, builder].forEach((o) => draco.destroy(o));
+  return { bytes, ids };
 }
 
 /**
- * @param {{name: string, index?: Uint32Array, count: number, attributes: Record<string, {array: ArrayLike<number>, size: number, as: 'position'|'normal'|'unit'|'byte'|'float'}>}[]} meshes
+ * @param {{name: string, parent?: string, index: Uint32Array, count: number, attributes: Record<string, {array: ArrayLike<number>, size: number, as: keyof typeof TYPES}>}[]} meshes
  * @param {object[]} nodes extra nodes of the scene, such as the floors
  */
-export async function writeGlb(meshes, nodes = [], extras = {}) {
-  await MeshoptEncoder.ready;
+export function writeGlb(meshes, nodes = [], extras = {}) {
   const json = {
     asset: { version: '2.0', generator: 'scripts/exterior/build.mjs' },
-    extensionsUsed: ['KHR_mesh_quantization', 'EXT_meshopt_compression'],
-    extensionsRequired: ['KHR_mesh_quantization', 'EXT_meshopt_compression'],
+    extensionsUsed: ['KHR_draco_mesh_compression'],
+    extensionsRequired: ['KHR_draco_mesh_compression'],
     scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], accessors: [], bufferViews: [], buffers: [], extras,
   };
   const chunks = [];
+  const sizes = {};
   let offset = 0;
-  let plain = 0;
-  const view = (bytes, stride, count, mode) => {
-    const source = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const small = mode === 'ATTRIBUTES' ? MeshoptEncoder.encodeVertexBuffer(source, count, stride) : MeshoptEncoder.encodeIndexBuffer(source, count, stride);
-    const pad = align(small.length);
-    const chunk = new Uint8Array(pad);
-    chunk.set(small);
-    chunks.push(chunk);
-    json.bufferViews.push({
-      buffer: 1, byteOffset: plain, byteLength: source.length, ...(mode === 'ATTRIBUTES' && { byteStride: stride }),
-      extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: offset, byteLength: small.length, byteStride: stride, count, mode } },
-    });
-    offset += pad;
-    plain += align(source.length);
-    return json.bufferViews.length - 1;
-  };
   const accessor = (a) => json.accessors.push(a) - 1;
 
   meshes.forEach((mesh) => {
-    let { index, count, attributes } = mesh;
-    if (index) {
-      // Neighbouring triangles next to each other: smaller on the wire and quicker to draw.
-      const [remap, unique] = MeshoptEncoder.reorderMesh(index, true, true);
-      attributes = Object.fromEntries(Object.entries(attributes).map(([name, a]) => {
-        const array = new Float32Array(unique * a.size);
-        for (let i = 0; i < count; i += 1) if (remap[i] !== 0xffffffff) for (let k = 0; k < a.size; k += 1) array[remap[i] * a.size + k] = a.array[i * a.size + k];
-        return [name, { ...a, array }];
-      }));
-      count = unique;
-    }
-    const lo = [Infinity, Infinity, Infinity];
-    const hi = [-Infinity, -Infinity, -Infinity];
-    const { array: p } = attributes.POSITION;
-    for (let i = 0; i < count * 3; i += 1) {
-      lo[i % 3] = Math.min(lo[i % 3], p[i]);
-      hi[i % 3] = Math.max(hi[i % 3], p[i]);
-    }
-    const centre = lo.map((v, k) => (v + hi[k]) / 2);
-    const scale = Math.max(...hi.map((v, k) => v - lo[k])) / 2 || 1;
-    const out = {};
-    Object.entries(attributes).forEach(([name, { array, size, as }]) => {
-      let a = array;
-      if (as === 'position') a = Float32Array.from({ length: count * 3 }, (_, i) => (array[i] - centre[i % 3]) / scale);
-      const [Type, componentType, norm] = {
-        position: [Int16Array, 5122, 32767], normal: [Int8Array, 5120, 127], unit: [Uint8Array, 5121, 255],
-        short: [Uint16Array, 5123, 65535], byte: [Uint8Array, 5121, 0], float: [Float32Array, 5126, 0],
-      }[as];
-      const { out: data, stride } = packed(a, size, count, Type, 1, norm);
-      const acc = { bufferView: view(data, stride, count, 'ATTRIBUTES'), componentType, count, type: `VEC${size}`.replace('VEC1', 'SCALAR'), ...(norm && { normalized: true }) };
+    const { bytes, ids } = encode(mesh);
+    sizes[mesh.name] = bytes.length;
+    json.bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.length });
+    const chunk = new Uint8Array(align(bytes.length));
+    chunk.set(bytes);
+    chunks.push(chunk);
+    offset += chunk.length;
+    const attributes = Object.fromEntries(Object.entries(mesh.attributes).map(([name, { array, size, as }]) => {
+      const a = { componentType: TYPES[as][1], count: mesh.count, type: `VEC${size}`.replace('VEC1', 'SCALAR'), ...(as === 'unit' && { normalized: true }) };
       if (as === 'position') {
-        // In stored integers, as the glTF format asks; the loader derives the bounds for picking from these.
-        acc.min = lo.map((v, k) => Math.round(((v - centre[k]) / scale) * norm));
-        acc.max = hi.map((v, k) => Math.round(((v - centre[k]) / scale) * norm));
+        a.min = [Infinity, Infinity, Infinity];
+        a.max = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < mesh.count * 3; i += 1) {
+          a.min[i % 3] = Math.min(a.min[i % 3], array[i]);
+          a.max[i % 3] = Math.max(a.max[i % 3], array[i]);
+        }
       }
-      out[name] = accessor(acc);
+      return [name, accessor(a)];
+    }));
+    const indices = accessor({ componentType: 5125, count: mesh.index.length, type: 'SCALAR' });
+    json.meshes.push({
+      name: mesh.name,
+      primitives: [{ attributes, indices, mode: 4, extensions: { KHR_draco_mesh_compression: { bufferView: json.bufferViews.length - 1, attributes: ids } } }],
     });
-    const primitive = { attributes: out, mode: 4 };
-    if (index) primitive.indices = accessor({ bufferView: view(index, 4, index.length, 'TRIANGLES'), componentType: 5125, count: index.length, type: 'SCALAR' });
-    json.meshes.push({ name: mesh.name, primitives: [primitive] });
-    const node = json.nodes.push({ name: mesh.name, mesh: json.meshes.length - 1, translation: centre, scale: [scale, scale, scale] }) - 1;
+    const node = json.nodes.push({ name: mesh.name, mesh: json.meshes.length - 1 }) - 1;
     if (mesh.parent) nodes.find((n) => n.name === mesh.parent).children.push(node);
     else json.scenes[0].nodes.push(node);
   });
   nodes.forEach(({ name, children, extras: more }) => json.scenes[0].nodes.push(json.nodes.push({ name, ...(children.length && { children }), ...(more && { extras: more }) }) - 1));
 
-  json.buffers = [{ byteLength: offset }, { byteLength: plain, extensions: { EXT_meshopt_compression: { fallback: true } } }];
+  json.buffers = [{ byteLength: offset }];
   const text = new TextEncoder().encode(JSON.stringify(json));
   const head = new Uint8Array(align(text.length)).fill(32);
   head.set(text);
@@ -112,5 +104,5 @@ export async function writeGlb(meshes, nodes = [], extras = {}) {
     file.set(c, at);
     at += c.length;
   });
-  return file;
+  return { file, sizes };
 }

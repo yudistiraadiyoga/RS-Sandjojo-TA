@@ -1,7 +1,7 @@
 /** The campus around the hospital, drawn from the polygons of the master plan. */
 
 import * as THREE from 'three';
-import { block, boxRing, grow, inset, ringArea, roundedRing, series, slab, within } from './shapes.js';
+import { block, grow, inset, ringArea, roundedRing, series, slab, within } from './shapes.js';
 import { seeded } from './textures.js';
 
 const CURB = 0.13;
@@ -38,9 +38,9 @@ function spread(area, perSquareMetre, rand) {
  * @param {object} plan src/config/masterPlan.js
  * @param {{campus: number[], center: object[]}} masses heights of the campus blocks, which the drawing does not give, and blocks it leaves out
  * @param {{ring: number[][]}} field ground that stays free of scattered trees
- * @param {number[][]} openings boxes where the ground is drawn by something else
+ * @param {{outline: number[][], gates: object, fillers: object}} site the part that the model of the architect draws, and the ways in
  */
-export function campusParts(plan, masses, field, openings) {
+export function campusParts(plan, masses, field, site) {
   const rand = seeded(1207);
   const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [], marking: [] };
   const trees = [];
@@ -56,7 +56,8 @@ export function campusParts(plan, masses, field, openings) {
       .filter((p) => !solids.some((s) => within(p, inset(s, -5) ?? s)))
       .forEach((p) => trees.push([...p, LAWN]));
   });
-  plan.beds.forEach((bed) => {
+  // Only the beds outside the site; the others are in the model.
+  plan.beds.filter(({ ring }) => !ring.some((p) => within(p, site.outline))).forEach((bed) => {
     planter(bed, CURB, 0.42, out);
     bed.soil.forEach((soil) => {
       spread(soil, 0.45, rand).forEach((p) => hedges.push([...p, CURB + 0.4]));
@@ -65,10 +66,9 @@ export function campusParts(plan, masses, field, openings) {
   });
 
   // Streets with their kerbs and medians. The campus is one plate, open where the ramps go down.
-  const { streets, forecourt } = plan;
-  const lift = CURB + 0.03;
+  const { streets } = plan;
   out.asphalt.push(slab(streets.outline, -0.36, 0.04, [...streets.islands, streets.kerb]));
-  out.paving.push(slab(streets.kerb, -0.3, CURB, openings.map(boxRing)), ...streets.footpaths.map(({ ring, holes }) => slab(ring, -0.3, CURB, holes)));
+  out.paving.push(slab(streets.kerb, -0.3, CURB, [site.outline]), ...streets.footpaths.map(({ ring, holes }) => slab(ring, -0.3, CURB, holes)));
   streets.medians.forEach((ring) => {
     out.curb.push(slab(ring, -0.2, LAWN - 0.06));
     out.grass.push(slab(inset(ring, 0.25), 0, LAWN));
@@ -81,14 +81,15 @@ export function campusParts(plan, masses, field, openings) {
     paint([[x0 + a, z0 + b], [x1 + a, z1 + b], [x1 - a, z1 - b], [x0 - a, z0 - b]], 0.045);
   });
 
-  // Lanes in front of the hospital and the parking building.
-  out.lane.push(slab(forecourt.lane, -0.2, lift));
-  out.curb.push(...forecourt.islands.map((ring) => slab(ring, 0, lift + 0.12)));
-  forecourt.arrows.forEach((ring) => paint(ring, lift));
-  forecourt.plots.forEach((plot) => {
-    planter(plot, CURB, 0.2, out);
-    plot.soil.forEach((soil) => spread(soil, 0.5, rand).forEach((p) => hedges.push([...p, CURB + 0.2])));
-  });
+  // Ways in, from the edge of the street up to the ground of the site.
+  const { outline, gates, fillers } = site;
+  const [north, east] = [Math.min(...outline.map(([, z]) => z)), Math.max(...outline.map(([x]) => x))];
+  const slope = (run, height, width) => new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0.05], [run, height + 0.02], [run, height - 0.3], [0, -0.25]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: width, bevelEnabled: false });
+  gates.subeno.forEach(([x0, x1, height]) => out.lane.push(slope(north + 49.4, height, x1 - x0).rotateY(-Math.PI / 2).translate(x1, 0, -49.3)));
+  gates.perkebunan.forEach(([z0, z1, height]) => out.lane.push(slope(71.4 - east, height, z1 - z0).rotateY(Math.PI).translate(71.3, 0, z1)));
+  // Gaps of the model, a little below its own ground.
+  fillers.paving.forEach((box) => out.paving.push(block(box, -0.4, 0.38)));
+  fillers.grass.forEach((box) => out.grass.push(block(box, -0.4, 0.4)));
 
   // Campus blocks as plain volumes with floor lines.
   blocks.forEach(({ ring, holes = [], height, storeys = series(3.8, height - 1, 3.8) }) => {
@@ -188,47 +189,4 @@ export function sportsField({ ring, bands, track, pitch }) {
     series(x - goal, x + goal + 0.01, goal / 5).forEach((post) => bar([post, back, post, back], 0, high * 0.8, 0.01));
   });
   return { parts: out };
-}
-
-/** Lot of Gedung FK: ring drive, ramps to the parking floor and to the drop-off, planters and pond. */
-export function facultyLot({ faculty: lot }) {
-  const rand = seeded(311);
-  const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [] };
-  const hedges = [];
-  const TOP = 0.74;
-  const RAMPS = [[1, 37.8, 16.9, 43.1, 'down'], [39.9, 37.8, 56.1, 43.1, 'up']];
-  const hole = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-
-  out.lane.push(slab([[-9.3, 36], [68.6, 36], [68.6, 84.3], [-9.3, 84.3]], -0.3, CURB + 0.03, RAMPS.map(hole)));
-  const slope = (x0, x1, z0, z1, y0, y1) => {
-    const s = new THREE.Shape([[x0, y0], [x1, y1], [x1, y1 - 0.3], [x0, y0 - 0.3]].map(([x, y]) => new THREE.Vector2(x, y)));
-    return new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0);
-  };
-  const LOW = -2.5;
-  out.asphalt.push(slope(1, 16.9, 37.8, 43.1, CURB, LOW), slope(39.9, 56.1, 37.8, 43.1, LOW, CURB));
-  RAMPS.forEach(([x0, z0, x1, z1]) => out.curb.push(block([x0, z0 - 0.2, x1, z0], LOW - 0.6, 3.6), block([x0, z1, x1, z1 + 0.2], LOW - 0.6, 3.6)));
-
-  // Raised court between the two wings, and the platform of the drop-off with a ramp on both sides.
-  out.paving.push(
-    block([-1.4, 43.3, 59, 75.2], -0.2, TOP + 0.2), block([17.2, 37.8, 39.6, 43.3], -0.2, TOP + 0.2), block([13.6, 75.2, 44.4, 80.9], -0.2, TOP + 0.2)
-  );
-  out.lane.push(slope(1.5, 13.6, 75.6, 80.9, CURB, TOP), slope(44.4, 56.3, 75.6, 80.9, TOP, CURB));
-
-  const plant = (bed, y, height, density) => {
-    planter(bed, y, height, out);
-    bed.soil.forEach((soil) => spread(soil, density, rand).forEach((p) => hedges.push([...p, y + height])));
-  };
-  lot.belts.forEach((bed) => plant(bed, CURB, TOP + 0.3, 0.7));
-  // The first bed lies beside the ring drive, the others stand on the raised court.
-  lot.beds.forEach((bed, i) => plant(bed, i ? 0.8 : CURB, 0.42, 0.5));
-  lot.terraces.forEach((bed, i) => plant(bed, 0, 0.75 - i * 0.3, 0.45));
-  plant(lot.strip, CURB, 0.3, 0.3);
-  out.curb.push(slab(lot.island, 0, 1.12));
-
-  return {
-    parts: out,
-    hedges,
-    trees: [[24.1, 41.8, 1.2], [33.1, 41.9, 1.2], [28.7, 46.2, 1.2], [32.8, 51.5, 1.2], ...series(48, 80, 8).map((z) => [66.6, z, 0.4]), ...series(-6, 54, 10).map((x) => [x, 82.4, 0.7])],
-    water: slab(lot.pond, 1, 1.17),
-  };
 }
