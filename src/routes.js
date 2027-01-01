@@ -26,6 +26,9 @@ export const ROUTES = [
   { path: '/mep', page: 'mep', title: titled('MEP'), description: 'Model mekanikal, elektrikal, dan plambing tembus pandang.' },
 ];
 
+/** Halaman untuk alamat yang tidak ada di atas. */
+export const NOT_FOUND = { path: '/404', page: 'tidakAda', title: titled('Halaman tidak ditemukan'), description: 'Alamat ini tidak ada di situs.' };
+
 /** Alamat lain yang diarahkan ke salah satu rute di atas. */
 export const ALIASES = { '/konsep': CHAPTERS[0].path };
 

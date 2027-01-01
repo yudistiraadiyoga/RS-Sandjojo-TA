@@ -241,7 +241,7 @@ for (const width of widths.length ? widths : [1440, 390]) {
     await page.goto(`${base}/tidak-ada`, { timeout: 90000 });
     await page.waitForTimeout(800);
     // A server may answer with 404 or with the site itself; either way the visitor gets a page with a way out.
-    ensure((await page.locator('a[href="/"]').count()) > 0, 'tidak ada jalan kembali');
+    ensure(await page.locator('#page a[href="/"]').isVisible(), 'tidak ada jalan kembali');
     problems.splice(before, problems.length - before, ...problems.slice(before).filter((p) => !p.includes('404')));
   });
   await context.close();

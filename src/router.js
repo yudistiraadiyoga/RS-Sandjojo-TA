@@ -4,7 +4,7 @@
  * alive instead of unmounted and has `pause()` and `resume(ctx)`.
  */
 
-import { HOME, ROUTES, canonical, findRoute } from './routes.js';
+import { NOT_FOUND, canonical, findRoute } from './routes.js';
 import { prefersReducedMotion } from './utils/dom.js';
 
 const PAGES = {
@@ -13,6 +13,7 @@ const PAGES = {
   arsitektural: () => import('./pages/arsitektural.js'),
   struktural: () => import('./pages/struktural.js'),
   mep: () => import('./pages/mep.js'),
+  tidakAda: () => import('./pages/tidakAda.js'),
 };
 const KEPT = 'landing';
 const RELOADED = 'sandjojo-reloaded';
@@ -61,7 +62,7 @@ export function createRouter({ host, keptHost, onStart, onShow }) {
   }
 
   async function show(url, { restore = null } = {}) {
-    const route = findRoute(url.pathname) ?? ROUTES[0];
+    const route = findRoute(url.pathname) ?? NOT_FOUND;
     const mine = (visit += 1);
     const first = !current;
     const again = current?.route.page === route.page;
@@ -187,7 +188,6 @@ export function createRouter({ host, keptHost, onStart, onShow }) {
     start() {
       const url = new URL(location.href);
       if (findRoute(url.pathname)) url.pathname = canonical(url.pathname);
-      else url.pathname = HOME;
       history.replaceState({ key: entry }, '', url);
       return show(url);
     },

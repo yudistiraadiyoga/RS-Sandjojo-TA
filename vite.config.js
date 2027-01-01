@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import * as config from './src/config/projectConfig.js';
-import { ALIASES, HOME, ROUTES, canonical, findRoute } from './src/routes.js';
+import { ALIASES, HOME, NOT_FOUND, ROUTES, canonical, findRoute } from './src/routes.js';
 
 const LANDING = 'src/pages/landing.html';
 // Folders a file can simply be dropped into, see src/data/pendingAssetsConfig.js.
@@ -51,7 +51,7 @@ function pages(versions) {
       .replace(/(<meta name="description" content=")[^"]*/, `$1${escapeHtml(route.description ?? config.project.pageDescription)}`)
       .replace('<html lang="id"', `<html lang="id" data-page="${route.page}"`);
   };
-  const routeOf = (url = HOME) => findRoute(url.split(/[?#]/)[0]) ?? ROUTES[0];
+  const routeOf = (url = HOME) => findRoute(url.split(/[?#]/)[0]) ?? NOT_FOUND;
 
   return {
     name: 'pages',
@@ -74,6 +74,7 @@ function pages(versions) {
       index.source = documentFor(html, ROUTES[0]);
       const copies = [...ROUTES.slice(1), ...Object.entries(ALIASES).map(([path, to]) => ({ ...findRoute(to), path }))];
       copies.forEach((route) => this.emitFile({ type: 'asset', fileName: `${route.path.slice(1)}/index.html`, source: documentFor(html, route) }));
+      this.emitFile({ type: 'asset', fileName: '404.html', source: documentFor(html, NOT_FOUND) });
     },
     writeBundle({ dir }) {
       DROP_FOLDERS.map((name) => resolve(dir, name, 'README.md')).filter((file) => existsSync(file)).forEach((file) => rmSync(file));

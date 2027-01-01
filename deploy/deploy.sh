@@ -73,7 +73,7 @@ main() {
     fi
 
     local path
-    for path in / /konsep/bentuk /arsitektural /struktural /mep /models/RS_Sandjojo_Sample.glb /section/C.glb /denah/denah_GF.webp /renders/render_lobby_spine.jpg; do
+    for path in / /konsep/bentuk /arsitektural /struktural /mep /404.html /models/RS_Sandjojo_Sample.glb /section/C.glb /denah/denah_GF.webp /renders/render_lobby_spine.jpg; do
         curl -fsS -o /dev/null "http://127.0.0.1:$port$path" && echo "OK  $path"
     done
     echo "Selesai. Buka http://IP_VPS:$port"
