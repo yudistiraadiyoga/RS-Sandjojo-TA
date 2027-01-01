@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bridgeworkOf } from '../../data/bridges.js';
 import { asset } from '../../utils/assets.js';
 import { createPits } from './pits.js';
 import { createWalkers } from './walkers.js';
@@ -107,9 +108,9 @@ float outside(vec2 p) { return smoothstep(.62, .38, texture2D(uMask, (p - uMaskB
 /**
  * Lets a room stand out: outside the mask walls are cut low, furniture shrinks, and all fades to the backdrop.
  * All materials of a floor share the uniforms, so one value moves the whole floor. A `whole` part, such as a
- * ramp, is not cut at the height of the walls.
+ * ramp, is not cut at the height of the walls. What lies inside one of the `cuts` is left out.
  */
-function focusable(material, uniforms, { instanced = false, whole = false } = {}) {
+function focusable(material, uniforms, { instanced = false, whole = false, cuts = [] } = {}) {
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
@@ -130,13 +131,18 @@ function focusable(material, uniforms, { instanced = false, whole = false } = {}
       .replace(
         '#include <clipping_planes_fragment>',
         instanced ? '' : `vOut = outside(vSpot.xz);
-          if (vSpot.y > mix(${whole ? '99.' : 'WALL_TOP'}, WALL_LOW, vOut)) discard;`
+          if (vSpot.y > mix(${whole ? '99.' : 'WALL_TOP'}, WALL_LOW, vOut)) discard;
+          ${cuts.map((c) => `if (all(greaterThan(vec4(vSpot.xz, ${glsl(c[1])}, ${glsl(c[3])}), vec4(${glsl(c[0])}, ${glsl(c[2])}, vSpot.xz)))) discard;`).join('\n')}`
       )
       .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uBackdrop, vOut * .72);');
   };
-  material.customProgramCacheKey = () => `focus-${instanced}-${whole}-${before.toString().length}`;
+  material.customProgramCacheKey = () => `focus-${instanced}-${whole}-${cuts.join()}-${before.toString().length}`;
   return material;
 }
+
+const glsl = (n) => n.toFixed(3);
+
+const glassPane = () => new THREE.MeshBasicMaterial({ color: 0x9fc4c4, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
 
 /** Lawn and timber floors in the soft tones of the model outside: how far to go there, the colour, and the mean brightness of the picture. */
 const TONES = { Floor_garden: { share: 0.8, colour: 0xb8c6a5, mean: 0.191 }, Floor_staff: { share: 0.7, colour: 0xc9b094, mean: 0.443 }, Floor_ward: { share: 0.7, colour: 0xc9b094, mean: 0.443 } };
@@ -191,14 +197,19 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   };
   loadKit('kit').catch(() => {});
   const plan = step(request(`${id}.json`)).then((file) => file.text()).then(JSON.parse);
-  const [{ scene }, data, floorLight, wallLight] = await Promise.all([
+  const bridgework = bridgeworkOf(floorId);
+  const own = bridgework.part && !around ? `${bridgework.part}.glb` : null;
+  const [{ scene }, data, bridge, floorLight, wallLight] = await Promise.all([
     step(request(`${id}.glb`)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
     plan,
+    own && step(request(own)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
     ...LIGHTS.map(map),
   ]);
 
   await step(breathe());
-  filesOf(id).forEach((file) => files.delete(file));
+  [...filesOf(id), own].forEach((file) => files.delete(file));
+  const [x0, z0] = data.origin;
+  const cuts = bridgework.cuts.map(([a, b, c, d]) => [a - x0, b - x0, c - z0, d - z0]);
   const box = new THREE.Box2().setFromPoints(data.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
   const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 4;
   const corner = new THREE.Vector4((box.min.x + box.max.x - size) / 2, (box.min.y + box.max.y - size) / 2, size, size);
@@ -218,7 +229,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     const { name } = o.material;
     const old = o.material;
     if (name === 'Glass') {
-      o.material = new THREE.MeshBasicMaterial({ color: 0x9fc4c4, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+      o.material = glassPane();
       o.renderOrder = 2;
     } else if (name === 'Caps' || name === 'Fittings') {
       // Doors, frames and handles of an architect's model carry their light in their colours.
@@ -233,12 +244,22 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     }
     // Furniture first, then walls, then floors: what they hide is then never shaded.
     if (name === 'Walls' || name === 'Caps' || name === 'Fittings') o.renderOrder = -1;
-    focusable(o.material, uniforms, { whole: name.startsWith('Floor_ramp') || name === 'Fittings' });
+    focusable(o.material, uniforms, { whole: name.startsWith('Floor_ramp') || name === 'Fittings', cuts });
     o.matrixAutoUpdate = false;
     disposables.push(o.geometry, o.material);
     if (old.map) disposables.push(old.map);
   });
   group.add(scene);
+  // The bridge carries its light in its colours, and lies on the axes of the site so that both buildings can show it.
+  bridge?.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const glass = o.name === 'BridgeGlass';
+    o.material = focusable(glass ? glassPane() : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms);
+    o.renderOrder = glass ? 2 : -1;
+    o.geometry.translate(-x0, 0, -z0);
+    disposables.push(o.geometry, o.material);
+  });
+  if (bridge) group.add(bridge.scene);
   const pits = around && !whole ? null : createPits(floorId, data.origin);
   if (pits) {
     group.add(pits.group);

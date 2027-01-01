@@ -237,7 +237,7 @@ export const HOSPITAL_FLOORS = [
     planImage: '/denah/denah_L6.webp',
     summary: 'Rawat inap standar 42 tempat tidur, non-standar 25 tempat tidur, Medical Digital Library, dan Roof Garden.',
     description:
-      'Unit standar 42 tempat tidur dimulai dari Blok Barat. Unit non-standar 25 tempat tidur berada di Blok Timur dan sayapnya. Jembatan di sisi selatan menghubungkan lantai ini dengan lantai 6 Gedung FK.',
+      'Unit standar 42 tempat tidur dimulai dari Blok Barat. Unit non-standar 25 tempat tidur berada di Blok Timur dan sayapnya. Jembatan ke Gedung FK berada satu lantai di bawah.',
     installations: [
       {
         id: 'l6-west',
@@ -305,8 +305,8 @@ export const HOSPITAL_FLOORS = [
       {
         id: 'l6-library',
         num: '04',
-        name: 'Medical Digital Library dan Jembatan ke Gedung FK',
-        area: '130 m²',
+        name: 'Medical Digital Library',
+        area: '110 m²',
         category: 'Akademik',
         color: '#d9a441',
         hx: 69.3, hy: 72.6,
@@ -314,13 +314,13 @@ export const HOSPITAL_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_l6_library.jpg',
         description:
-          'Perpustakaan digital berada di ujung sayap timur, di sebelah koridor mahasiswa. Koridor ini berlanjut menjadi jembatan tertutup ke lantai 6 Gedung FK.',
+          'Perpustakaan digital berada di ujung sayap timur, di sebelah koridor mahasiswa.',
         circulation: 'Mahasiswa masuk lewat pintu berlabel Student Access. Jalurnya terpisah dari koridor kamar pasien.',
-        academicRole: 'Mahasiswa berjalan dari auditorium Gedung FK ke bangsal rawat inap tanpa berpindah lantai, dan bahan belajar tersedia di pintu masuknya.',
+        academicRole: 'Mahasiswa menemukan bahan belajar di pintu masuk bangsal, satu lantai di atas jembatan dari Gedung FK.',
         specs: [
           'Rak buku dan meja komputer',
           'Student Access',
-          'Jembatan ke Gedung FK pada +28,00 m',
+          'Jembatan ke Gedung FK di lantai 5',
         ],
       },
       {
@@ -359,7 +359,7 @@ export const HOSPITAL_FLOORS = [
     planImage: '/denah/denah_L5.webp',
     summary: 'Rawat inap non-standar 52 tempat tidur, ibu dan anak 20 serta 12 tempat tidur, dan Roof Garden.',
     description:
-      'Mulai lantai ini, Blok Barat berubah dari parkir menjadi rawat inap dan menyatu dengan Blok Timur. Unit ibu dan anak berada satu lantai di atas Labor and Delivery Unit.',
+      'Mulai lantai ini, Blok Barat berubah dari parkir menjadi rawat inap dan menyatu dengan Blok Timur. Unit ibu dan anak berada satu lantai di atas Labor and Delivery Unit. Jembatan tertutup di sisi selatan menuju lantai 5 Gedung FK.',
     installations: [
       {
         id: 'l5-nonstd',
@@ -530,7 +530,7 @@ export const HOSPITAL_FLOORS = [
         id: 'l4-fk-bridge',
         num: '04',
         name: 'Jembatan ke Fakultas Kedokteran',
-        area: '280 m²',
+        area: '400 m²',
         category: 'Akademik',
         color: '#5b8c5a',
         hx: 64.3, hy: 52.4,
@@ -563,7 +563,7 @@ export const HOSPITAL_FLOORS = [
     planImage: '/denah/denah_L3.webp',
     summary: 'Hemodialisis, kemoterapi, One Day Care, endoskopi, rehabilitasi medik, dan CSSD.',
     description:
-      'Layanan terapi terjadwal dikumpulkan di satu lantai yang terhubung datar dengan parkir 3F. CSSD berada satu lantai di atas kamar operasi.',
+      'Layanan terapi terjadwal dikumpulkan di satu lantai yang terhubung datar dengan parkir 3F. CSSD berada satu lantai di atas kamar operasi. Jembatan tertutup di sisi selatan menuju lantai 3 Gedung FK.',
     installations: [
       {
         id: 'l3-hd',
@@ -710,7 +710,7 @@ export const HOSPITAL_FLOORS = [
     planImage: '/denah/denah_L2.webp',
     summary: 'OK 1 sampai 5, Cathlab, ICU 8, ICCU 3, ICU isolasi 2, PICU 4, dan NICU 4 tempat tidur.',
     description:
-      'Kamar operasi dan Cathlab berada di satu sayap, sedangkan 21 tempat tidur intensif berada di sayap lain. Lobby lift medik terletak di antaranya. Pengunjung ICU memakai koridor publik di tepi luar.',
+      'Kamar operasi dan Cathlab berada di satu sayap, sedangkan 21 tempat tidur intensif berada di sayap lain. Lobby lift medik terletak di antaranya. Pengunjung ICU memakai koridor publik di tepi luar, yang berlanjut menjadi jembatan taman ke lantai 2 Gedung FK.',
     installations: [
       {
         id: 'l2-ok',

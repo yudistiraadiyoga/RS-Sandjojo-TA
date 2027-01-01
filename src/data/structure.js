@@ -29,7 +29,7 @@ export const structureLayers = [
       ['Ujung tiang', '-26,000 m, menunggu hasil sondir'],
       ['Tie beam', '415 bentang, 200 × 400 s/d 500 × 800 mm'],
       ['Dinding penahan', 'tebal 250 mm'],
-      ['Dasar GWT', '-8,000 m'],
+      ['Dasar GWT', '-6,000 m'],
       ['Dasar IPAL', '-11,000 m'],
     ],
   },

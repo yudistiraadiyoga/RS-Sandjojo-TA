@@ -332,6 +332,8 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
         if (hit.z > 1) [x, y] = [w - x, h];
         x = THREE.MathUtils.clamp(x, halfW + EDGE, Math.max(halfW + EDGE, w - halfW - EDGE));
         y = THREE.MathUtils.clamp(y, halfH + EDGE, h - halfH - EDGE - RESET_ROW);
+        // These are wider than a number, so one beside the note may still reach over it.
+        if (x - halfW < noteCorner.right) y = Math.min(y, noteCorner.top - halfH - 6);
       }
       // Whole pixels keep the text sharp, as each label is a layer of its own.
       const place = `translate(${snap(x - label.halfSize[0])}px, ${snap(y - label.halfSize[1])}px)`;
@@ -493,14 +495,14 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   /** Goes on where the buildings meet: the near end of the neighbour or, on a shared storey, all of it, at its true place and level. */
   async function joinBeyond(target, mine) {
     const { loadFloorModel } = await import('../three/interior/floorModel.js');
-    for (const { id, at, rise, whole } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
+    for (const { id, here, at, whole } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
       const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at, whole });
       const [x0, z0] = model?.data.origin ?? [];
       if (mine !== ticket || !model) {
         part.dispose();
         return;
       }
-      part.group.position.set(part.data.origin[0] - x0, rise, part.data.origin[1] - z0);
+      part.group.position.set(part.data.origin[0] - x0, 0, part.data.origin[1] - z0);
       part.uniforms.uOpen.value = 0;
       part.uniforms.uStand.value = 1;
       await part.furnish(() => {});
@@ -525,9 +527,9 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
       gate.textContent = `${buildings.find((b) => b.id === next.building).name} ${next.code}`;
       gate.addEventListener('click', () => onSelectFloor(next));
       labels.append(gate);
-      const [x, y] = [at[0] - x0, z0 - at[1]];
+      const [x, y] = [here[0] - x0, z0 - here[1]];
       const touches = (inst) => (model?.data.sections[inst.id] ?? []).some((ring) => covers([ring], x, y) || ring.some((p) => Math.hypot(p[0] - x, p[1] - y) < TOUCHES));
-      beyond.push({ model: part, gate, touches, spot: new THREE.Vector3(x, 3.2, -y) });
+      beyond.push({ model: part, gate, touches, spot: new THREE.Vector3(at[0] - x0, 3.2, at[1] - z0) });
     }
   }
 

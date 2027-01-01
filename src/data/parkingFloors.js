@@ -294,11 +294,11 @@ export const PARKING_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_psb_gwt.jpg',
         description:
-          'Ground water tank berada di bawah pelat Semi-Basement, dari -3,20 m sampai dasar -8,00 m. Isinya dua tangki 86 m³, dua tangki 120 m³, dan penampungan air hujan. Ruang pompa dan filter berada di lantai ini.',
+          'Ground water tank berada di bawah pelat Semi-Basement, dari -3,20 m sampai dasar -6,00 m. Isinya dua tangki 86 m³, dua tangki 120 m³, dan penampungan air hujan. Ruang pompa dan filter berada di lantai ini.',
         circulation: 'Teknisi masuk dari area parkir staf ke pump room.',
         academicRole: 'Kapasitas ground water tank berjumlah 412 m³ dan dapat dipakai saat membahas cadangan air rumah sakit.',
         specs: [
-          'Elevasi dasar -8,00 m',
+          'Elevasi dasar -6,00 m',
           '2 tangki 86 m³ dan 2 tangki 120 m³',
           'Storage air hujan',
           'Pump room',

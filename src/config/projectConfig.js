@@ -92,6 +92,6 @@ export const drawing = {
  * `inner` adalah sekat antarbak menurut denah, [x0, z0, x1, z1].
  */
 export const pits = [
-  { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-8,00 m', height: 4.8, floor: 'PSB', inst: 'psb-gwt', outline: [[-51.85, -31.23], [-33.45, -31.23], [-33.45, -18.88], [-45.95, -18.88], [-45.95, -22.48], [-51.85, -22.48]], inner: [[-45.89, -31.23, -45.89, -22.48], [-45.78, -28.69, -33.45, -28.69], [-45.78, -26.09, -33.45, -26.09], [-45.78, -22.57, -33.45, -22.57]] },
+  { building: 'parking', name: 'Ground Water Tank', code: 'GWT', elevation: '-6,00 m', height: 2.8, floor: 'PSB', inst: 'psb-gwt', outline: [[-51.85, -31.23], [-33.45, -31.23], [-33.45, -18.88], [-45.95, -18.88], [-45.95, -22.48], [-51.85, -22.48]], inner: [[-45.89, -31.23, -45.89, -22.48], [-45.78, -28.69, -33.45, -28.69], [-45.78, -26.09, -33.45, -26.09], [-45.78, -22.57, -33.45, -22.57]] },
   { building: 'hospital', name: 'Instalasi Pengolahan Air Limbah', code: 'IPAL', elevation: '-11,00 m', height: 3.6, floor: 'B1', inst: 'b1-ipal', outline: [[-3.65, -26.53], [21.25, -26.53], [21.25, -20.88], [-3.65, -20.88]] },
 ];
