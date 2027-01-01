@@ -20,11 +20,6 @@ const BLOCK_ZONES = [
 /** Bagian lembar T-01 yang tampil lebih dulu. */
 const BLOCK_FRAME = [262, 21, 950, 741];
 
-/** Instalasi yang konturnya memuat dua hal berbeda: [nama, warna] untuk tiap ring. */
-const SPLIT = {
-  'gf-library': [['Student Access dan Medical Digital Library'], ['Garden', '#7fa577']],
-};
-
 /**
  * @param {string|null} floorId id lantai rumah sakit, atau null untuk Block Plan
  * @param {number} [margin] ruang di sekeliling bangunan dalam titik lembar; 64 masih memuat gelembung grid dan ukuran
@@ -42,11 +37,11 @@ export function coloredPlan(floorId, margin = 64) {
   let number = 0;
   const parts = (inst) => {
     const rings = SECTION_SHAPES[inst.id].map((ring) => ring.map(place));
-    return SPLIT[inst.id]?.map(([name, color = inst.color], i) => ({ name, color, rings: [rings[i]] })) ?? [{ name: inst.name, color: inst.color, rings }];
+    return { name: inst.name, color: inst.color, rings };
   };
   const groups = floors.map((floor) => ({
     name: floors.length > 1 ? (floor.building === 'parking' ? 'Gedung Parkir' : 'Rumah Sakit') : '',
-    items: floor.installations.filter((inst) => SECTION_SHAPES[inst.id]).flatMap(parts).map((part) => {
+    items: floor.installations.filter((inst) => SECTION_SHAPES[inst.id]).map(parts).map((part) => {
       number += 1;
       return { ...part, opacity: 0.5, number: String(number), mark: markOf(part.rings) };
     }),

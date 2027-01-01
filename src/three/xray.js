@@ -3,6 +3,7 @@
  * lots and streets as lines on the ground. Surfaces laid over each other would hide the basement again.
  */
 import * as THREE from 'three';
+import { bodies } from '../config/campusBuildings.js';
 import { masterPlan } from '../config/masterPlan.js';
 import { setSeeThrough } from './materials.js';
 
@@ -54,7 +55,7 @@ export function createXray(storeys, layout) {
   const { outline, islands, kerb, medians } = masterPlan.streets;
   [outline, ...islands, kerb, ...medians].forEach(ring);
   Object.values(layout.parcels).forEach(([x0, z0, x1, z1]) => ring([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]));
-  [...[...masterPlan.buildings, ...layout.masses.center].map((b) => b.ring), layout.field.ring].forEach(ring);
+  [...bodies.map((b) => b.ring), layout.field.ring].forEach(ring);
 
   const group = new THREE.Group();
   group.name = 'Xray';

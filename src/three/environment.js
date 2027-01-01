@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { masterPlan } from '../config/masterPlan.js';
-import { campusParts, sportsField } from './campus.js';
+import { bodies } from '../config/campusBuildings.js';
+import { canopy, fieldFence } from '../config/campusStructures.js';
+import { campusBuildings, campusParts, fenceParts, plazaCanopy, sportsField } from './campus.js';
 import { finish } from './materials.js';
 import { block, series, weld, within } from './shapes.js';
 import { groundMap } from './textures.js';
@@ -30,6 +32,9 @@ function plantingPlaces(clumps, free) {
   };
 }
 
+const shelter = new THREE.Box3().setFromPoints(canopy.points.map((p) => new THREE.Vector3(...p).divideScalar(100)));
+const underCanopy = (x, z) => x > shelter.min.x && x < shelter.max.x && z > shelter.min.z && z < shelter.max.z;
+
 function lampPlaces(free) {
   const row = (from, to, step, place) => series(from, to, step).map((v) => ({ h: 1, ...place(v) }));
   const across = Math.PI / 2;
@@ -42,7 +47,8 @@ function lampPlaces(free) {
     ...row(-134, -24, 22, (x) => ({ x, z: 128.4, turn: across })),
     ...row(-36, 80, 19, (z) => ({ x: -16.2, z, turn: 0 })),
     ...row(-24, 30, 27, (x) => ({ x: x * 0.2 - 130, z: x + 92, turn: 0 })),
-  ].filter(({ x, z }) => free([x, z]));
+    ...fieldFence.lamps.map(([x, z]) => ({ x, z, h: 1.25, turn: Math.atan2(z - 72, -56 - x) })),
+  ].filter(({ x, z }) => free([x, z]) && !underCanopy(x, z));
 }
 
 const SHADE_BOX = [-330, -100, 110, 340];
@@ -119,7 +125,7 @@ export function createEnvironment(layout, { site, ground }, standing, modelled) 
     weld(mergeGeometries(pairs.flatMap(([name, parts]) => parts.map((g, i) => finish(g, name, i + 1)))));
 
   // Ground, streets and paving
-  const campus = campusParts(masterPlan, layout.masses, layout.field, { outline: layout.siteOutline, gates: layout.gates, fillers: layout.fillers });
+  const campus = campusParts(masterPlan, layout.field, { outline: layout.siteOutline, gates: layout.gates, fillers: layout.fillers });
   const field = sportsField(layout.field);
   const drawn = (name) => [campus, field].flatMap(({ parts }) => parts[name] ?? []);
   const flatGround = finished([
@@ -129,7 +135,14 @@ export function createEnvironment(layout, { site, ground }, standing, modelled) 
   // Drawn after the building and the site, so hidden ground is never shaded.
   add(mergeGeometries([flatGround, weld(terrainGeometry())]), site.ground).renderOrder = 1;
 
-  add(finished([['model', campus.parts.model]]), site.surface, true);
+  const { walls, roofs, facades } = campusBuildings(layout.groundLevel);
+  add(finished([['campusWall', walls], ['roofCream', [...roofs, plazaCanopy(layout.groundLevel)]], ['pole', fenceParts()]]), site.surface, true);
+  facades.forEach(({ parts, at }) => {
+    const mesh = new THREE.InstancedMesh(finished(parts), site.surface, at.length);
+    at.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  });
   const town = neighbours(site, 131);
   group.add(...town.meshes, ...farTrees(vary(town.trees, { h: 11, spread: 0.6, w: 1.1, seed: 21 }), site));
 
@@ -158,7 +171,7 @@ export function createEnvironment(layout, { site, ground }, standing, modelled) 
 
   ground.map.value = paintGround({
     standing, hedges, trees,
-    rings: [...masterPlan.buildings, ...layout.masses.center].map((b) => b.ring),
+    rings: bodies.map((b) => b.ring),
   });
   ground.box.value.set(SHADE_BOX[0], SHADE_BOX[1], SHADE_BOX[2] - SHADE_BOX[0], SHADE_BOX[3] - SHADE_BOX[1]);
 

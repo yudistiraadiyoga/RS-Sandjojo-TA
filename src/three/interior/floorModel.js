@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { bridgeworkOf } from '../../data/bridges.js';
+import { bridgeworkOf, standsOn } from '../../data/bridges.js';
+import { outsideOf } from '../../data/outside.js';
 import { asset } from '../../utils/assets.js';
 import { createPits } from './pits.js';
 import { createWalkers } from './walkers.js';
@@ -47,7 +48,11 @@ async function download(file, options, attempt = 0) {
   throw new Error(`${file}: ${response.status}`);
 }
 
-const filesOf = (id) => [`${id}.glb`, `${id}.json`, ...LIGHTS.map((name) => `${id}_${name}.webp`)];
+const filesOf = (floorId) => {
+  const id = floorId.toLowerCase();
+  const outside = outsideOf(floorId);
+  return [`${id}.glb`, `${id}.json`, ...LIGHTS.map((name) => `${id}_${name}.webp`), ...(outside ? [`${id}_luar.glb`] : []), ...(outside?.picture ? [`${id}_luar.webp`] : [])];
+};
 
 function request(file, options) {
   if (!files.has(file)) {
@@ -58,7 +63,7 @@ function request(file, options) {
   return files.get(file);
 }
 
-export const prefetchFloor = (floorId) => filesOf(floorId.toLowerCase()).forEach((file) => request(file, { priority: 'low' }));
+export const prefetchFloor = (floorId) => filesOf(floorId).forEach((file) => request(file, { priority: 'low' }));
 
 function loadKit(name) {
   if (!kits.has(name)) {
@@ -75,16 +80,20 @@ function loadKit(name) {
   return kits.get(name);
 }
 
+/** Plants and garden furniture come in a file of their own. Their names start with this, and their colours hold their light. */
+const isGreen = (kind) => kind.startsWith('t_');
+
 /** Vehicles, plant and kitchen pieces sit in a second file, fetched with the first floor that needs one. */
 async function loadParts(data) {
-  const kit = await loadKit('kit');
+  let kit = await loadKit('kit');
   const kinds = [...new Set([...Object.keys(data.items), ...data.walk.flatMap((w) => (w.push ? [w.k, w.push] : [w.k]))])];
+  if (kinds.some(isGreen)) kit = new Map([...kit, ...(await loadKit('taman'))]);
   if (kinds.every((kind) => kit.has(kind))) return kit;
   const parts = new Map([...kit, ...(await loadKit('teknik'))]);
   const missing = kinds.filter((kind) => !parts.has(kind));
   if (missing.length) {
     // A floor without a few pieces of equipment is worth more than no floor.
-    console.error(`Alat tidak ada di kit.glb maupun teknik.glb: ${missing.join(', ')}`);
+    console.error(`Alat tidak ada di kit.glb, teknik.glb, maupun taman.glb: ${missing.join(', ')}`);
     missing.forEach((kind) => delete data.items[kind]);
     data.walk = data.walk.filter((w) => parts.has(w.k) && (!w.push || parts.has(w.push)));
   }
@@ -191,7 +200,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     texture.needsUpdate = true;
     texture.flipY = false;
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.channel = 1;
+    texture.channel = name === 'luar' ? 0 : 1;
     texture.anisotropy = anisotropy;
     return texture;
   };
@@ -199,17 +208,34 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   const plan = step(request(`${id}.json`)).then((file) => file.text()).then(JSON.parse);
   const bridgework = bridgeworkOf(floorId);
   const own = bridgework.part && !around ? `${bridgework.part}.glb` : null;
-  const [{ scene }, data, bridge, floorLight, wallLight] = await Promise.all([
+  const outside = outsideOf(floorId);
+  // Without its garden a floor still opens, with the lawns of its own model.
+  const garden = outside && Promise.all([
+    step(request(`${id}_luar.glb`)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
+    outside.picture && map('luar'),
+  ]).catch((error) => {
+    signal?.throwIfAborted();
+    console.warn(`Bagian luar lantai ${floorId} tidak termuat`, error);
+    return null;
+  });
+  const [{ scene }, data, bridge, grounds, floorLight, wallLight] = await Promise.all([
     step(request(`${id}.glb`)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
     plan,
     own && step(request(own)).then((file) => file.arrayBuffer()).then((data) => gltf.parseAsync(data, BASE)),
+    garden,
     ...LIGHTS.map(map),
   ]);
 
+  const [open, picture] = grounds ?? [];
+  const beside = grounds ? outside : null;
+
   await step(breathe());
-  [...filesOf(id), own].forEach((file) => files.delete(file));
+  [...filesOf(floorId), own].forEach((file) => files.delete(file));
   const [x0, z0] = data.origin;
-  const cuts = bridgework.cuts.map(([a, b, c, d]) => [a - x0, b - x0, c - z0, d - z0]);
+  const onFloor = ([a, b, c, d]) => [a - x0, b - x0, c - z0, d - z0];
+  const cuts = bridgework.cuts.map(onFloor);
+  const lawns = (beside?.lawns ?? []).map(onFloor);
+  const cleared = (beside?.cleared ?? []).map(onFloor);
   const box = new THREE.Box2().setFromPoints(data.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
   const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 4;
   const corner = new THREE.Vector4((box.min.x + box.max.x - size) / 2, (box.min.y + box.max.y - size) / 2, size, size);
@@ -223,7 +249,7 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   const uniforms = { uMask: { value: mask }, uMaskBox: { value: corner }, uFocus: { value: 0 }, uOpen: { value: 1 }, uStand: { value: 0 }, uBackdrop: { value: backdrop } };
 
   const group = new THREE.Group();
-  const disposables = [mask, floorLight, wallLight];
+  const disposables = [mask, floorLight, wallLight, ...(picture ? [picture] : [])];
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const { name } = o.material;
@@ -244,12 +270,12 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     }
     // Furniture first, then walls, then floors: what they hide is then never shaded.
     if (name === 'Walls' || name === 'Caps' || name === 'Fittings') o.renderOrder = -1;
-    focusable(o.material, uniforms, { whole: name.startsWith('Floor_ramp') || name === 'Fittings', cuts });
+    focusable(o.material, uniforms, { whole: name.startsWith('Floor_ramp') || name === 'Fittings', cuts: [...cuts, ...(name === 'Floor_garden' ? lawns : []), ...(name.startsWith('Floor') ? cleared : [])] });
     o.matrixAutoUpdate = false;
     disposables.push(o.geometry, o.material);
     if (old.map) disposables.push(old.map);
   });
-  group.add(scene);
+  if (!beside?.alone) group.add(scene);
   // The bridge carries its light in its colours, and lies on the axes of the site so that both buildings can show it.
   bridge?.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -260,6 +286,19 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     disposables.push(o.geometry, o.material);
   });
   if (bridge) group.add(bridge.scene);
+  // Gardens, ramps and the roof lie on the same axes. Their ground is one picture with its light, and the rest holds it in its colours.
+  open?.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const kinds = {
+      OutGround: () => new THREE.MeshBasicMaterial({ map: picture, side: THREE.DoubleSide }),
+      OutGlass: glassPane,
+    };
+    o.material = focusable((kinds[o.name] ?? (() => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })))(), uniforms, { whole: o.name === 'OutWhole' });
+    o.renderOrder = { OutGlass: 2, OutGround: 0 }[o.name] ?? -1;
+    o.geometry.translate(-x0, 0, -z0);
+    disposables.push(o.geometry, o.material);
+  });
+  if (open) group.add(open.scene);
   const pits = around && !whole ? null : createPits(floorId, data.origin);
   if (pits) {
     group.add(pits.group);
@@ -267,7 +306,8 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   }
 
   const joint = around && !whole && [around[0] - data.origin[0], data.origin[1] - around[1]];
-  const isNear = ([x, y]) => !joint || Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS;
+  const isOwn = joint ? standsOn(floorId, around) : () => true;
+  const isNear = ([x, y]) => !joint || (Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS && isOwn(data.origin[1] - y));
   let walkers = null;
   let disposed = false;
 
@@ -278,11 +318,12 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     if (disposed) return;
     const inside = new THREE.Group();
     const solid = focusable(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { instanced: true });
-    disposables.push(solid);
+    const green = focusable(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, { instanced: true });
+    disposables.push(solid, green);
     Object.entries(data.items).forEach(([kind, all]) => {
       const rows = all.filter(isNear);
       if (!rows.length) return;
-      const mesh = new THREE.InstancedMesh(parts.get(kind), solid, rows.length);
+      const mesh = new THREE.InstancedMesh(parts.get(kind), isGreen(kind) ? green : solid, rows.length);
       placements(rows).forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.frustumCulled = false;
       mesh.renderOrder = -2;

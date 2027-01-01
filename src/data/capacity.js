@@ -19,7 +19,7 @@ export const PROGRAMMES = {
 };
 
 /**
- * Isi tiap lantai dari kiri ke kanan: [instalasi, kelompok, nama pendek, nomor ring bila konturnya memuat dua hal].
+ * Isi tiap lantai dari kiri ke kanan: [instalasi, kelompok, nama pendek].
  * `area` luas lantai pada P-06, tabel luas lantai rumah sakit dan parkir.
  */
 const TOWER = [
@@ -28,9 +28,9 @@ const TOWER = [
   { floor: 'L5', area: 3968, beds: 84, rooms: [['l5-nonstd', 'inap', 'Rawat inap non-standar'], ['l5-mc-std', 'inap', 'Ibu dan anak'], ['l5-mc-nonstd', 'inap', 'Ibu dan anak'], ['l5-garden', 'taman', 'Roof garden']] },
   { floor: 'L4', area: 4205, deck: '+17,50', cars: 24, motos: 30, rooms: [['p4-car', 'parkir', 'Mobil'], ['p4-moto', 'parkir', 'Motor'], ['l4-bpjs', 'klinik', 'Poliklinik BPJS'], ['l4-delivery', 'kritis', 'Persalinan'], ['l4-comm', 'publik', 'Komersial'], ['l4-fk-bridge', 'taman', 'Taman, jembatan']] },
   { floor: 'L3', area: 4232, deck: '+13,30', cars: 24, motos: 30, rooms: [['p3-car', 'parkir', 'Mobil'], ['p3-moto', 'parkir', 'Motor'], ['l3-hd', 'klinik', 'Hemodialisis'], ['l3-chemo', 'klinik', 'Kemoterapi'], ['l3-odc', 'klinik', 'One Day Care'], ['l3-rehab', 'klinik', 'Rehabilitasi'], ['l3-cssd', 'servis', 'CSSD'], ['l3-garden', 'taman', 'Roof garden']] },
-  { floor: 'L2', area: 4352, deck: '+9,10', beds: 21, cars: 24, motos: 30, rooms: [['p2-car', 'parkir', 'Mobil'], ['p2-moto', 'parkir', 'Motor'], ['l2-ok', 'kritis', 'Kamar operasi'], ['l2-cathlab', 'kritis', 'Cathlab'], ['l2-icu', 'kritis', 'ICU, ICCU'], ['l2-picu-nicu', 'kritis', 'PICU, NICU']] },
+  { floor: 'L2', area: 4352, deck: '+9,10', beds: 21, cars: 24, motos: 30, rooms: [['p2-car', 'parkir', 'Mobil'], ['p2-moto', 'parkir', 'Motor'], ['l2-ok', 'kritis', 'Kamar operasi'], ['l2-cathlab', 'kritis', 'Cathlab'], ['l2-icu', 'kritis', 'ICU, ICCU'], ['l2-picu-nicu', 'kritis', 'PICU, NICU'], ['l2-garden', 'taman', 'Roof garden']] },
   { floor: 'L1', area: 3790, deck: '+3,90', beds: 18, cars: 27, motos: 30, rooms: [['p1-car', 'parkir', 'Mobil'], ['p1-moto', 'parkir', 'Motor'], ['l1-exec', 'klinik', 'Executive clinic'], ['l1-lab', 'klinik', 'Laboratorium'], ['l1-isolasi', 'inap', 'Isolasi'], ['l1-coas', 'didik', 'Coas room']] },
-  { floor: 'GF', area: 5343, cars: 21, rooms: [['pg-car', 'parkir', 'Mobil'], ['gf-ugd', 'kritis', 'UGD dan PONEK'], ['gf-radiologi', 'klinik', 'Radiologi'], ['gf-mcu', 'klinik', 'MCU'], ['gf-lobby', 'publik', 'Lobby, admisi'], ['gf-library', 'didik', 'Library', 0], ['gf-library', 'taman', 'Garden', 1]] },
+  { floor: 'GF', area: 5343, cars: 21, rooms: [['pg-car', 'parkir', 'Mobil'], ['gf-ugd', 'kritis', 'UGD dan PONEK'], ['gf-radiologi', 'klinik', 'Radiologi'], ['gf-mcu', 'klinik', 'MCU'], ['gf-lobby', 'publik', 'Lobby, admisi'], ['gf-library', 'didik', 'Library'], ['gf-garden', 'taman', 'Garden, working space']] },
   { floor: 'SB', area: 4718, rooms: [['psb-gwt', 'servis', 'GWT'], ['psb-gen', 'servis', 'Genset, workshop'], ['sb-loading', 'servis', 'Loading dock'], ['sb-pharmacy', 'servis', 'Farmasi'], ['sb-nutrition', 'servis', 'Gizi'], ['sb-medgas', 'servis', 'Gas medis']] },
   { floor: 'B1', area: 1744, rooms: [['b1-tps', 'servis', 'TPS, loading'], ['b1-mortuary', 'servis', 'Mortuary'], ['b1-laundry', 'servis', 'Laundry'], ['b1-ipal', 'servis', 'IPAL']] },
 ];
@@ -65,12 +65,10 @@ const squareMetres = (text) => Number(text.replace(/\s*m².*/, '').replace('.', 
 /**
  * Luas satu ruang dalam m2, diukur dari konturnya pada denah. Bila selisihnya dengan data lantai paling banyak 3%, dipakai angka data.
  * @param {string} id
- * @param {number} [ring] satu ring saja, untuk kontur yang memuat dua hal
  */
-export function measuredArea(id, ring) {
+export function measuredArea(id) {
   const inst = installations.get(id);
-  const rings = ring === undefined ? SECTION_SHAPES[id] : [SECTION_SHAPES[id][ring]];
-  const measured = rings.reduce((sum, r) => sum + areaOf(r), 0) / inst.scale ** 2;
+  const measured = SECTION_SHAPES[id].reduce((sum, r) => sum + areaOf(r), 0) / inst.scale ** 2;
   const stated = squareMetres(inst.area);
   return STATED[id] ?? (Math.abs(measured / stated - 1) <= 0.03 ? stated : Math.round(measured));
 }
@@ -89,8 +87,8 @@ function ready(rows, top) {
       code: id.startsWith('F') ? id.slice(1).replace(/^(\d)$/, '$1F').replace(/^G$/, 'GF') : floor.code,
       elevation: floor.elevation.split(' ')[0].replace('-', '−'),
       area: area ?? squareMetres(floor.area),
-      rooms: rooms.map(([inst, programme, short, ring]) => ({
-        programme, short, name: ring === undefined ? installations.get(inst).name : short, area: measuredArea(inst, ring),
+      rooms: rooms.map(([inst, programme, short]) => ({
+        programme, short, name: installations.get(inst).name, area: measuredArea(inst),
       })),
     };
   });

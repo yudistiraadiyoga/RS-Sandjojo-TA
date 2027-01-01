@@ -55,7 +55,7 @@ export function createWalkers(allWalks, standing, parts, prepare) {
   shadows.frustumCulled = false;
   shadows.renderOrder = 1;
   const m = new THREE.Matrix4();
-  standing.forEach(([x, y], i) => shadows.setMatrixAt(i, m.makeTranslation(x, 0.012, -y)));
+  standing.forEach(([x, y, z], i) => shadows.setMatrixAt(i, m.makeTranslation(x, z + 0.012, -y)));
 
   const routes = walks.map(({ p, s, k, push, d }, i) => {
     const points = p.map(([x, y]) => new THREE.Vector2(x, -y));

@@ -33,7 +33,8 @@ export const FK_FLOORS = [
         circulation: 'Tidak dilewati pengguna. Teknisi masuk dari tangga darurat.',
         academicRole: 'Bentang atap menjelaskan mengapa auditorium ditempatkan di lantai teratas.',
         specs: [
-          'Bidang atap 31 × 21 m',
+          'Bidang atap 31 × 21 m pada denah',
+          'Atap model SKP 31,9 × 33 m termasuk tritisan',
           'Menutup tiga auditorium 6F',
         ],
       },

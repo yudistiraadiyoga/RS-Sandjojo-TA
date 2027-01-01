@@ -44,6 +44,17 @@ export const bridgeworkOf = (floorId) => ({
   cuts: CUTS[floorId] ?? [],
 });
 
+/**
+ * The plants and people of a garden bridge are listed with both floors it joins. Shown beside the other one, a floor keeps
+ * only what stands on its own side of the bridge.
+ * @returns {(z: number) => boolean} whether something at `z`, on the axes of the site, belongs to `floorId` seen from `at`
+ */
+export function standsOn(floorId, at) {
+  const shared = BRIDGES.some((b) => b.garden && b.floors.includes(floorId) && b.at.some(([x, z]) => x === at[0] && z === at[1]));
+  if (!shared) return () => true;
+  return floorId.startsWith('F') ? (z) => z >= at[1] : (z) => z <= at[1];
+}
+
 const PLACES = { F: (b) => (b.garden ? 'Gedung FK, jembatan taman' : 'Gedung FK, jembatan tertutup'), P: (b) => (b.whole ? 'Gedung Parkir, jalur mobil' : 'Gedung Parkir, jembatan') };
 
 /** Lantai yang tersambung, untuk halaman Konsep: dulu ke Gedung FK, lalu ke Gedung Parkir. */

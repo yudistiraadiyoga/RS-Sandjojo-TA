@@ -5,7 +5,7 @@
  *
  * Jalan umum, median, jalur kampus, plaza, taman, dan halaman RS ada di masterPlan.js, langsung dari DWG.
  *
- * Yang tidak ada ukurannya di gambar dan hanya indikatif: tinggi blok kampus, massa sekitar, trek dan garis lapangan,
+ * Yang tidak ada ukurannya di gambar dan hanya indikatif: massa di luar kampus, trek dan garis lapangan,
  * letak pohon tambahan, lampu, lalu lintas, dan figur manusia.
  */
 
@@ -55,24 +55,6 @@ export const field = {
   bands: [0, 14.2, 37.3, 62.3, 85.4, 102],
   track: { center: [34, 51], radius: 17.205, straight: 45.022, lanes: 6, lane: 1 },
   pitch: { width: 30, length: 56, circle: 5, area: [18, 8], goalArea: [9, 3], spot: 6, goal: [5, 2] },
-};
-
-/**
- * `campus`: tinggi blok kampus, berurutan dengan `buildings` di masterPlan.js. Tingginya tidak digambar sehingga hanya indikatif.
- * `center`: Innovative Program Center. Master Plan hanya menulis namanya, jadi bentuk, tinggi, dan garis lantainya
- * (`storeys`, tinggi lantai di atas dasar) diambil dari model SketchUp arsitek, diletakkan mengikuti Gedung FK.
- */
-export const masses = {
-  campus: [15, 13, 14, 14],
-  center: [
-    {
-      ring: [[-3.1, 112.9], [-4.5, 169.7], [52.4, 170.7], [53.7, 115]],
-      holes: [[[13, 153.6], [13.7, 130.2], [36.6, 130.8], [35.9, 154.3]]],
-      height: 25.2,
-      storeys: [7, 12.6, 16.8, 21],
-    },
-    { ring: [[35.2, 170.7], [35, 181.2], [2.1, 180.2], [1.7, 194.4], [51.7, 195.8], [52.4, 170.7]], height: 12.6, storeys: [7] },
-  ],
 };
 
 /** Orang yang berdiri di [x, z, tinggi pijakan], di luar jalur kendaraan dan jalur jalan kaki. */

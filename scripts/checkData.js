@@ -7,6 +7,7 @@ import { bentuk, fasad } from '../src/data/conceptText.js';
 import { EXTERNAL_FLOW } from '../src/data/conceptExternalFlow.js';
 import { MASS } from '../src/data/conceptMass.js';
 import { FLOORS } from '../src/data/index.js';
+import { outsideOf } from '../src/data/outside.js';
 import { coloredPlans, pendingImages, teachingRooms } from '../src/data/pendingAssetsConfig.js';
 import { SECTION_SHAPES } from '../src/data/sectionShapes.js';
 import { CHAPTERS, findRoute } from '../src/routes.js';
@@ -74,7 +75,7 @@ menu.forEach((path) => expect(findRoute(path), `index.html: tautan "${path}" buk
 CHAPTERS.forEach((c) => expect(menu.includes(c.path), `index.html: bab "${c.label}" tidak ada di menu Konsep`));
 
 /** Nama mesh di berkas alat bersama; lantai menempatkannya lewat `items` dan `walk`. */
-const kitParts = new Set(['kit', 'teknik'].flatMap((kit) => readGltf(`/interior/${kit}.glb`).meshes.map((m) => m.name)));
+const kitParts = new Set(['kit', 'teknik', 'taman'].flatMap((kit) => readGltf(`/interior/${kit}.glb`).meshes.map((m) => m.name)));
 
 for (const id of config.interiorFloors) {
   expect(floorIds.includes(id), `interiorFloors: lantai "${id}" tidak ada di data`);
@@ -82,10 +83,12 @@ for (const id of config.interiorFloors) {
   [`${name}.glb`, `${name}.json`, `${name}_floor.webp`, `${name}_wall.webp`].forEach((file) =>
     expect(inPublic(`/interior/${file}`), `Lantai ${id}: berkas public/interior/${file} tidak ditemukan`)
   );
+  const outside = outsideOf(id);
+  if (outside) ['glb', ...(outside.picture ? ['webp'] : [])].forEach((kind) => expect(inPublic(`/interior/${name}_luar.${kind}`), `Lantai ${id}: berkas public/interior/${name}_luar.${kind} tidak ditemukan`));
   if (!inPublic(`/interior/${name}.json`)) continue;
   const { items, walk } = JSON.parse(readFileSync(new URL(`../public/interior/${name}.json`, import.meta.url)));
   new Set([...Object.keys(items), ...walk.flatMap((w) => [w.k, ...(w.push ? [w.push] : [])])]).forEach((kind) =>
-    expect(kitParts.has(kind), `Lantai ${id}: alat "${kind}" tidak ada di kit.glb maupun teknik.glb`)
+    expect(kitParts.has(kind), `Lantai ${id}: alat "${kind}" tidak ada di kit.glb, teknik.glb, maupun taman.glb`)
   );
 }
 

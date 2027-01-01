@@ -1,7 +1,9 @@
 /** The campus around the hospital, drawn from the polygons of the master plan. */
 
 import * as THREE from 'three';
-import { block, grow, inset, ringArea, roundedRing, series, slab, within } from './shapes.js';
+import { bays, bodies, onRoof, places } from '../config/campusBuildings.js';
+import { canopy, fieldFence } from '../config/campusStructures.js';
+import { block, grow, inset, ringArea, series, slab, within } from './shapes.js';
 import { seeded } from './textures.js';
 
 const CURB = 0.13;
@@ -36,17 +38,15 @@ function spread(area, perSquareMetre, rand) {
 
 /**
  * @param {object} plan src/config/masterPlan.js
- * @param {{campus: number[], center: object[]}} masses heights of the campus blocks, which the drawing does not give, and blocks it leaves out
  * @param {{ring: number[][]}} field ground that stays free of scattered trees
  * @param {{outline: number[][], gates: object, fillers: object}} site the part that the model of the architect draws, and the ways in
  */
-export function campusParts(plan, masses, field, site) {
+export function campusParts(plan, field, site) {
   const rand = seeded(1207);
-  const out = { curb: [], grass: [], paving: [], lane: [], model: [], asphalt: [], marking: [] };
+  const out = { curb: [], grass: [], paving: [], lane: [], asphalt: [], marking: [] };
   const trees = [];
   const hedges = [];
-  const blocks = [...plan.buildings.map((b, i) => ({ ...b, height: masses.campus[i] })), ...masses.center];
-  const solids = [...blocks.map((b) => b.ring), field.ring];
+  const solids = [...bodies.map((b) => b.ring), field.ring];
 
   plan.lawns.forEach((ring) => {
     out.curb.push(slab(ring, -0.2, LAWN - 0.06));
@@ -91,14 +91,6 @@ export function campusParts(plan, masses, field, site) {
   fillers.paving.forEach((box) => out.paving.push(block(box, -0.4, 0.38)));
   fillers.grass.forEach((box) => out.grass.push(block(box, -0.4, 0.4)));
 
-  // Campus blocks as plain volumes with floor lines.
-  blocks.forEach(({ ring, holes = [], height, storeys = series(3.8, height - 1, 3.8) }) => {
-    out.model.push(slab(ring, 0, height, holes));
-    const wide = inset(ring, -0.3);
-    const cores = holes.map((h) => inset(h, 0.3)).filter(Boolean);
-    storeys.forEach((y) => out.model.push(slab(wide, y, y + 0.35, cores)));
-  });
-
   // Seats around the plaza, and the wide steps north of it.
   const mix = (t) => BOWL.outer.map(([x, z], i) => [THREE.MathUtils.lerp(BOWL.inner[i][0], x, t), THREE.MathUtils.lerp(BOWL.inner[i][1], z, t)]);
   for (let k = 0; k < 7; k += 1) out.paving.push(slab([...mix(k / 7), ...mix((k + 1) / 7).reverse()], 0, CURB + 0.3 * (k + 1)));
@@ -106,6 +98,77 @@ export function campusParts(plan, masses, field, site) {
   for (let k = 0; k < 8; k += 1) out.paving.push(block([-101.2 + k * 0.95, 37, -100.25 + k * 0.95, 57.5], 0, CURB + 0.16 * (k + 1)));
 
   return { parts: out, trees, hedges };
+}
+
+// The roof reaches this far over the walls, and its edge this far beyond that.
+const EAVES = 0.26;
+const CORNICE = 0.56;
+
+/** Seen from afar only the faces that look outward count: the front, and the flanks of what stands out. */
+function bayParts(boxes) {
+  const faces = new Map();
+  boxes.forEach(([name, x0, x1, y0, y1, z0, z1]) => {
+    const quads = [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]];
+    if (z1 - z0 > 0.15) quads.push([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]);
+    if (x1 - x0 > 3.9) quads.push([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
+    const list = faces.get(name) ?? faces.set(name, []).get(name);
+    quads.forEach(([a, b, c, d]) => list.push(...a, ...b, ...c, ...a, ...c, ...d));
+  });
+  return [...faces].map(([name, points]) => {
+    const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.computeVertexNormals();
+    return [name, [geometry]];
+  });
+}
+
+/**
+ * The buildings round the campus, after the model of the architect: walls and roof per building, and the bays of the
+ * facades as instances. `level` is the height at which the campus is drawn.
+ * @returns {{ walls: THREE.BufferGeometry[], roofs: THREE.BufferGeometry[], facades: { parts: [string, THREE.BufferGeometry[]][], at: THREE.Matrix4[] }[] }}
+ */
+export function campusBuildings(level) {
+  const walls = [];
+  const roofs = [];
+  bodies.forEach(({ ring, holes, roof }) => {
+    const top = roof - level;
+    walls.push(slab(inset(ring, EAVES + 0.03), 0, top - 0.05, holes.map((h) => inset(h, -EAVES - 0.03))));
+    walls.push(slab(inset(ring, -CORNICE), top - 0.05, top + 0.85, [ring]), ...holes.map((h) => slab(h, top - 0.05, top + 0.85, [inset(h, CORNICE)])));
+    roofs.push(slab(ring, top - 0.05, top, holes));
+  });
+  onRoof.forEach(([ring, from, to]) => walls.push(slab(ring, from - level, to - level)));
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const facades = Object.entries(places).map(([kind, rows]) => ({
+    parts: bayParts(bays[kind]),
+    at: Array.from({ length: rows.length / 6 }, (_, i) => {
+      const [x, z, y, turn, wide, high] = rows.slice(i * 6, i * 6 + 6);
+      return new THREE.Matrix4().compose(
+        new THREE.Vector3(x / 100, y / 100 - level, z / 100),
+        new THREE.Quaternion().setFromAxisAngle(up, THREE.MathUtils.degToRad(turn / 10)),
+        new THREE.Vector3(wide / 400, high / 400, 1)
+      );
+    }),
+  }));
+  return { walls, roofs, facades };
+}
+
+/** The folded canopy over the stage of the plaza, seen from both sides. */
+export function plazaCanopy(level) {
+  const corner = (i) => canopy.points[i].map((v, axis) => v / 100 - (axis === 1 ? level : 0));
+  const points = canopy.faces.flatMap(([a, b, c]) => [a, b, c, a, c, b].flatMap(corner));
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** The nets beside the sports field: posts, and the rails that carry the net. */
+export function fenceParts() {
+  const HIGH = 6;
+  const along = ([x0, z0, x1, z1], r) => [x0 - r, z0 - r, x1 + r, z1 + r];
+  return [
+    ...fieldFence.posts.map(([x, z]) => block(along([x, z, x, z], 0.06), 0, HIGH)),
+    ...fieldFence.nets.flatMap((span) => [0.5, HIGH / 2, HIGH - 0.06].map((y) => block(along(span, 0.025), y, 0.05))),
+  ];
 }
 
 /** Outline of a running track, `out` metres outside its inner kerb. */

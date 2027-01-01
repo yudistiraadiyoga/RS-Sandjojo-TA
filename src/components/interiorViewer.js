@@ -210,12 +210,12 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
   }
   // Nearly straight down, as the camera has no "up" when it looks along the vertical.
   const planView = () => framed(outline(), 0.004, 0, 1.12);
-  const floorView = () => framed(outline(), 0.8, 0.42, 1.04);
+  const floorView = () => framed(outline(), 0.8, 0.42, model.data.extent ? 1.1 : 1.04);
   // Long rooms are seen from their long side, whichever brings the camera nearest.
   const roomView = (inst) => ROOM_TURNS.map((turn) => framed(pointsOf(inst), 0.74, turn, 1.06, model.pits?.baseOf(inst.id))).reduce((a, b) => (b.distance < a.distance * 0.92 ? b : a));
 
   const toFloor = ([x, y]) => new THREE.Vector2(x, -y);
-  const outline = () => [model.data.outline, ...Object.values(model.data.sections).flat()].flat().map(toFloor);
+  const outline = () => [model.data.outline, model.data.extent ?? [], ...Object.values(model.data.sections).flat()].flat().map(toFloor);
   /** A small part far from the rest would push the camera away, so the view is set on the main part. */
   const pointsOf = (inst) => {
     const rings = model.data.sections[inst.id];
@@ -604,8 +604,8 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     model.uniforms.uFocus.value = 0;
     const { x, y } = model.box.getSize(new THREE.Vector2());
     controls.minDistance = 5;
-    controls.maxDistance = Math.max(x, y) * 2.6;
     resize();
+    controls.maxDistance = Math.max(Math.max(x, y) * 2.6, floorView().distance * 1.1);
     setView(rise ? planView() : floorView());
     // Shaders are compiled and textures sent before the first visible frame.
     await renderer.compileAsync(scene, camera);

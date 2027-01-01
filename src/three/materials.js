@@ -55,6 +55,10 @@ const FINISHES = {
   fkRoof: { color: 0xe3dfd7 },
   fkSoffit: { color: 0xa89079, layer: 'deck' },
   fkFloor: { color: 0xdfdcd5, layer: 'paving' },
+  // Buildings round the campus: dark glass and timber frames turned light, so that they stay behind the hospital.
+  campusWall: { color: 0xeae7df, layer: 'concrete' },
+  campusGlass: { color: 0x9fadb3 },
+  campusFrame: { color: 0x8c8078 },
   // Skin after the architect's SketchUp model, its colours held back to the soft light of the site.
   terracotta: { color: 0xb5998b, vary: 0.05 },
   screenGreen: { color: 0x9aa08c },
@@ -119,7 +123,6 @@ const FINISHES = {
   track: { color: 0xb98374 },
   terrain: { color: 0xffffff, layer: 'grass' },
   marking: { color: 0xf8f7f3 },
-  model: { color: 0xf4f3ef },
   bridge: { color: 0xc9c5bd },
   pole: { color: 0xb3afa7 },
   bark: { color: 0xa59483 },
