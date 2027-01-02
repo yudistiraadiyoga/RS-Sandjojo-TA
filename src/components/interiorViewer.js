@@ -492,17 +492,17 @@ export function createInteriorViewer({ onHoverInst, onSelectInst, onSelectFloor 
     beyond = [];
   }
 
-  /** Goes on where the buildings meet: the near end of the neighbour or, on a shared storey, all of it, at its true place and level. */
+  /** Goes on where the buildings meet: the near end of the neighbour, fading away from there, at its true place and level. */
   async function joinBeyond(target, mine) {
     const { loadFloorModel } = await import('../three/interior/floorModel.js');
-    for (const { id, here, at, whole } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
-      const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at, whole });
+    for (const { id, here, at, near, rise } of neighboursOf(target.id).filter((n) => interiorFloors.includes(n.id))) {
+      const part = await loadFloorModel(id, { backdrop: new THREE.Color(BACKDROP).convertLinearToSRGB(), anisotropy: 8, around: at, near });
       const [x0, z0] = model?.data.origin ?? [];
       if (mine !== ticket || !model) {
         part.dispose();
         return;
       }
-      part.group.position.set(part.data.origin[0] - x0, 0, part.data.origin[1] - z0);
+      part.group.position.set(part.data.origin[0] - x0, rise, part.data.origin[1] - z0);
       part.uniforms.uOpen.value = 0;
       part.uniforms.uStand.value = 1;
       await part.furnish(() => {});

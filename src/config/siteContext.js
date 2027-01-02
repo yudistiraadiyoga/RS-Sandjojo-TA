@@ -196,8 +196,9 @@ export const walks = [
   { name: 'Roof garden lantai 2', y: 11.24, path: [[-2.6, 4.4], [15.2, 4.4]], people: ['medis', 'pengunjung', 'pengunjung'] },
   { name: 'Jembatan taman lantai 2', y: 11.24, path: [[18.4, 9], [18.4, 35.6]], people: ['koas', 'pengunjung'] },
   { name: 'Taman lantai 4 ke Gedung FK', y: 19.64, path: [[28.2, 9], [28.2, 34.8]], people: ['koas', 'koas', 'medis', 'pengunjung'] },
-  { name: 'Roof garden lantai 5', y: 23.84, path: [[-22.4, -31], [-22.4, -15.6]], people: ['pengunjung', 'medis', 'pengunjung'] },
-  { name: 'Roof garden lantai 5 sisi parkir', y: 23.84, path: [[-26.4, -24], [-26.4, -12.4]], people: ['pengunjung', 'pengunjung'] },
-  { name: 'Teras lantai 7', y: 32.24, path: [[-42.6, -27.2], [-28.2, -27.2]], people: ['pengunjung', 'medis'] },
-  { name: 'Roof garden lantai 7', y: 32.24, path: [[9.4, -15.2], [19.8, -15.2]], people: ['medis', 'pengunjung'] },
+  { name: 'Taman teras lantai 3', y: 15.44, path: [[-2.4, -2.6], [21.6, -2.6], [21.6, 5.4]], people: ['pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Roof garden lantai 5', y: 23.84, path: [[-5.6, 4.9], [30.4, 4.9]], people: ['pengunjung', 'medis', 'pengunjung', 'pengunjung'] },
+  { name: 'Roof garden lantai 6', y: 28.04, path: [[-5.6, 4.9], [30.4, 4.9]], people: ['pengunjung', 'medis', 'pengunjung'] },
+  { name: 'Jalur beratap lantai 6 ke Gedung FK', y: 28.04, path: [[33.5, 8], [33.5, 30.4]], people: ['koas', 'medis', 'koas'] },
+  { name: 'Roof garden lantai 7', y: 32.24, path: [[38.5, 8.6], [38.5, 22]], people: ['medis', 'pengunjung'] },
 ];

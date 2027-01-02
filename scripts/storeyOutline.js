@@ -4,6 +4,7 @@ const STEP = 0.02; // metres within which two corners are one
 const STRAIGHT = 0.12; // metres a corner may stick out of a straight line before it is kept
 const SMALLEST = 12; // square metres; smaller parts are canopies and shafts
 const TOP = 0.35; // metres below the top of a storey in which its roof is looked for
+const STOREY = 4.2; // metres of an ordinary storey; a closed bridge keeps to it where the storey itself is taller
 
 export const areaOf = (ring) => ring.reduce((sum, [x, z], i) => {
   const [nx, nz] = ring[(i + 1) % ring.length];
@@ -34,7 +35,8 @@ function straighten(ring) {
  * @returns {number[][][]} rings of [x, z]
  */
 export function outlineOf({ points, index }) {
-  const top = Math.max(...points.map((p) => p[1]));
+  const heights = points.map((p) => p[1]);
+  const top = Math.min(Math.max(...heights), Math.min(...heights) + STOREY);
   const keys = points.map(([x, , z]) => `${Math.round(x / STEP)},${Math.round(z / STEP)}`);
   const places = new Map(keys.map((key, i) => [key, [points[i][0], points[i][2]]]));
   const edges = new Map();

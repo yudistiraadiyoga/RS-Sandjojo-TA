@@ -16,8 +16,11 @@ const BASE = '/interior/';
 const LIGHT_SCALE = 2 * Math.PI;
 const MASK_SIZE = 512;
 // Metres round a bridge within which the building at its other end is shown, and from where it fades.
-const REACH = 30;
-const REACH_FULL = 12;
+const REACH = 24;
+const REACH_FULL = 10;
+// The same where that building starts right at the meeting point, with no bridge in between.
+const NEAR = 22;
+const NEAR_FULL = 1;
 // From here on the mask has flattened and faded the furniture, so it is not worth drawing.
 const REACH_ITEMS = 23.5;
 
@@ -181,12 +184,12 @@ function placements(rows) {
 
 /**
  * With `around`, a point on the axes of the site, only what lies near it is furnished and the rest fades,
- * unless the `whole` floor is wanted.
+ * sooner when the building is `near`.
  * The building comes first; `furnish` adds furniture and people, which need the larger shared kit.
  * `signal` stops the work for a floor nobody waits for any more. Its downloads go on and are kept, so
  * coming back to that floor never fetches a file again.
  */
-export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null, whole = false, signal }) {
+export async function loadFloorModel(floorId, { backdrop, anisotropy, around = null, near = false, signal }) {
   const id = floorId.toLowerCase();
   const step = async (work) => {
     const done = await work;
@@ -299,13 +302,13 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
     disposables.push(o.geometry, o.material);
   });
   if (open) group.add(open.scene);
-  const pits = around && !whole ? null : createPits(floorId, data.origin);
+  const pits = around ? null : createPits(floorId, data.origin);
   if (pits) {
     group.add(pits.group);
     disposables.push(...pits.disposables);
   }
 
-  const joint = around && !whole && [around[0] - data.origin[0], data.origin[1] - around[1]];
+  const joint = around && [around[0] - data.origin[0], data.origin[1] - around[1]];
   const isOwn = joint ? standsOn(floorId, around) : () => true;
   const isNear = ([x, y]) => !joint || (Math.hypot(x - joint[0], y - joint[1]) < REACH_ITEMS && isOwn(data.origin[1] - y));
   let walkers = null;
@@ -345,15 +348,10 @@ export async function loadFloorModel(floorId, { backdrop, anisotropy, around = n
   const toMask = ([x, y]) => [((x - corner.x) / size) * MASK_SIZE, ((-y - corner.y) / size) * MASK_SIZE];
   if (joint) {
     const [x, y] = toMask(joint);
-    const soft = pen.createRadialGradient(x, y, (REACH_FULL / size) * MASK_SIZE, x, y, (REACH / size) * MASK_SIZE);
+    const soft = pen.createRadialGradient(x, y, ((near ? NEAR_FULL : REACH_FULL) / size) * MASK_SIZE, x, y, ((near ? NEAR : REACH) / size) * MASK_SIZE);
     soft.addColorStop(0, '#fff');
     soft.addColorStop(1, '#000');
     pen.fillStyle = soft;
-    pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
-    mask.needsUpdate = true;
-    uniforms.uFocus.value = 1;
-  } else if (whole) {
-    pen.fillStyle = '#fff';
     pen.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
     mask.needsUpdate = true;
     uniforms.uFocus.value = 1;

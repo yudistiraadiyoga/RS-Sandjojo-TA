@@ -44,7 +44,7 @@ export const HOSPITAL_FLOORS = [
         suggestedFile: 'public/renders/render_rf_chiller.jpg',
         description:
           'Heat pump, dua pressure tank 3.000 L, dan pompa sirkulasi ditempatkan di atap Blok Barat. Pipa air panas (HWS) dan pipa return terhubung ke rangkaian ini, dan pagar louver mengelilinginya.',
-        circulation: 'Teknisi mencapai area ini dari core Blok Barat, tanpa melewati koridor rawat inap.',
+        circulation: 'Dak ini bukan taman, sehingga tidak memiliki pintu maupun jalur pengguna.',
         academicRole: 'Pipa dan pompa terlihat di satu tempat, sehingga mudah ditunjukkan saat membahas utilitas gedung.',
         specs: [
           'Heat pump',
@@ -87,7 +87,7 @@ export const HOSPITAL_FLOORS = [
         suggestedFile: 'public/renders/render_rf_roof.jpg',
         description:
           'Pelat atap menerus di atas Blok Barat, massa penghubung, dan Blok Timur. Tepinya mengikuti bentuk bangunan, termasuk sudut miring di Blok Timur.',
-        circulation: 'Pemeriksaan atap dilakukan dari core yang sama dengan ruang mesin lift.',
+        circulation: 'Tidak dilewati pengguna dan tidak memiliki pintu.',
         academicRole: 'Bentuk atap menunjukkan dua blok yang bersatu di lantai atas.',
         specs: [
           'Elevasi FFL +36,40 m',
@@ -238,7 +238,7 @@ export const HOSPITAL_FLOORS = [
     planImage: '/denah/denah_L6.webp',
     summary: 'Rawat inap standar 42 tempat tidur, non-standar 25 tempat tidur, Medical Digital Library, dan Roof Garden.',
     description:
-      'Unit standar 42 tempat tidur dimulai dari Blok Barat. Unit non-standar 25 tempat tidur berada di Blok Timur dan sayapnya. Jembatan ke Gedung FK berada satu lantai di bawah.',
+      'Unit standar 42 tempat tidur dimulai dari Blok Barat. Unit non-standar 25 tempat tidur berada di Blok Timur dan sayapnya. Jembatan tertutup di ujung koridor selatan menuju lantai 6 Gedung FK.',
     installations: [
       {
         id: 'l6-west',
@@ -317,11 +317,11 @@ export const HOSPITAL_FLOORS = [
         description:
           'Perpustakaan digital berada di ujung sayap timur, di sebelah koridor mahasiswa.',
         circulation: 'Mahasiswa masuk lewat pintu berlabel Student Access. Jalurnya terpisah dari koridor kamar pasien.',
-        academicRole: 'Mahasiswa menemukan bahan belajar di pintu masuk bangsal, satu lantai di atas jembatan dari Gedung FK.',
+        academicRole: 'Mahasiswa dari Gedung FK tiba lewat jembatan dan langsung menemukan bahan belajar di pintu masuk bangsal.',
         specs: [
           'Rak buku dan meja komputer',
           'Student Access',
-          'Jembatan ke Gedung FK di lantai 5',
+          'Jembatan tertutup ke Gedung FK di lantai ini',
         ],
       },
       {
@@ -360,7 +360,7 @@ export const HOSPITAL_FLOORS = [
     planImage: '/denah/denah_L5.webp',
     summary: 'Rawat inap non-standar 52 tempat tidur, ibu dan anak 20 serta 12 tempat tidur, dan Roof Garden.',
     description:
-      'Mulai lantai ini, Blok Barat berubah dari parkir menjadi rawat inap dan menyatu dengan Blok Timur. Unit ibu dan anak berada satu lantai di atas Labor and Delivery Unit. Jembatan tertutup di sisi selatan menuju lantai 5 Gedung FK.',
+      'Mulai lantai ini, Blok Barat berubah dari parkir menjadi rawat inap dan menyatu dengan Blok Timur. Unit ibu dan anak berada satu lantai di atas Labor and Delivery Unit. Jembatan tertutup ke Gedung FK berada satu lantai di atas, di 6F.',
     installations: [
       {
         id: 'l5-nonstd',

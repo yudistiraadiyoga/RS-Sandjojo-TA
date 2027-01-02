@@ -8,7 +8,7 @@ const FADE = 1.6; // metres at either end of a lane over which a vehicle appears
 const GAP = 14; // metres of empty lane before the same vehicle comes again
 const ABOUT = 1; // metres of route over which a walker turns round at its end
 // Hands that push or carry something stay where they are while the legs walk.
-const STEADY = /^(h_|p_(doctor|koas|staff|student_f|visitor_y)$)/;
+const STEADY = /^(h_|p_(doctor|koas|staff|student_f|student_h|visitor_y)$)/;
 const UP = new THREE.Vector3(0, 1, 0);
 
 function shadowMaterial() {
@@ -58,7 +58,8 @@ export function createWalkers(allWalks, standing, parts, prepare) {
   standing.forEach(([x, y, z], i) => shadows.setMatrixAt(i, m.makeTranslation(x, z + 0.012, -y)));
 
   const routes = walks.map(({ p, s, k, push, d }, i) => {
-    const points = p.map(([x, y]) => new THREE.Vector2(x, -y));
+    // A third number is the height of the floor there: a ramp, or ground a step lower.
+    const points = p.map(([x, y, z = 0]) => new THREE.Vector3(x, z, -y));
     const ends = [0];
     for (let j = 1; j < points.length; j += 1) ends.push(ends[j - 1] + points[j].distanceTo(points[j - 1]));
     const length = ends.at(-1);
@@ -88,7 +89,7 @@ export function createWalkers(allWalks, standing, parts, prepare) {
     group.add(r.load);
   });
 
-  const vehicles = drives.map(({ p, s, k }, i) => {
+  const vehicles = drives.map(({ p, s, k, f }, i) => {
     const points = p.map(([x, y, z]) => new THREE.Vector3(x, z, -y));
     const ends = [0];
     for (let j = 1; j < points.length; j += 1) ends.push(ends[j - 1] + points[j].distanceTo(points[j - 1]));
@@ -99,7 +100,8 @@ export function createWalkers(allWalks, standing, parts, prepare) {
     mesh.frustumCulled = false;
     group.add(mesh);
     const wide = k.startsWith('moto') ? [2.2, 1.1] : [5.6, 2.9];
-    return { mesh, points, ends, length: ends.at(-1), speed: s, wide, start: (i * 0.618 % 1) * ends.at(-1) };
+    // `f` keeps vehicles that share a lane a fixed part of it apart.
+    return { mesh, points, ends, length: ends.at(-1), speed: s, wide, start: f === undefined ? (i * 0.618 % 1) * ends.at(-1) : f * (ends.at(-1) + GAP) };
   });
   const on = new THREE.Vector3();
   const fore = new THREE.Vector3();
@@ -111,16 +113,7 @@ export function createWalkers(allWalks, standing, parts, prepare) {
   const along = (r, d, out) => {
     let j = 1;
     while (j < r.ends.length - 1 && r.ends[j] < d) j += 1;
-    return out.lerpVectors(r.points[j - 1], r.points[j], (d - r.ends[j - 1]) / (r.ends[j] - r.ends[j - 1]));
-  };
-
-  const heading = (r, d) => {
-    let j = 1;
-    while (j < r.ends.length - 1 && r.ends[j] < d) j += 1;
-    const a = r.points[j - 1];
-    const b = r.points[j];
-    const t = (d - r.ends[j - 1]) / Math.max(1e-6, r.ends[j] - r.ends[j - 1]);
-    return { x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t };
+    return out.lerpVectors(r.points[j - 1], r.points[j], (d - r.ends[j - 1]) / Math.max(1e-6, r.ends[j] - r.ends[j - 1]));
   };
 
   /** Half turns made so far on a lap there and back, eased round either end. */
@@ -139,19 +132,22 @@ export function createWalkers(allWalks, standing, parts, prepare) {
         const walked = r.start + time * r.speed;
         const lap = walked % (2 * r.length);
         const d = lap > r.length ? 2 * r.length - lap : lap;
-        const here = heading(r, d);
-        const from = heading(r, Math.max(0, d - TURN));
-        const to = heading(r, Math.min(r.length, d + TURN));
-        const angle = Math.atan2(-(to.z - from.z), to.x - from.x) + about(lap, r.length) * Math.PI;
-        m.makeRotationY(angle).setPosition(here.x, 0, here.z);
+        along(r, d, on);
+        along(r, Math.max(0, d - TURN), aft);
+        along(r, Math.min(r.length, d + TURN), fore);
+        const angle = Math.atan2(-(fore.z - aft.z), fore.x - aft.x) + about(lap, r.length) * Math.PI;
+        m.makeRotationY(angle).setPosition(on.x, on.y, on.z);
         mesh.setMatrixAt(i, m);
         steps.setX(i, (walked / STRIDE) * Math.PI * 2);
         if (r.load) {
-          m.setPosition(here.x + Math.cos(angle) * r.reach, 0, here.z - Math.sin(angle) * r.reach);
+          fore.set(on.x + Math.cos(angle) * r.reach, on.y, on.z - Math.sin(angle) * r.reach);
+          // On a slope the chair stands as much higher or lower as the way ahead does.
+          const ahead = along(r, THREE.MathUtils.clamp(d + (lap > r.length ? -r.reach : r.reach), 0, r.length), aft).y;
+          m.setPosition(fore.x, ahead, fore.z);
           r.load.setMatrixAt(0, m);
           r.load.instanceMatrix.needsUpdate = true;
         }
-        shadows.setMatrixAt(n, m.makeTranslation(here.x, 0.012, here.z));
+        shadows.setMatrixAt(n, m.makeTranslation(on.x, on.y + 0.012, on.z));
         n += 1;
       });
       mesh.instanceMatrix.needsUpdate = true;

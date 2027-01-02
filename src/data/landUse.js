@@ -3,7 +3,7 @@
 import { labels } from '../config/projectConfig.js';
 import { AREAS, SHAPES } from './landUseData.js';
 
-/** Brief menulis "Lahan Pengesahan", dibaca sebagai lahan perkerasan. Sebutannya diubah di `labels.landUse`, projectConfig.js. */
+/** Lahan hijau dan lahan pengerasan. Judul bagiannya ada di `labels.landUse`, projectConfig.js. */
 export const LAND_USE_LABEL = labels.landUse;
 const PAVED_LABEL = LAND_USE_LABEL.split('&').pop().trim();
 

@@ -13,7 +13,7 @@ export const bentuk = {
   ],
   /** `storeys` adalah id lantai yang ditonjolkan pada diagram massa. */
   views: [
-    { id: 'semua', label: 'Semua massa', storeys: [], text: 'Lantai dengan nomor yang sama di rumah sakit dan Gedung FK berada pada elevasi yang sama. Jembatan di lantai 1 sampai 5 menyambung keduanya; yang di lantai 2 dan 4 berupa taman terbuka.' },
+    { id: 'semua', label: 'Semua massa', storeys: [], text: 'Lantai dengan nomor yang sama di rumah sakit dan Gedung FK berada pada elevasi yang sama. Jembatan di lantai 1, 2, 3, 4, dan 6 menyambung keduanya; yang di lantai 2 dan 4 berupa taman terbuka.' },
     { id: 'timur', label: 'Blok Timur', storeys: ['GF', 'L1', 'L2', 'L3', 'L4'], text: 'Blok Timur, 64 × 62 m, menampung rumah sakit dari lobby dan UGD di lantai dasar sampai Poliklinik BPJS di lantai 4.' },
     { id: 'barat', label: 'Blok Barat', storeys: ['PG', 'P1', 'P2', 'P3', 'P4'], text: 'Blok Barat, 35 × 38 m, menampung parkir sampai lantai 4. Jembatan di lantai 2, 3, dan 4 membawa pengunjung dari dek parkir ke rumah sakit tanpa lift.' },
     { id: 'satu', label: 'Lantai 5 ke atas', storeys: ['L5', 'L6', 'L7', 'RF'], text: 'Mulai lantai 5 kedua blok menyatu. Lantai 5 dan 6 berisi 151 tempat tidur rawat inap dengan akses ke Roof Garden. Lantai 7 berisi kantor manajemen, auditorium, dan area pendidikan.' },
@@ -27,7 +27,7 @@ export const orientasi = {
   eksternal: 'Ambulans dan mobil pengantar datang dari Jl. Perkebunan, lalu berpisah. Ambulans masuk ke kanopi UGD. Mobil pengantar berhenti di drop-off lobby dan keluar lewat jalur dalam Jl. H. Subeno, yang juga menjadi jalan masuk ke gedung parkir.',
   eksternalSumber: 'Gambar diambil dari model 3D. Jalur mengikuti siteplan. Garis putus-putus pada jalur kendaraan berarti bagian itu tertutup bangunan.',
   vertikal: 'Bangunan dibuat tembus pandang supaya lift, tangga, dan eskalator terlihat dari lantai bawah sampai atap. Pilih jalur untuk melihat pengguna dan lantai yang dilayaninya.',
-  terintegrasi: 'Lantai dengan nomor yang sama berada pada elevasi yang sama di rumah sakit dan Gedung FK. Jembatan di lantai 1 sampai 5 menyambung laboratorium, skill lab, ruang tutorial, dan kantor dosen dengan ruang pelayanan. Jembatan di lantai 2 dan 4 berupa taman terbuka.',
+  terintegrasi: 'Lantai dengan nomor yang sama berada pada elevasi yang sama di rumah sakit dan Gedung FK. Jembatan di lantai 1, 2, 3, 4, dan 6 menyambung laboratorium, skill lab, ruang tutorial, dan kantor dosen dengan ruang pelayanan. Jembatan di lantai 2 dan 4 berupa taman terbuka.',
   terintegrasiSumber: 'Potongan D-D dari model 3D: Gedung FK di kiri, rumah sakit di kanan.',
 };
 

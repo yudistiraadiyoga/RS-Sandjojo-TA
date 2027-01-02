@@ -1,7 +1,7 @@
 /**
  * Poligon tapak dari 0.MASTER PLAN.dwg dan halaman Gedung FK dari 01_TERINTEGRASI GEDUNG FK.dwg,
  * dalam sumbu model (meter): x ke timur laut, z ke tenggara. Dibuat otomatis; jangan disunting tangan.
- * `ring` adalah tepi kanstin, `soil` bidang tanam di dalamnya. Makna hijau atau perkerasan pada bidang kecil dibaca dari bentuknya.
+ * `ring` adalah tepi kanstin, `soil` bidang tanam di dalamnya. Makna hijau atau pengerasan pada bidang kecil dibaca dari bentuknya.
  */
 
 export const masterPlan = {

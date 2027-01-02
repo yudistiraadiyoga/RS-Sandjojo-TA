@@ -23,7 +23,7 @@ export const project = {
 export const labels = {
   canvas: 'Model 3D rumah sakit dan Gedung FK. Pilih lantai lewat daftar lantai.',
   // Satu sebutan untuk bagian lahan di Bab Rasio Tata Guna Lahan, dipakai di semua navigasi.
-  landUse: 'Lahan Hijau & Lahan Perkerasan',
+  landUse: 'Lahan Hijau & Lahan Pengerasan',
 };
 
 export const model = {
@@ -46,7 +46,7 @@ export const cameraPresets = [
   { id: 'masterplan', pos: [150, 330, -330], target: [-26, 0, 42], xray: false },
   { id: 'parking', pos: [-160, 48, -134], target: [2, 13, 0], xray: false },
   { id: 'basement', pos: [104, 34, -158], target: [4, 6, 0], xray: true },
-  { id: 'faculty', pos: [-86, 60, 166], target: [17, 9, 50], xray: false },
+  { id: 'faculty', pos: [137.68, 46.01, 174.08], target: [59.1, 17.48, 74.6], xray: false },
 ];
 
 /** Isi View Menu di halaman Visualisasi 3D, berurutan. `preset` adalah id pada cameraPresets. */

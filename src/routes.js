@@ -13,7 +13,7 @@ export const CHAPTERS = [
   { slug: 'bentuk', label: 'Bentuk', description: 'Transformasi kawasan, transformasi massa, dan konsep massa rumah sakit, gedung parkir, dan Gedung FK.' },
   { slug: 'orientasi-view', label: 'Orientasi & View', description: 'Zoning, sirkulasi eksternal, sirkulasi internal vertikal, dan hubungan rumah sakit dengan Gedung FK.' },
   { slug: 'tata-ruang', label: 'Tata Ruang', description: 'Denah berwarna tiap lantai dan ruang pendidikan.' },
-  { slug: 'rasio-tata-guna-lahan', label: 'Rasio Tata Guna Lahan', description: 'Stacking diagram, kapasitas, serta lahan hijau dan lahan perkerasan.' },
+  { slug: 'rasio-tata-guna-lahan', label: 'Rasio Tata Guna Lahan', description: 'Stacking diagram, kapasitas, serta lahan hijau dan lahan pengerasan.' },
   { slug: 'fasad', label: 'Fasad', description: 'Fasad rumah sakit dan Gedung FK.' },
 ].map((chapter) => ({ ...chapter, path: `/konsep/${chapter.slug}`, title: titled(`Konsep ${chapter.label}`) }));
 

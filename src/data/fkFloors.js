@@ -17,7 +17,7 @@ export const FK_FLOORS = [
     planImage: '/denah/denah_FRF.webp',
     summary: 'Atap di atas auditorium 6F, dak datar di kedua ujung, serta tangki dan pompa air di sisi barat.',
     description:
-      'Atap miring berangka baja menutup tiga auditorium, naik dari sisi utara ke selatan. Tangga darurat timur dan barat naik sampai dak ini, lalu atap lift berada pada elevasi +37,36 m.',
+      'Atap miring berangka baja menutup tiga auditorium, naik dari sisi utara ke selatan. Kedua dak datar di ujungnya bukan taman, sehingga tidak memiliki pintu, railing, maupun jalur pengguna. Atap lift berada pada elevasi +37,36 m.',
     installations: [
       {
         id: 'fr-atap',
@@ -30,7 +30,7 @@ export const FK_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_fr_atap.jpg',
         description: 'Bidang atap di atas auditorium 6F dan pre-function. Potongan gedung menunjukkan ruang tribun auditorium naik sampai +30,16 m di bawah atap ini.',
-        circulation: 'Tidak dilewati pengguna. Teknisi masuk dari tangga darurat.',
+        circulation: 'Tidak dilewati pengguna dan tidak memiliki pintu.',
         academicRole: 'Bentang atap menjelaskan mengapa auditorium ditempatkan di lantai teratas.',
         specs: [
           'Bidang atap 31 × 21 m pada denah',
@@ -49,7 +49,7 @@ export const FK_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_fr_tangki.jpg',
         description: 'Empat unit tangki dan dua pasang pompa berada di dak barat, dekat shaft plumbing dan lift barang.',
-        circulation: 'Teknisi naik lewat tangga darurat barat.',
+        circulation: 'Tidak dilewati pengguna dan tidak memiliki pintu ke dak.',
         academicRole: 'Peralatan terkumpul di satu tempat, sehingga jalur air bersih mudah ditunjukkan.',
         specs: [
           '4 unit tangki air',
@@ -68,11 +68,11 @@ export const FK_FLOORS = [
         renderImage: null,
         suggestedFile: 'public/renders/render_fr_dak.jpg',
         description: 'Dak datar di atas ruang diskusi 6F, dengan arah kemiringan menuju talang tepi.',
-        circulation: 'Teknisi masuk dari tangga darurat timur.',
+        circulation: 'Tidak dilewati pengguna dan tidak memiliki pintu ke dak.',
         academicRole: 'Dak ini memperlihatkan batas antara atap auditorium dan blok ruang kelas.',
         specs: [
           'Dak datar dengan talang tepi',
-          'Akses tangga darurat timur',
+          'Tanpa akses dan tanpa railing',
         ],
       },
     ],
@@ -92,7 +92,7 @@ export const FK_FLOORS = [
     frame: { x: 473.6, y: 796.8, w: 1814.4, h: 675.2 },
     summary: 'Tiga auditorium berjajar untuk 100, 200, dan 100 orang, pre-function, serta empat ruang diskusi.',
     description:
-      'Partisi lipat memisahkan ketiga auditorium, sehingga ruang dapat dibuka menjadi satu untuk kuliah umum. Lantai tribun naik dari +28,00 m sampai +30,16 m. Koridor kaca di sisi selatan menghubungkan pre-function dengan kedua ujung gedung. Jembatan tertutup ke rumah sakit berada satu lantai di bawah, di lantai 5.',
+      'Partisi lipat memisahkan ketiga auditorium, sehingga ruang dapat dibuka menjadi satu untuk kuliah umum. Lantai tribun naik dari +28,00 m sampai +30,16 m. Koridor kaca di sisi selatan menghubungkan pre-function dengan kedua ujung gedung. Jembatan tertutup di sisi utara, pada elevasi +28,00 m, menuju 6F rumah sakit.',
     installations: [
       {
         id: 'f6-aud200',
@@ -183,7 +183,7 @@ export const FK_FLOORS = [
     planImage: '/denah/denah_F5.webp',
     summary: 'Ruang kerja 90 dosen, kantor dekan dan wakil dekan, kantor program studi, serta dua ruang rapat.',
     description:
-      'Ruang dosen mengisi sisi selatan sepanjang enam bentang. Kantor dekanat berada di ujung timur dengan ruang tunggu sendiri. Jembatan tertutup di lantai ini menuju bangsal rawat inap di lantai 5 rumah sakit.',
+      'Ruang dosen mengisi sisi selatan sepanjang enam bentang. Kantor dekanat berada di ujung timur dengan ruang tunggu sendiri. Jembatan tertutup ke rumah sakit berada satu lantai di atas, di lantai 6.',
     installations: [
       {
         id: 'f5-dosen',
@@ -216,7 +216,7 @@ export const FK_FLOORS = [
         suggestedFile: 'public/renders/render_f5_dekanat.jpg',
         description: 'Ruang dekan, tiga ruang wakil dekan, administrasi dekan, dan ruang tunggu tamu.',
         circulation: 'Tamu dari lift publik masuk ke ruang tunggu lebih dahulu.',
-        academicRole: 'Pimpinan fakultas berada satu lantai dengan jembatan ke rumah sakit pendidikan.',
+        academicRole: 'Pimpinan fakultas berada satu lantai di bawah jembatan ke rumah sakit pendidikan.',
         specs: [
           '1 ruang dekan',
           '3 ruang wakil dekan',
@@ -271,7 +271,7 @@ export const FK_FLOORS = [
         suggestedFile: 'public/renders/render_f5_rapat.jpg',
         description: 'Dua ruang rapat bersebelahan dengan partisi lipat, dapat digabung menjadi satu.',
         circulation: 'Masuk dari koridor tengah, dekat tangga utama.',
-        academicRole: 'Dosen dan staf rumah sakit dapat rapat bersama di sini, di ujung jembatan dari rumah sakit.',
+        academicRole: 'Dosen dan staf rumah sakit dapat rapat bersama di sini, satu lantai di bawah jembatan dari rumah sakit.',
         specs: [
           'Partisi lipat',
           'Dekat tangga utama',
